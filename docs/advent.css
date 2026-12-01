@@ -482,6 +482,9 @@
 .xm-g-piece.is-movable { cursor: pointer; box-shadow: inset 0 0 0 2px rgba(246, 201, 69, 0.8); }
 .xm-g-piece.is-movable:hover { filter: brightness(1.08); }
 .xm-g-piece span { position: absolute; left: 0; top: 0; line-height: 0; }
+.xm-g-num { position: absolute; left: 4px; top: 3px; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: rgba(40, 20, 12, 0.75); color: #fff3e0; font: 800 12px/1.3 Inter, system-ui, sans-serif; display: none; }
+.xm-g-slide.is-numbered .xm-g-num { display: block; }
+.xm-g-piece.is-hint { box-shadow: inset 0 0 0 3px #f6c945, 0 0 14px rgba(246, 201, 69, 0.8); z-index: 1; }
 .xm-g-blank { background: rgba(0, 0, 0, 0.25); border-radius: 4px; }
 .xm-g-whole { position: absolute; inset: 3px; z-index: 2; background: #fbf3e6; border-radius: 6px; line-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .xm-g-whole[hidden] { display: none; }

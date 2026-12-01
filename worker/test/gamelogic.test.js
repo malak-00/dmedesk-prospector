@@ -116,3 +116,17 @@ test('a star always appears inside the play area', () => {
     assert.ok(s.x >= 8 && s.x <= 86 && s.y >= 8 && s.y <= 80);
   }
 });
+
+test('the sliding puzzle: gentle mixes are always solvable in 10 to 14 moves, and hints lead to the picture', () => {
+  const rng = g.seeded(42);
+  for (let i = 0; i < 200; i += 1) {
+    const state = g.slideShuffleTo(3, 10, 14, rng);
+    const d = g.slideDistance(state, 3);
+    assert.ok(d >= 10 && d <= 14, `mix ${i} needs ${d}`);
+    // Following the hints solves it in exactly that many moves.
+    let s = state;
+    for (let k = 0; k < d; k += 1) s = g.slideMove(s, 3, g.slideHint(s, 3));
+    assert.ok(g.isSlideSolved(s, 3));
+  }
+  assert.equal(g.slideHint(g.slideSolved(3), 3), -1);
+});

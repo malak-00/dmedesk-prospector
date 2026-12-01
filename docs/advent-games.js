@@ -317,36 +317,45 @@
       };
     },
 
-    // A 3 x 3 sliding puzzle of your own festive picture. Hold "Peek" to see the finished picture.
+    // A 3 x 3 sliding puzzle of your own festive picture. Mixed so it needs 10 to 14 moves at best; "Show numbers"
+    // labels the pieces, "Hint" slides the best next piece, and holding "Peek" shows the finished picture.
     slide(stage, ctx, end) {
       if (!L) { stage.textContent = "This puzzle needs the games file. Reload the page and try again."; return; }
-      // The picture: your own painted cocoa portrait, or your photo, or your picture in a Santa hat.
       const ch = A.characterOf(ctx.me);
       const photo = A.person(ctx.me).image;
       const src = ch ? A.charImg(ch, "cocoa") : photo;
       const art = src ? `<img src="${src}" alt="" draggable="false" style="width:240px;height:277.5px;object-fit:cover;display:block">` : faceSvg(ctx.me, 240, ctx.worn || "santa", ctx.variant, ctx.design);
-      let state = L.slideShuffle(3, 60, rand); let moves = 0; let done = false;
+      let state = L.slideShuffleTo ? L.slideShuffleTo(3, 10, 14, rand) : L.slideShuffle(3, 30, rand);
+      let moves = 0; let hints = 0; let done = false; let numbers = false;
       stage.innerHTML = `<div class="xm-g-slidewrap"><div class="xm-g-slide"></div><div class="xm-g-whole" hidden>${art}</div></div>
-        <div class="xm-actions"><button type="button" class="btn btn-ghost btn-small" data-peek>Hold to peek</button></div>
+        <div class="xm-actions"><button type="button" class="btn btn-ghost btn-small" data-peek>Hold to peek</button><button type="button" class="btn btn-ghost btn-small" data-numbers>Show numbers</button>${L.slideHint ? '<button type="button" class="btn btn-ghost btn-small" data-hint>Hint</button>' : ""}</div>
         <div class="xm-g-hint">Click a piece next to the gap to slide it.</div>`;
       const h = hud(stage, { label: "moves" });
       const board = stage.querySelector(".xm-g-slide");
-      const draw = () => {
+      const draw = (glow = -1) => {
+        board.classList.toggle("is-numbered", numbers);
         board.innerHTML = state.map((v, i) => (v === 0 ? '<span class="xm-g-blank"></span>'
-          : `<button type="button" class="xm-g-piece${L.slideMove(state, 3, i) !== state ? " is-movable" : ""}" data-i="${i}" aria-label="Piece ${v}"><span style="transform:translate(${-((v - 1) % 3) * 80}px, ${-Math.floor((v - 1) / 3) * 92.5}px)">${art}</span></button>`)).join("");
+          : `<button type="button" class="xm-g-piece${L.slideMove(state, 3, i) !== state ? " is-movable" : ""}${i === glow ? " is-hint" : ""}" data-i="${i}" aria-label="Piece ${v}"><span style="transform:translate(${-((v - 1) % 3) * 80}px, ${-Math.floor((v - 1) / 3) * 92.5}px)">${art}</span><b class="xm-g-num">${v}</b></button>`)).join("");
+      };
+      const move = (i) => {
+        const next = L.slideMove(state, 3, i); if (next === state || done) return;
+        state = next; moves += 1; h.score(moves); draw();
+        if (L.isSlideSolved(state, 3)) {
+          done = true; board.classList.add("is-solved");
+          const stars = hints ? Math.min(2, moves <= 30 ? 2 : 1) : moves <= 20 ? 3 : moves <= 35 ? 2 : 1;
+          end({ won: true, label: `Solved in ${moves} moves${hints ? ` with ${hints} hint${hints === 1 ? "" : "s"}` : ""}`, stars, delay: 700 });
+        }
       };
       draw();
-      board.onclick = (e) => {
-        const piece = e.target.closest(".xm-g-piece"); if (!piece || done) return;
-        const next = L.slideMove(state, 3, Number(piece.dataset.i)); if (next === state) return;
-        state = next; moves += 1; h.score(moves); draw();
-        if (L.isSlideSolved(state, 3)) { done = true; board.classList.add("is-solved"); end({ won: true, label: `Solved in ${moves} moves`, stars: starsFor(-moves, [-120, -70, -40]) || 1, delay: 700 }); }
-      };
+      board.onclick = (e) => { const piece = e.target.closest(".xm-g-piece"); if (piece) move(Number(piece.dataset.i)); };
+      const numBtn = stage.querySelector("[data-numbers]");
+      numBtn.onclick = () => { numbers = !numbers; numBtn.textContent = numbers ? "Hide numbers" : "Show numbers"; draw(); };
+      const hintBtn = stage.querySelector("[data-hint]");
+      if (hintBtn) hintBtn.onclick = () => { if (done) return; const i = L.slideHint(state, 3); if (i < 0) return; hints += 1; draw(i); setTimeout(() => move(i), 450); };
       const whole = stage.querySelector(".xm-g-whole");
       const peek = stage.querySelector("[data-peek]");
-      const show = (on) => { whole.hidden = !on; };
-      peek.addEventListener("pointerdown", () => show(true));
-      ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => peek.addEventListener(ev, () => show(false)));
+      peek.addEventListener("pointerdown", () => { whole.hidden = false; });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => peek.addEventListener(ev, () => { whole.hidden = true; }));
     },
   };
 

@@ -62,6 +62,45 @@
     return isSlideSolved(state, n) ? slideShuffle(n, steps + 1, rng) : state;
   }
 
+  // The fewest moves from every arrangement back to the finished picture, worked out once (all 181,440 for 3 x 3).
+  const distanceCache = {};
+  function slideDistances(n) {
+    if (distanceCache[n]) return distanceCache[n];
+    const start = slideSolved(n);
+    const dist = new Map([[start.join(","), 0]]);
+    const queue = [start];
+    for (let q = 0; q < queue.length; q += 1) {
+      const s = queue[q]; const d = dist.get(s.join(","));
+      for (const m of slideMovable(s, n)) { const t = slideMove(s, n, m); const k = t.join(","); if (!dist.has(k)) { dist.set(k, d + 1); queue.push(t); } }
+    }
+    distanceCache[n] = dist;
+    return dist;
+  }
+  const slideDistance = (state, n) => slideDistances(n).get(state.join(","));
+
+  // A mix that needs between min and max moves at best: always solvable, and never too hard.
+  function slideShuffleTo(n, min, max, rng) {
+    for (let tries = 0; tries < 50; tries += 1) {
+      let state = slideSolved(n); let previous = -1;
+      for (let i = 0; i < 80; i += 1) {
+        const options = slideMovable(state, n).filter((m) => m !== previous);
+        const move = options[pickIndex(options.length, rng)];
+        previous = state.indexOf(0);
+        state = slideMove(state, n, move);
+        const d = slideDistance(state, n);
+        if (d >= min && d <= max && (d === max || rng() < 0.25)) return state;
+      }
+    }
+    return slideShuffle(n, 30, rng);
+  }
+
+  // The piece (its index) to slide next on a shortest way to the finished picture.
+  function slideHint(state, n) {
+    const here = slideDistance(state, n);
+    for (const m of slideMovable(state, n)) { if (slideDistance(slideMove(state, n, m), n) === here - 1) return m; }
+    return -1;
+  }
+
   /* ---------- memory match ---------- */
 
   const memoryDeck = (pairs, rng) => shuffled(Array.from({ length: pairs * 2 }, (_, i) => i % pairs), rng);
@@ -141,7 +180,7 @@
   const catchSpot = (rng) => ({ x: 8 + rng() * 78, y: 8 + rng() * 72 });
 
   const api = {
-    seeded, shuffled, slideSolved, isSlideSolved, slideMovable, slideMove, slideShuffle, memoryDeck,
+    seeded, shuffled, slideSolved, isSlideSolved, slideMovable, slideMove, slideShuffle, slideShuffleTo, slideDistance, slideHint, memoryDeck,
     tttWinner, tttCaroMove, oddRound, simonNext, timingZone, timingHit, catchSpot,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
