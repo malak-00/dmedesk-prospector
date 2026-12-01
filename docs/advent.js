@@ -475,9 +475,10 @@
 
   const COCOA_NAMES = { red: "Candy cane classic", green: "Caramel and cinnamon", sky: "Starry chocolate chip", cream: "Peppermint hearts",
     navy: "Gingerbread mocha", pink: "Sprinkle party", mint: "Holly and chocolate" };
+  // Everyone on the team for the team presents, leaving out system accounts such as "BD Meetings (integration)".
   function teamPeople() {
     const list = (window.dmeAvatars && window.dmeAvatars.list && window.dmeAvatars.list()) || [];
-    return list;
+    return list.filter((p) => !/\((integration|system|bot)\)/i.test(String(p.name || "")));
   }
   const wornFor = (userId) => teamWorn.get(userId) || null;
 
@@ -604,9 +605,11 @@
     // it jiggles and a treat pops out. Yours glows.
     stockings(stage) {
       const mine = myPerson();
-      const people = teamPeople().slice(0, 8);
+      const people = teamPeople();
       const n = Math.max(people.length, 1);
-      const span = Math.min(82, 14 * (n - 1)); const start = 50 - span / 2;
+      // Up to 7 hang side by side; with more, every other stocking hangs lower on a longer ribbon so they all fit.
+      const crowded = n > 7;
+      const span = Math.min(84, (crowded ? 9 : 14) * (n - 1)); const start = 50 - span / 2;
       const one = (p, i) => {
         const isMe = p.userId && p.userId === mine.userId;
         const hue = [0, 125, 215, 265, 330, 40, 170, 300][i % 8];
@@ -616,7 +619,8 @@
           ? `<clipPath id="${id}"><circle cx="108" cy="52" r="46"/></clipPath><circle cx="108" cy="52" r="48" fill="#f6e7c8"/><image href="${A.charImg(ch, "gingerbread-head")}" x="56" y="0" width="104" height="104" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`
           : A.face(A.person(p), 108, 52, 44);
         const left = n === 1 ? 50 : start + (span * i) / (n - 1);
-        return `<button type="button" class="adv-stk${isMe ? " is-me" : ""}" data-stk style="left:${left.toFixed(1)}%;--d:-${(i * 0.7).toFixed(1)}s" aria-label="${esc(p.name)}'s stocking">
+        const low = crowded && i % 2 === 1;
+        return `<button type="button" class="adv-stk${isMe ? " is-me" : ""}${low ? " is-low" : ""}${crowded ? " is-small" : ""}" data-stk style="left:${left.toFixed(1)}%;--d:-${(i * 0.7).toFixed(1)}s" aria-label="${esc(p.name)}'s stocking">
           <span class="adv-stk-hook"></span><svg viewBox="0 0 240 376" aria-hidden="true">${faceArt}<image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"${hue && !isMe ? ` style="filter:hue-rotate(${hue}deg)"` : ""}/></svg>
           <span class="adv-stk-tag">${esc(String(p.name || "").split(" ")[0])}</span></button>`;
       };

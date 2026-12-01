@@ -223,6 +223,9 @@
 .adv-hearth-garland { position: absolute; left: 2%; width: 96%; top: 15%; height: 6%; object-fit: fill; pointer-events: none; z-index: 0; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); }
 .adv-stk { position: absolute; top: 12%; width: 15%; transform: translateX(-50%); border: 0; padding: 0; background: transparent; cursor: pointer; line-height: 0; transform-origin: 50% 0; z-index: 1; animation: adv-stk-sway 4s ease-in-out infinite; animation-delay: var(--d, 0s); }
 .adv-stk svg { width: 100%; height: auto; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.35)); transition: transform 0.15s; }
+.adv-stk.is-small { width: 12%; }
+.adv-stk.is-low { top: 26%; }
+.adv-stk.is-low .adv-stk-hook { top: -40px; height: 44px; width: 3px; border-radius: 2px; background: linear-gradient(#c8a43a, #9a7a2a); }
 .adv-stk-hook { position: absolute; left: 42%; top: -6px; width: 6px; height: 10px; border-radius: 3px; background: #c8a43a; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .adv-stk-tag { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%) rotate(-4deg); padding: 2px 7px; border-radius: 4px; background: #fbf3e2; color: #6a2a1a; border: 1px solid #8a5a2b; font: 700 11px/1.2 Inter, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3); line-height: 1.2; }
 .adv-stk.is-me svg { filter: drop-shadow(0 0 10px rgba(255, 214, 110, 0.85)) drop-shadow(0 5px 5px rgba(0, 0, 0, 0.35)); }
