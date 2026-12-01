@@ -43,8 +43,13 @@
     const found = find(who);
     const name = (found && found.name) || (typeof who === "string" ? who : who && (who.name || who.displayName)) || "";
     const s = `--s:${size}px`;
-    if (found && found.image) return `<span class="av has-pic" style="${s}" data-name="${escapeHtml(name)}"><img src="${found.image}" alt="" width="${size}" height="${size}" title="Click to enlarge"></span>`;
-    return `<span class="av av-initials" style="${s};--h:${hueOf(name)}" aria-hidden="true">${escapeHtml(initialsOf(name))}</span>`;
+    // In December, a look the person is wearing from the advent calendar (advent.js), drawn around the picture.
+    const decor = (window.dmeAdventDecor && window.dmeAdventDecor(found)) || null;
+    const dc = decor ? " has-decor" : "";
+    // A painted gingerbread profile picture (advent.js) stands in for the photo while it's worn.
+    if (decor && decor.image) return `<span class="av has-pic" style="${s}" data-name="${escapeHtml(name)}"><img src="${decor.image}" alt="" width="${size}" height="${size}" title="Click to enlarge"></span>`;
+    if (found && found.image) return `<span class="av has-pic${dc}" style="${s}" data-name="${escapeHtml(name)}">${decor ? decor.back : ""}<img src="${found.image}" alt="" width="${size}" height="${size}" title="Click to enlarge">${decor ? decor.front : ""}</span>`;
+    return `<span class="av av-initials${dc}" style="${s};--h:${hueOf(name)}" aria-hidden="true">${decor ? decor.back : ""}${escapeHtml(initialsOf(name))}${decor ? decor.front : ""}</span>`;
   }
 
   function paintHeader() {
@@ -142,6 +147,6 @@
   const previousSignedOut = hooks.onSignedOut;
   hooks.onSignedOut = () => { previousSignedOut?.(); closeZoom(); list = []; index(); paintHeader(); loading = null; };
 
-  window.dmeAvatars = { html, load, ready: () => loading || load(), upload, remove, has: (who) => Boolean(find(who) && find(who).image), find };
+  window.dmeAvatars = { html, load, ready: () => loading || load(), upload, remove, has: (who) => Boolean(find(who) && find(who).image), find, list: () => list.slice(), repaint: paintHeader };
   if (getSession()) { paintHeader(); load(true); }
 })();

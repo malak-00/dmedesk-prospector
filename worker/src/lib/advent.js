@@ -1,0 +1,168 @@
+// The December advent calendar: 31 doors, a present behind each, starring the person's own profile picture.
+// Everyone gets a different present on the same day: the presents are laid out in one mixed sequence and each
+// person starts at their own place in it (their position in the team), so two people only ever share a day's
+// present if the team grows past the size of the pool. Day 25 and day 31 are everyone's own big finales.
+// Pure functions only; the tables are in sql/058_advent_calendar.sql and the reads/writes in repos/adventRepo.js.
+
+export const FINALES = {
+  25: { key: "finale-christmas", kind: "scene", title: "Your Christmas morning" },
+  31: { key: "finale-newyear", kind: "scene", title: "Your New Year fireworks" },
+};
+
+// kind: look (worn on your picture), scene (a short animated scene starring you), game, make (make and share),
+// applook (a look for the whole app). variants: how many colour/style versions it comes in.
+export const POOL = [
+  { key: "santa", kind: "look", title: "A Santa hat", variants: 3 },
+  { key: "snowman", kind: "scene", title: "You, the snowman", variants: 3 },
+  { key: "catch", kind: "game", title: "Catch the presents", variants: 1 },
+  { key: "snowfall", kind: "applook", title: "Snowfall", variants: 1 },
+  { key: "cocoa", kind: "make", title: "Build a hot cocoa", variants: 1 },
+  { key: "antlers", kind: "look", title: "Reindeer antlers", variants: 3 },
+  { key: "sled", kind: "scene", title: "Sledding downhill", variants: 3 },
+  { key: "snowball", kind: "game", title: "Snowball fight with Caro", variants: 1 },
+  { key: "scarf", kind: "look", title: "A knitted scarf", variants: 3 },
+  { key: "lights", kind: "applook", title: "String lights", variants: 1 },
+  { key: "card", kind: "make", title: "Send a Christmas card", variants: 1 },
+  { key: "elf", kind: "look", title: "An elf hat", variants: 3 },
+  { key: "globe", kind: "scene", title: "You in a snow globe", variants: 3 },
+  { key: "tree", kind: "game", title: "Decorate the tree", variants: 1 },
+  { key: "earmuffs", kind: "look", title: "Fluffy earmuffs", variants: 3 },
+  { key: "knit", kind: "applook", title: "A knitted sidebar", variants: 1 },
+  { key: "jumper-design", kind: "make", title: "Design your Christmas jumper", variants: 1 },
+  { key: "bauble", kind: "scene", title: "You, the bauble", variants: 3 },
+  { key: "beanie", kind: "look", title: "A snowy beanie", variants: 3 },
+  { key: "findme", kind: "game", title: "Find yourself in the snow", variants: 1 },
+  { key: "crown", kind: "look", title: "A gold star crown", variants: 3 },
+  { key: "giftbox", kind: "scene", title: "Peekaboo present", variants: 3 },
+  { key: "frost", kind: "applook", title: "A frosted header", variants: 1 },
+  { key: "teamtree", kind: "make", title: "The team tree", variants: 1 },
+  { key: "wreath", kind: "look", title: "A holly wreath", variants: 3 },
+  { key: "teammatch", kind: "game", title: "Team memory match", variants: 1 },
+  { key: "fireplace", kind: "scene", title: "Cocoa by the fire", variants: 3 },
+  { key: "gingerbread", kind: "look", title: "A gingerbread frame", variants: 3 },
+  { key: "fireglow", kind: "applook", title: "Fireplace glow", variants: 1 },
+  { key: "photowall", kind: "make", title: "The team photo wall", variants: 1 },
+  { key: "window", kind: "look", title: "A frosty window", variants: 3 },
+  { key: "sleigh", kind: "scene", title: "A sleigh ride", variants: 3 },
+  { key: "slide", kind: "game", title: "Your festive puzzle", variants: 1 },
+  { key: "jumper", kind: "look", title: "A Christmas jumper", variants: 3 },
+  { key: "partyhat", kind: "look", title: "A party hat", variants: 3 },
+  { key: "stockings", kind: "make", title: "The team's stockings", variants: 1 },
+  { key: "gingerbread-me", kind: "special", title: "Special edition: your gingerbread", variants: 1 },
+];
+
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+const STEP = [8, 7, 5, 11, 13].find((n) => gcd(n, POOL.length) === 1);
+
+const BY_KEY = new Map([...POOL, ...Object.values(FINALES)].map((p) => [p.key, p]));
+export const itemFor = (key) => BY_KEY.get(key) || null;
+// Looks you can wear once unlocked. The jumper designer makes a wearable jumper too.
+export const WEARABLE = new Set(POOL.filter((p) => p.kind === "look" || p.kind === "special").map((p) => p.key));
+
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const dayNo = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+
+// The person's own date (sent by the browser so the door opens at their own midnight), checked against the server's
+// clock so nobody can open tomorrow's door early by changing their computer's date: it only counts if it is the
+// date right now somewhere between UTC-10 (Hawaii) and UTC+3 (Egypt in summer time), which covers the team.
+// Otherwise the date in Egypt is used. Returns { year, day } in December, { year, day: 0 } any other month.
+export const TEAM_OFFSETS_HOURS = [-10, 3];
+const dateAt = (now, hours) => { const t = new Date(now.getTime() + hours * 3600000); return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()]; };
+export function calendarDay(clientDay, now = new Date()) {
+  const [lo, hi] = TEAM_OFFSETS_HOURS;
+  const earliest = dayNo(...dateAt(now, lo));
+  const latest = dayNo(...dateAt(now, hi));
+  let [y, m, d] = dateAt(now, 2);
+  const match = DAY_RE.exec(String(clientDay || ""));
+  if (match) {
+    const [cy, cm, cd] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const n = dayNo(cy, cm, cd);
+    if (n >= earliest && n <= latest) [y, m, d] = [cy, cm, cd];
+  }
+  return { year: y, day: m === 12 ? d : 0 };
+}
+
+// A small steady hash, so a person's colours don't change between visits.
+function hash(s) {
+  let h = 2166136261;
+  for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+// Where in the team this person stands: the team sorted by id, so it doesn't change with names.
+export function teamPlace(userId, teamIds) {
+  const sorted = [...new Set(teamIds.map(String))].sort();
+  const i = sorted.indexOf(String(userId));
+  return i >= 0 ? i : sorted.length;
+}
+
+// The colour version of a present for a person; the same wherever it's worked out, so teammates see the right one.
+export function variantFor(userId, year, key) {
+  const item = itemFor(key === "jumper-own" ? "" : key);
+  return item ? hash(`${userId}:${year}:${item.key}`) % (item.variants || 1) : 0;
+}
+
+// The present behind one door for one person: { key, kind, title, variant }.
+export function presentFor(userId, place, year, day) {
+  const finale = FINALES[day];
+  const base = finale || (() => {
+    // The 29 ordinary days, counted 0..28, walk the pool from this person's own starting place. Places are STEP
+    // apart, a step that shares no factor with the pool's size, so everyone's starting place differs and
+    // neighbours in the team aren't just a day behind each other.
+    const slot = day - 1 - (day > 25 ? 1 : 0);
+    return POOL[(slot + place * STEP) % POOL.length];
+  })();
+  const variants = base.variants || 1;
+  return { key: base.key, kind: base.kind, title: base.title, variant: hash(`${userId}:${year}:${base.key}`) % variants };
+}
+
+// The whole month for one person. Doors after today stay wrapped and say nothing about what's inside.
+// opened: rows from advent_doors ({ day, item_key, variant, opened_at }), which keep what was actually opened
+// even if the team changes later.
+export function monthFor(userId, place, year, today, opened = []) {
+  const byDay = new Map(opened.map((o) => [Number(o.day), o]));
+  const doors = [];
+  for (let day = 1; day <= 31; day += 1) {
+    if (day > today) { doors.push({ day, locked: true }); continue; }
+    const row = byDay.get(day);
+    const item = row && itemFor(row.item_key);
+    const present = item ? { key: item.key, kind: item.kind, title: item.title, variant: Number(row.variant) || 0 } : presentFor(userId, place, year, day);
+    doors.push({ day, ...present, opened: Boolean(row), openedAt: row ? row.opened_at : null });
+  }
+  return doors;
+}
+
+// What a person may wear: looks behind doors they've opened, plus their own jumper once designed.
+export function unlockedLooks(opened = [], design = null) {
+  const keys = new Set(opened.map((o) => o.item_key).filter((k) => WEARABLE.has(k)));
+  if (design && design.jumper) keys.add("jumper-own");
+  return [...keys];
+}
+
+// The jumper designer picks one of Caro's painted sweaters; the cocoa builder one of her mugs and up to six toppings.
+const SWEATERS = 13;
+const MUGS = ["red", "green", "sky", "cream", "navy", "pink", "mint"];
+const TOPPINGS = ["cream", "choc", "caramel", "pink", "green", "sprinkles", "candycane", "wafer", "wafer-green", "cinnamon", "gingerbread", "star",
+  "snowflake", "peppermint", "chips", "holly", "heart", "marsh-star", "hearts", "stars"];
+const MAX_TOPPINGS = 6;
+
+// The jumper designer and the cocoa builder save a small, fixed shape; anything else is dropped.
+export function cleanDesign(input = {}) {
+  const out = {};
+  const j = input.jumper;
+  if (j && typeof j === "object") {
+    const sweater = Number(j.sweater);
+    if (!Number.isInteger(sweater) || sweater < 1 || sweater > SWEATERS) throw Object.assign(new Error("Pick a jumper"), { status: 400 });
+    out.jumper = { sweater };
+  }
+  const c = input.cocoa;
+  if (c && typeof c === "object") {
+    if (!MUGS.includes(c.mug)) throw Object.assign(new Error("Pick a mug"), { status: 400 });
+    const toppings = [...new Set((Array.isArray(c.toppings) ? c.toppings : []).filter((t) => TOPPINGS.includes(t)))].slice(0, MAX_TOPPINGS);
+    out.cocoa = { mug: c.mug, toppings };
+  }
+  if (!out.jumper && !out.cocoa) throw Object.assign(new Error("Nothing to save"), { status: 400 });
+  return out;
+}
+
+export const LIMITS = { SWEATERS, MUGS, TOPPINGS, MAX_TOPPINGS };

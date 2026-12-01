@@ -30,6 +30,7 @@ import * as userAdminRepo from "./repos/userAdminRepo.js";
 import * as SystemInfo from "./services/systemInfo.js";
 import * as buddyRepo from "./repos/buddyRepo.js";
 import * as buddyTeam from "./repos/buddyTeamRepo.js";
+import * as adventRepo from "./repos/adventRepo.js";
 import * as avatarRepo from "./repos/avatarRepo.js";
 import * as badNumbers from "./repos/badNumbersRepo.js";
 import * as insightsRepo from "./repos/insightsRepo.js";
@@ -778,6 +779,21 @@ app.post("/buddy/handover/seen", async (c) => c.json(ok(await buddyTeam.markHand
 app.post("/buddy/mood", async (c) => {
   const body = await c.req.json().catch(() => ({}));
   return c.json(ok(await buddyTeam.setMood(supabaseFor(c), c.get("session"), body)));
+});
+
+// The December advent calendar (sql/058): your month, opening a door, wearing a look, saving what you made.
+app.get("/buddy/advent", async (c) => c.json(ok(await adventRepo.getMonth(supabaseFor(c), c.get("session"), { day: c.req.query("day") }))));
+app.post("/buddy/advent/open", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await adventRepo.openDoor(supabaseFor(c), c.get("session"), body)));
+});
+app.post("/buddy/advent/wear", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await adventRepo.wear(supabaseFor(c), c.get("session"), body)));
+});
+app.post("/buddy/advent/design", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await adventRepo.saveDesign(supabaseFor(c), c.get("session"), body)));
 });
 
 // A reaction (emoji) and/or a one-line reply to a note.

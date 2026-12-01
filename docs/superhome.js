@@ -151,6 +151,7 @@
         </div>
 
         <div class="ins-grid">
+          ${window.dmeAdvent?.todayCardHtml?.() || ""}
           <section class="ins-card"><h3>Worth a look</h3>
             ${attention.length
               ? `<ul class="ins-list">${attention.map((s) => `<li class="ins-${esc(s.level)}"><span class="ins-dot"></span><span>${esc(s.text)}</span></li>`).join("")}</ul>`
@@ -267,5 +268,6 @@
     setOn(false);
   };
 
+  window.dmeSuperHome = { rerender: () => render() }; // e.g. when the advent calendar's card changes
   if (getSession()) checkFlag();
 })();
