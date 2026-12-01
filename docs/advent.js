@@ -14,7 +14,7 @@
   const esc = (s) => escapeHtml(String(s == null ? "" : s));
   const APPLOOK_KEY = "dmeAdventAppLooks"; // the app looks switched on, e.g. ["snowfall","lights"]
   const DECOR_KEY = "dmeAdventDecor"; // "off" hides everyone's looks on pictures for this browser
-  const APPLOOKS = { snowfall: "Snow falling gently over the page", lights: "A string of twinkling lights along the top", knit: "A cosy knitted pattern on the sidebar", frost: "Frost and snow on the header", fireglow: "A warm fireplace glow in the corner" };
+  const APPLOOKS = { snowfall: "Painted snowflakes drifting gently down the page", lights: "Twinkling coloured lights swagged along the top of the app", knit: "A cosy red-hearts knit on the sidebar, with a striped trim", frost: "A lip of fresh snow and frosty flakes along the header", fireglow: "A little crackling fireplace glowing in the corner" };
 
   let month = null; // the server's answer for this person
   let teamWorn = new Map(); // userId -> { worn, variant, design }
@@ -73,31 +73,33 @@
   const unlockedAppLooks = () => (active() ? month.doors.filter((d) => d.opened && d.kind === "applook").map((d) => d.key) : []);
   const appLooksOn = () => readJson(APPLOOK_KEY, []).filter((k) => unlockedAppLooks().includes(k));
 
+  // The app looks, built from Caro's paintings. Each is one element added to the page (or a class on <html> for the
+  // knitted sidebar), removed again when switched off. While our snowfall or string lights are on, the built-in
+  // Christmas snow and fairy lights in the header (holidays.js) step aside (advent.css).
+  const LOOK_BUILD = {
+    snowfall: { id: "advSnowLayer", parent: () => document.body, cls: "adv-snowlayer", html: () => Array.from({ length: 34 }, (_, i) => {
+      const flake = i % 3 !== 2; const size = flake ? 12 + (i % 4) * 5 : 4 + (i % 3) * 2;
+      return `<i class="${flake ? "is-flake" : "is-dot"}" style="left:${(i * 2.93 + 1) % 100}%;width:${size}px;height:${size}px;animation-duration:${10 + (i % 7) * 1.5}s;animation-delay:-${(i * 0.83).toFixed(2)}s;--d:${(i % 5) * 14 - 28}px;--spin:${i % 2 ? 360 : -360}deg"></i>`;
+    }).join("") },
+    lights: { id: "advLights", parent: () => document.querySelector(".app-header"), cls: "adv-lights", html: () => Array.from({ length: 14 }, (_, i) => `<img src="${KIT}lights.webp" alt="" draggable="false" style="animation-delay:-${(i * 0.53).toFixed(2)}s">`).join("") },
+    frost: { id: "advFrost", parent: () => document.querySelector(".app-header"), cls: "adv-frostcap", html: () => `<span class="adv-frost-snow">${Array.from({ length: 22 }, (_, i) => `<img src="${KIT}sb-mound.webp" alt="" style="height:${20 + (i * 7) % 9}px">`).join("")}</span><img class="adv-frost-flake is-a" src="${KIT}snowflake.webp" alt=""><img class="adv-frost-flake is-b" src="${KIT}orn-snowflake.webp" alt=""><img class="adv-frost-flake is-c" src="${KIT}snowflake.webp" alt="">` },
+    fireglow: { id: "advGlow", parent: () => document.body, cls: "adv-fireglow", html: () => `<span class="adv-fire-light"></span><img class="adv-fire-img" src="${KIT}hearth.webp" alt=""><span class="adv-fire-flicker"></span><span class="adv-embers">${Array.from({ length: 8 }, (_, i) => `<i style="left:${30 + (i * 11) % 40}%;animation-delay:-${(i * 0.45).toFixed(2)}s;--dx:${(i % 4) * 8 - 12}px"></i>`).join("")}</span>` },
+  };
+
   function applyAppLooks() {
     const on = active() ? appLooksOn() : [];
     const root = document.documentElement;
     Object.keys(APPLOOKS).forEach((k) => root.classList.toggle(`adv-on-${k}`, on.includes(k)));
-    let snow = document.getElementById("advSnowLayer");
-    if (on.includes("snowfall") && !snow) {
-      snow = document.createElement("div");
-      snow.id = "advSnowLayer"; snow.className = "adv-snowlayer"; snow.setAttribute("aria-hidden", "true");
-      snow.innerHTML = Array.from({ length: 36 }, (_, i) => `<span style="left:${(i * 2.83) % 100}%;animation-delay:-${(i * 0.71).toFixed(2)}s;animation-duration:${9 + (i % 7)}s;--d:${(i % 5) * 6 - 12}px;width:${3 + (i % 3) * 2}px;height:${3 + (i % 3) * 2}px"></span>`).join("");
-      document.body.append(snow);
-    } else if (!on.includes("snowfall") && snow) snow.remove();
-    const header = document.querySelector(".app-header");
-    let lights = document.getElementById("advLights");
-    if (on.includes("lights") && header && !lights) {
-      lights = document.createElement("div");
-      lights.id = "advLights"; lights.className = "adv-lights"; lights.setAttribute("aria-hidden", "true");
-      lights.innerHTML = Array.from({ length: 40 }, (_, i) => `<i style="--c:${["#f6c945", "#d62f3a", "#2fae6a", "#4f9df7", "#f08ab4"][i % 5]};animation-delay:-${(i * 0.37).toFixed(2)}s"></i>`).join("");
-      header.append(lights);
-    } else if (!on.includes("lights") && lights) lights.remove();
-    let glow = document.getElementById("advGlow");
-    if (on.includes("fireglow") && !glow) {
-      glow = document.createElement("div");
-      glow.id = "advGlow"; glow.className = "adv-fireglow"; glow.setAttribute("aria-hidden", "true");
-      document.body.append(glow);
-    } else if (!on.includes("fireglow") && glow) glow.remove();
+    for (const [key, b] of Object.entries(LOOK_BUILD)) {
+      let el = document.getElementById(b.id);
+      const parent = b.parent();
+      if (on.includes(key) && parent && !el) {
+        el = document.createElement("div");
+        el.id = b.id; el.className = b.cls; el.setAttribute("aria-hidden", "true");
+        el.innerHTML = b.html();
+        parent.append(el);
+      } else if (!on.includes(key) && el) el.remove();
+    }
   }
 
   function setAppLook(key, on) {
@@ -161,7 +163,7 @@
     snowman: "kit/snowman-1", sled: "kit/sb-pile", globe: "kit/sb-ice", bauble: "kit/orn-red", giftbox: "present", fireplace: "cocoa", sleigh: "kit/orn-reindeer",
     "finale-christmas": "kit/star-top", "finale-newyear": "partyhat", catch: "kit/st-gift", snowball: "kit/sb-pyramid", tree: "kit/st-tree", findme: "kit/snowman-5",
     teammatch: "kit/st-gingerbread", slide: "kit/st-star", cocoa: "kit/full-1", card: "kit/st-merry", "jumper-design": "kit/sweater-2", teamtree: "kit/tree",
-    photowall: "wreath", stockings: "stocking", snowfall: "kit/snowflake", lights: "kit/lights", knit: "kit/mittens", frost: "window", fireglow: "kit/orn-star",
+    photowall: "wreath", stockings: "stocking", snowfall: "kit/snowflake", lights: "kit/lights", knit: "kit/knit-fairisle", frost: "window", fireglow: "kit/hearth",
   };
   // Your own gingerbread (Caro painted the six of us); anyone else gets their photo in the gingerbread frame.
   function gingerArt(size) {
