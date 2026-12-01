@@ -284,6 +284,7 @@
       ${month.unavailable ? `<p class="xm-note">The calendar's table isn't set up yet, so doors can't be opened. An admin needs to run sql/058_advent_calendar.sql.</p>` : ""}
       <div class="xm-foot">Missed a day? Its present waits for you; tomorrow's stays wrapped.</div>
       ${cocoaTableHtml()}
+      ${receivedCardsHtml()}
       ${shelfHtml()}`;
   }
 
@@ -510,6 +511,71 @@
   const STICKERS = ["gingerbread", "snowman", "santahat", "candycane", "gift", "star", "sparkles", "tree", "snowflakes", "holly", "bow-red", "bow-green", "reindeer", "ornament", "stocking"];
   const STICKER_SPOTS = ["left:6%;top:6%", "right:6%;top:6%", "left:6%;bottom:8%", "right:6%;bottom:8%"];
 
+  /* Christmas cards travel as a thank-you (sql/033), so they reach people the same way. The text starts with a short
+     code for the design: "🎄 Christmas card[front|greeting|stickers]: message", stickers as letters a, b, c... */
+  const CARD_PREFIX = "🎄 Christmas card";
+  const CARD_MAX = 108; // the thank-you limit is 140 characters, and the code takes up to 32
+  const CARD_RE = /^🎄 Christmas card(?:\[(\d)\|(\d)\|([a-o]{0,4})\])?: ([\s\S]*)$/u;
+  const encodeCard = (d, message) => `${CARD_PREFIX}[${d.card}|${d.greeting}|${d.stickers.map((i) => String.fromCharCode(97 + i)).join("")}]: ${message}`;
+  function parseCard(body) {
+    const m = CARD_RE.exec(String(body || ""));
+    if (!m) return null;
+    const clamp = (v, list) => Math.min(list.length - 1, Math.max(0, Number(v) || 0));
+    return { card: clamp(m[1], CARDS), greeting: clamp(m[2], GREETINGS), stickers: [...(m[3] || "")].map((ch) => ch.charCodeAt(0) - 97).filter((i) => i >= 0 && i < STICKERS.length), message: m[4] || "" };
+  }
+  // The front: the chosen card, the greeting, the stickers round the edge, and the face of the person it's for.
+  function cardFrontHtml(d, forWho) {
+    const ch = A.characterOf(forWho);
+    const face = ch ? `<img class="xm-xcard-ginger" src="${A.charImg(ch, "gingerbread-head")}" alt="">` : `<svg viewBox="-42 -42 84 84" width="78" height="78" aria-hidden="true">${A.face(A.person(forWho), 0, 0, 40)}</svg>`;
+    return `<div class="xm-xcard2 xm-card-front">${kimg(CARDS[d.card][0], "", "xm-xcard-bg")}<div class="xm-xcard-face">${face}</div>${kimg(GREETINGS[d.greeting][0], "", "xm-xcard-greet")}
+      ${d.stickers.map((k, i) => kimg(`st-${STICKERS[k]}`, STICKER_SPOTS[i], "xm-xcard-st")).join("")}</div>`;
+  }
+  // The inside: the message in handwriting, and who it's from.
+  function cardInsideHtml(message, from, placeholder) {
+    const p = A.person(from);
+    return `<div class="xm-card-inside"><div class="xm-card-msg${placeholder ? " is-placeholder" : ""}">${esc(message)}</div>
+      <div class="xm-card-from"><svg viewBox="-42 -42 84 84" width="30" height="30" aria-hidden="true">${A.face(p, 0, 0, 40)}</svg><span>From ${esc(String(p.name || "").split(" ")[0] || "a teammate")}</span></div>
+      ${kimg("st-holly", "", "xm-card-holly")}</div>`;
+  }
+
+  // The cards someone has received, on the calendar page, to open again.
+  function receivedCardsHtml() {
+    const list = keptCards().filter((c) => parseCard(c.body));
+    if (!list.length) return "";
+    return `<div class="xm-cocoa-table"><div class="xm-extra-title">Cards for you</div><div class="xm-card-shelf">${list.map((c) => `<button type="button" class="xm-card-mini" data-open-card="${esc(c.id)}" title="From ${esc(c.from)}">${cardFrontHtml(parseCard(c.body), me())}<span>From ${esc(String(c.from || "").split(" ")[0])}</span></button>`).join("")}</div></div>`;
+  }
+
+  // Cards received are kept in this browser so they can be read again from the calendar.
+  const CARDS_KEY = "dmeAdventCards";
+  const keptCards = () => readJson(CARDS_KEY, []);
+  function keepCard(k) {
+    const list = keptCards().filter((c) => c.id !== String(k.id));
+    list.unshift({ id: String(k.id), from: k.from, body: k.body, at: k.at || new Date().toISOString() });
+    writeJson(CARDS_KEY, list.slice(0, 30));
+  }
+  // Opening a card someone sent: the front first, and a tap flips it open to their message.
+  let cardOverlay = null;
+  function showCard(k) {
+    const d = parseCard(k.body);
+    if (!d) return;
+    if (cardOverlay) cardOverlay.remove();
+    const fromWho = (window.dmeAvatars && window.dmeAvatars.find && window.dmeAvatars.find(k.from)) || { name: k.from };
+    cardOverlay = document.createElement("div");
+    cardOverlay.className = "bg-overlay xm-card-overlay";
+    cardOverlay.innerHTML = `<div class="xm-card-show" role="dialog" aria-modal="true" aria-label="A Christmas card from ${esc(k.from)}">
+      <div class="xm-card-title">A Christmas card from ${esc(String(k.from || "").split(" ")[0])}</div>
+      <button type="button" class="xm-card-flip" data-card-flip aria-label="Open the card"><span class="xm-card-face is-front">${cardFrontHtml(d, me())}</span><span class="xm-card-face is-back">${cardInsideHtml(d.message, fromWho, false)}</span></button>
+      <div class="xm-muted" data-card-tip>Tap the card to open it.</div>
+      <div class="xm-actions"><button type="button" class="btn btn-ghost btn-small" data-card-close>Close</button></div></div>`;
+    document.body.append(cardOverlay);
+    if (window.dmeBuddy && window.dmeBuddy.api && !reduced()) window.dmeBuddy.api.confetti(cardOverlay.querySelector(".xm-card-show"));
+    cardOverlay.addEventListener("click", (e) => {
+      if (e.target === cardOverlay || e.target.closest("[data-card-close]")) { cardOverlay.remove(); cardOverlay = null; return; }
+      const flip = e.target.closest("[data-card-flip]");
+      if (flip) { flip.classList.toggle("is-open"); cardOverlay.querySelector("[data-card-tip]").textContent = flip.classList.contains("is-open") ? "Tap again to see the front." : "Tap the card to open it."; }
+    });
+  }
+
   const MAKE = {
     // Pick one of Caro's seven finished cocoas and watch it being made: the empty mug lands, steam rises,
     // then the toppings pop on with a sparkle. Share it and it joins the team's cocoa table on the calendar page.
@@ -559,51 +625,66 @@
       };
     },
 
+    // The card maker: pick who it's for (by face), a card front, a greeting and up to four stickers, write a message,
+    // and see the front and the inside as they'll get them. It's sent as a thank-you whose text carries the design.
     async card(stage) {
       let people = [];
-      try { people = ((await apiGet("buddy/team")) || {}).people || []; } catch { /* shown below */ }
+      try { people = (((await apiGet("buddy/team")) || {}).people || []).filter((p) => !/\((integration|system|bot)\)/i.test(String(p.name || ""))); } catch { /* shown below */ }
       if (!stage.isConnected) return;
       if (!people.length) { stage.innerHTML = `<p class="xm-muted">There's nobody else on the team to send a card to yet.</p>`; return; }
-      const draft = { to: people[0].id, card: "card-frame", greeting: "st-merry", stickers: ["holly", "star"] };
+      const draft = { to: people[0].id, card: 0, greeting: 0, stickers: [9, 5] };
+      let msg = "";
+      const toPerson = () => people.find((p) => p.id === draft.to) || people[0];
       const preview = () => {
-        const to = people.find((p) => p.id === draft.to) || people[0];
-        const faceSvg = `<svg viewBox="-42 -42 84 84" width="78" height="78" aria-hidden="true">${A.face(A.person({ userId: to.id, name: to.name }), 0, 0, 40)}</svg>`;
-        return `<div class="xm-xcard2">${kimg(draft.card, "", "xm-xcard-bg")}<div class="xm-xcard-face">${faceSvg}</div>${kimg(draft.greeting, "", "xm-xcard-greet")}
-          ${draft.stickers.map((k, i) => kimg(`st-${k}`, STICKER_SPOTS[i], "xm-xcard-st")).join("")}<div class="xm-xcard-to">For ${esc(to.name)}</div></div>`;
+        const to = toPerson();
+        stage.querySelector("[data-card-preview]").innerHTML = `${cardFrontHtml(draft, { userId: to.id, name: to.name })}${cardInsideHtml(msg || "Your message will go here.", myPerson(), !msg)}`;
+        stage.querySelector("[data-card-count]").textContent = `${msg.length} / ${CARD_MAX}`;
       };
       const draw = () => {
-        const msg = stage.querySelector("[data-card-msg]") ? stage.querySelector("[data-card-msg]").value : "";
-        stage.innerHTML = `<div class="xm-make"><div class="xm-make-preview">${preview()}</div>
-          <div class="xm-make-controls xm-wide-controls"><div class="xm-extra-title">To</div><select class="input" data-card-to>${people.map((p) => `<option value="${esc(p.id)}"${p.id === draft.to ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
-          <div class="xm-extra-title">Card</div><div class="xm-picks">${CARDS.map(([k, label]) => `<button type="button" class="xm-pick${draft.card === k ? " is-on" : ""}" data-card="${k}" title="${label}">${kimg(k, "max-width:56px;max-height:44px")}</button>`).join("")}</div>
-          <div class="xm-extra-title">Greeting</div><div class="xm-picks">${GREETINGS.map(([k, label]) => `<button type="button" class="xm-pick${draft.greeting === k ? " is-on" : ""}" data-greet="${k}" title="${label}">${kimg(k, "max-width:70px;max-height:36px")}</button>`).join("")}</div>
-          <div class="xm-extra-title">Stickers <span class="xm-count">${draft.stickers.length} of 4</span></div><div class="xm-picks">${STICKERS.map((k) => `<button type="button" class="xm-pick${draft.stickers.includes(k) ? " is-on" : ""}" data-sticker="${k}" aria-label="${k}">${kimg(`st-${k}`, "max-width:34px;max-height:34px")}</button>`).join("")}</div>
-          <div class="xm-extra-title">Your message</div><textarea class="input" rows="2" maxlength="120" data-card-msg placeholder="Merry Christmas! Thanks for all the help this year."></textarea>
-          <div class="xm-actions"><button type="button" class="btn btn-primary" data-card-send>Send the card</button></div>
-          <div class="xm-muted">Your message arrives as a thank-you from you, the next time they open the app.</div></div></div>`;
+        stage.innerHTML = `<div class="xm-cardmaker">
+          <div class="xm-card-preview" data-card-preview></div>
+          <div class="xm-make-controls xm-wide-controls">
+            <div class="xm-extra-title">Who is it for?</div>
+            <div class="xm-card-people">${people.map((p) => `<button type="button" class="xm-card-person${draft.to === p.id ? " is-on" : ""}" data-card-to="${esc(p.id)}" title="${esc(p.name)}"><svg viewBox="-42 -42 84 84" width="40" height="40" aria-hidden="true">${A.face(A.person({ userId: p.id, name: p.name }), 0, 0, 40)}</svg><span>${esc(String(p.name || "").split(" ")[0])}</span></button>`).join("")}</div>
+            <div class="xm-extra-title">Card front</div><div class="xm-picks">${CARDS.map(([k, label], i) => `<button type="button" class="xm-pick${draft.card === i ? " is-on" : ""}" data-card="${i}" title="${label}">${kimg(k, "max-width:56px;max-height:44px")}</button>`).join("")}</div>
+            <div class="xm-extra-title">Greeting</div><div class="xm-picks">${GREETINGS.map(([k, label], i) => `<button type="button" class="xm-pick${draft.greeting === i ? " is-on" : ""}" data-greet="${i}" title="${label}">${kimg(k, "max-width:70px;max-height:36px")}</button>`).join("")}</div>
+            <div class="xm-extra-title">Stickers <span class="xm-count">${draft.stickers.length} of 4</span></div><div class="xm-picks">${STICKERS.map((k, i) => `<button type="button" class="xm-pick${draft.stickers.includes(i) ? " is-on" : ""}" data-sticker="${i}" aria-label="${k}">${kimg(`st-${k}`, "max-width:34px;max-height:34px")}</button>`).join("")}</div>
+            <div class="xm-extra-title">Your message <span class="xm-count" data-card-count></span></div>
+            <textarea class="input" rows="3" maxlength="${CARD_MAX}" data-card-msg placeholder="Merry Christmas! Thanks for all the help this year."></textarea>
+            <div class="xm-actions"><button type="button" class="btn btn-primary" data-card-send>Send the card</button></div>
+            <div class="xm-muted">They'll get it the next time they open the app: Caro hands it over and they open it.</div></div></div>`;
         stage.querySelector("[data-card-msg]").value = msg;
+        preview();
       };
       draw();
-      stage.onchange = (e) => { if (e.target.closest("[data-card-to]")) { draft.to = e.target.value; draw(); } };
+      stage.oninput = (e) => { if (e.target.closest("[data-card-msg]")) { msg = e.target.value.replace(/\s+/g, " ").trimStart(); preview(); } };
       stage.onclick = async (e) => {
-        const c = e.target.closest("[data-card]"); const g = e.target.closest("[data-greet]"); const st = e.target.closest("[data-sticker]");
-        if (c) { draft.card = c.dataset.card; return draw(); }
-        if (g) { draft.greeting = g.dataset.greet; return draw(); }
+        const to = e.target.closest("[data-card-to]"); const c = e.target.closest("[data-card]"); const g = e.target.closest("[data-greet]"); const st = e.target.closest("[data-sticker]");
+        if (to) { draft.to = to.dataset.cardTo; return draw(); }
+        if (c) { draft.card = Number(c.dataset.card); return draw(); }
+        if (g) { draft.greeting = Number(g.dataset.greet); return draw(); }
         if (st) {
-          const k = st.dataset.sticker;
+          const k = Number(st.dataset.sticker);
           if (draft.stickers.includes(k)) draft.stickers = draft.stickers.filter((x) => x !== k);
           else if (draft.stickers.length >= 4) { showToast("Four stickers fit on a card. Take one off first"); return; }
           else draft.stickers.push(k);
           return draw();
         }
-        if (!e.target.closest("[data-card-send]")) return;
-        const msg = stage.querySelector("[data-card-msg]").value.trim();
-        if (!msg) { showToast("Write a few words for the card first", true); return; }
+        const send = e.target.closest("[data-card-send]");
+        if (!send || send.disabled) return;
+        const text = msg.trim();
+        if (!text) { showToast("Write a few words for the card first", true); stage.querySelector("[data-card-msg]").focus(); return; }
+        send.disabled = true;
         try {
-          await apiPost("buddy/kudos", { toUserId: draft.to, body: `🎄 Christmas card: ${msg}` });
-          showToast("Card sent");
-          stage.querySelector("[data-card-msg]").value = "";
-        } catch (err) { showToast(err.message, true); }
+          await apiPost("buddy/kudos", { toUserId: draft.to, body: encodeCard(draft, text) });
+          const card = stage.querySelector(".xm-card-preview");
+          if (card && !reduced()) { card.classList.add("is-sent"); await new Promise((r) => setTimeout(r, 900)); }
+          showToast(`Card sent to ${String(toPerson().name || "").split(" ")[0]}`);
+          msg = ""; draw();
+        } catch (err) {
+          send.disabled = false;
+          showToast(/thank-yous today/.test(err.message || "") ? "That's five cards and thank-yous for today. You can send more tomorrow" : err.message || "Couldn't send the card", true);
+        }
       };
     },
 
@@ -712,6 +793,8 @@
     if (e.target.closest("[data-open-today]")) { unwrap(month.today); return; }
     const jump = e.target.closest("[data-day-open]");
     if (jump) { showDoor(door(Number(jump.dataset.dayOpen)), false); return; }
+    const oc = e.target.closest("[data-open-card]");
+    if (oc) { const c = keptCards().find((x) => x.id === oc.dataset.openCard); if (c) showCard(c); return; }
     const tap = e.target.closest("[data-cs-tap]");
     if (tap) { tapScene(tap.closest(".xm-cs"), e); return; }
     const item = e.target.closest(".xm-shelf-item");
@@ -831,6 +914,6 @@
   const previousOut = hooks.onSignedOut;
   hooks.onSignedOut = () => { previousOut?.(); stop(); };
 
-  window.dmeAdvent = { todayCardHtml, open: openWall, reload: load, isActive: active };
+  window.dmeAdvent = { todayCardHtml, open: openWall, reload: load, isActive: active, parseCard, showCard, keepCard };
   if (typeof getSession === "function" && getSession()) start();
 })();
