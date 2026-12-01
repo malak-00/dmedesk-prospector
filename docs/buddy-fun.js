@@ -104,11 +104,14 @@
     </div>`;
   }
 
+  const COLOUR_SWATCH = { violet: "#8b7cf0", rose: "#ec6a9a", amber: "#e8a634", green: "#3fbf7a" };
+  const colourPicker = (current) => `<div class="wheel-colours" role="group" aria-label="App colour">${W.ACCENTS.map((a) => `<button type="button" class="wheel-colour${current === a ? " is-on" : ""}" style="--c:${COLOUR_SWATCH[a]}" data-fun="accent" data-accent="${a}" title="${a.charAt(0).toUpperCase() + a.slice(1)}" aria-pressed="${current === a}"></button>`).join("")}<button type="button" class="link-btn" data-fun="accent" data-accent="">Original</button></div>`;
+
   function perksHtml() {
     const perks = window.dmePerks ? window.dmePerks.list() : [];
     if (!perks.length) return "";
     const until = (ms) => { const days = Math.ceil((ms - Date.now()) / 86400000); return days <= 1 ? "until tomorrow" : `${days} days left`; };
-    return `<div class="buddy-fun-label">Your prizes</div><ul class="wheel-perks">${perks.map((p) => `<li><strong>${escapeHtml(p.label)}</strong> <span>${escapeHtml(until(p.until))}</span><div class="buddy-fun-note">${escapeHtml(p.text)}</div></li>`).join("")}</ul>`;
+    return `<div class="buddy-fun-label">Your prizes</div><ul class="wheel-perks">${perks.map((p) => `<li><strong>${escapeHtml(p.label)}</strong> <span>${escapeHtml(until(p.until))}</span><div class="buddy-fun-note">${escapeHtml(p.text)}</div>${p.kind === "accent" ? colourPicker(p.value) : ""}</li>`).join("")}</ul>`;
   }
 
   // The prize becomes a perk, once, and Caro says so.
@@ -219,10 +222,22 @@
   }
 
   function onKudos(list) {
-    list.forEach((k) => api.say({
+    list.forEach((k) => {
+      // A Christmas card from the advent calendar (advent.js): Caro hands it over, and it opens as a real card.
+      const adv = window.dmeAdvent;
+      if (adv && adv.parseCard && adv.parseCard(k.body)) {
+        api.say({
+          key: `kudos:${k.id}`, kind: "event", pose: "christmas", who: { name: k.from }, title: `${k.from} sent you a Christmas card`, text: "Open it to see what they wrote.",
+          choices: [{ label: "Open the card", value: "open" }], onChoice: () => adv.showCard(k),
+          onSeen: () => { adv.keepCard(k); apiPost("buddy/kudos/seen", { id: k.id }).catch((err) => console.log("[buddy] " + err.message)); },
+        });
+        return;
+      }
+      api.say({
       key: `kudos:${k.id}`, kind: "event", pose: "thumbs", who: { name: k.from }, title: `${k.from} says thanks`, text: k.body, confetti: /^Golden kudos:/.test(k.body),
       onSeen: () => apiPost("buddy/kudos/seen", { id: k.id }).catch((err) => console.log("[buddy] " + err.message)),
-    }));
+      });
+    });
   }
 
   /* ---------- one-tap mood ---------- */
@@ -495,6 +510,7 @@
       const daily = Boolean(el.dataset.daily);
       window.dmeGames.play(el.dataset.game, (result) => onGameFinished(result, daily));
     } else if (act === "spin") spin();
+    else if (act === "accent") window.dmePerks?.setColour(el.dataset.accent);
     else if (act === "kudos-send") sendKudos(el.closest(".buddy-sec-body"));
     else if (act === "lead-open" && lead) {
       state.claimedSearchQuery = lead.name;

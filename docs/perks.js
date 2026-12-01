@@ -49,7 +49,8 @@
   function apply() {
     if (!who()) { clearDom(); return; }
     const perks = load();
-    setAttr("accent", W.activeValue(perks, "accent"));
+    const colour = W.activeValue(perks, "accent");
+    setAttr("accent", W.ACCENTS.includes(colour) ? colour : "");
     setAttr("frame", W.activeValue(perks, "frame"));
     setAttr("deco", W.activeValue(perks, "deco"));
     paintTitle(W.activeValue(perks, "title") || "");
@@ -88,7 +89,16 @@
     });
   }
 
-  window.dmePerks = { value, has, grant, consume, list, apply };
+  // The winner chooses the app colour ("" or "choose" puts the original back); it still ends with the day.
+  function setColour(colour) {
+    const perks = load();
+    if (!perks.accent) return;
+    store(W.withValue(perks, "accent", W.ACCENTS.includes(colour) ? colour : "choose"));
+    apply();
+    api.rerender();
+  }
+
+  window.dmePerks = { value, has, grant, consume, list, apply, setColour };
 
   const hooks = window.dmeHooks;
   if (hooks) {

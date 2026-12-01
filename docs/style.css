@@ -3683,3 +3683,9 @@ html[data-deco="glow"] .user-chip::before, html[data-deco="glow"] .user-chip::af
 @keyframes hd-snowfall { to { transform: translate(14px, 90px); opacity: 0; } }
 :root[data-theme="light"] .hd-snow i { background: #9fc3e6; }
 @media (prefers-reduced-motion: reduce) { .hd-snow { display: none; } .holiday-strip.hd-christmas .hd-glyph { animation: none; } }
+
+/* The colour picker under the app-colour prize. */
+.wheel-colours { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.wheel-colour { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.wheel-colour.is-on { border-color: var(--ink); }
+.wheel-colour:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

@@ -1,5 +1,27 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-02 — Wheel: the app-colour prize is one day and the winner picks the colour
+
+### Objective
+
+A user won the app-colour prize, got a colour she did not like, and it lasted three days.
+
+### Actions Completed
+
+- `docs/wheel.js`: the colour prize lasts the day it is won (was three), and it no longer assigns a colour: it gives the right to choose one. `prune` also cuts any colour won
+  earlier (three days) to the end of today, so ones already handed out stop tonight.
+- `docs/perks.js`, `docs/buddy-fun.js`, `docs/style.css`: under the prize in Caro's wheel panel there is a row of colour dots (violet, rose, amber, green) and "Original", which puts the normal
+  look back. Picking changes the colour at once and never extends how long the prize lasts.
+- `worker/test/wheel.test.js` updated and extended. `docs/index.html`: versions bumped.
+
+### Database / System Result
+
+- No SQL, no Worker change. Prizes stay on the device they were won on. Tests pass.
+
+### Safety Status
+
+- Frontend only. Manual look required: Caro's panel, Spin the wheel, "Your prizes".
+
 ## 2026-12-01 — Christmas decorations: fairy lights, snow and a cozy sidebar
 
 ### Objective
