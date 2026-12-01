@@ -81,7 +81,21 @@
       const flake = i % 3 !== 2; const size = flake ? 12 + (i % 4) * 5 : 4 + (i % 3) * 2;
       return `<i class="${flake ? "is-flake" : "is-dot"}" style="left:${(i * 2.93 + 1) % 100}%;width:${size}px;height:${size}px;animation-duration:${10 + (i % 7) * 1.5}s;animation-delay:-${(i * 0.83).toFixed(2)}s;--d:${(i % 5) * 14 - 28}px;--spin:${i % 2 ? 360 : -360}deg"></i>`;
     }).join("") },
-    lights: { id: "advLights", parent: () => document.querySelector(".app-header"), cls: "adv-lights", html: () => Array.from({ length: 14 }, (_, i) => `<img src="${KIT}lights.webp" alt="" draggable="false" style="animation-delay:-${(i * 0.53).toFixed(2)}s">`).join("") },
+    // One thin wire in four long swags across the header, with a bulb every so often hanging from it (Caro's bulbs,
+    // cut out one by one), each twinkling and swaying on its own.
+    lights: { id: "advLights", parent: () => document.querySelector(".app-header"), cls: "adv-lights", html: () => {
+      const swags = 4; const perSwag = 3; const sag = 14;
+      const wire = Array.from({ length: swags }, (_, i) => `${i ? "" : "M0 4"} Q${(i + 0.5) * 250} ${4 + sag * 2} ${(i + 1) * 250} 4`).join(" ");
+      const colours = ["red", "green", "amber", "yellow", "blue"];
+      const bulbs = [];
+      for (let i = 0; i < swags; i += 1) for (let j = 0; j < perSwag; j += 1) {
+        const t = (j + 1) / (perSwag + 1); const x = (i + t) / swags;
+        const y = 4 + sag * 2 * 2 * t * (1 - t); // the quadratic swag's height at t
+        const n = i * perSwag + j;
+        bulbs.push(`<img src="${KIT}bulb-${colours[(n * 2) % colours.length]}.webp" alt="" draggable="false" style="left:${(x * 100).toFixed(2)}%;top:${(y / 40 * 100).toFixed(1)}%;animation-delay:-${(n * 0.61).toFixed(2)}s, -${(n * 0.37).toFixed(2)}s">`);
+      }
+      return `<svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="${wire}" fill="none" stroke="#3b3326" stroke-width="2.200" vector-effect="non-scaling-stroke"/></svg>${bulbs.join("")}`;
+    } },
     frost: { id: "advFrost", parent: () => document.querySelector(".app-header"), cls: "adv-frostcap", html: () => `<span class="adv-frost-snow">${Array.from({ length: 22 }, (_, i) => `<img src="${KIT}sb-mound.webp" alt="" style="height:${20 + (i * 7) % 9}px">`).join("")}</span><img class="adv-frost-flake is-a" src="${KIT}snowflake.webp" alt=""><img class="adv-frost-flake is-b" src="${KIT}orn-snowflake.webp" alt=""><img class="adv-frost-flake is-c" src="${KIT}snowflake.webp" alt="">` },
     fireglow: { id: "advGlow", parent: () => document.body, cls: "adv-fireglow", html: () => `<span class="adv-fire-light"></span><img class="adv-fire-img" src="${KIT}hearth.webp" alt=""><span class="adv-fire-flicker"></span><span class="adv-embers">${Array.from({ length: 8 }, (_, i) => `<i style="left:${30 + (i * 11) % 40}%;animation-delay:-${(i * 0.45).toFixed(2)}s;--dx:${(i % 4) * 8 - 12}px"></i>`).join("")}</span>` },
   };

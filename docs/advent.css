@@ -486,14 +486,23 @@
 :root[data-theme="light"] .adv-snowlayer i.is-dot { background: radial-gradient(circle, #b9d4ee 30%, rgba(185, 212, 238, 0) 70%); }
 @keyframes adv-pageflake { 0% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(var(--d, 10px), 52vh) rotate(calc(var(--spin) / 2)); } 100% { transform: translate(0, 106vh) rotate(var(--spin)); } }
 
-/* String lights: her coloured bulbs, swagged along the bottom of the header, each length glowing in turn. */
-.adv-lights { position: absolute; left: 0; right: 0; bottom: -22px; height: 32px; display: flex; overflow: hidden; pointer-events: none; z-index: 3; }
-.adv-lights img { height: 32px; width: auto; flex: none; margin-right: -6px; animation: adv-bulbs 2.8s ease-in-out infinite; }
-@keyframes adv-bulbs { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255, 220, 140, 0.6)) brightness(1); } 50% { filter: drop-shadow(0 0 9px rgba(255, 220, 140, 0.95)) brightness(1.18); } }
+/* String lights: one wire swagged along the bottom of the header, a few of Caro's bulbs hanging from it. */
+.adv-lights { position: absolute; left: 0; right: 0; bottom: -20px; height: 40px; pointer-events: none; z-index: 3; }
+.adv-lights svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.adv-lights img { position: absolute; width: 17px; height: auto; transform: translate(-50%, -2px); transform-origin: 50% 0; animation: adv-bulb-glow 3.2s ease-in-out infinite, adv-bulb-sway 4.5s ease-in-out infinite; }
+@keyframes adv-bulb-glow { 0%, 100% { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)) brightness(0.95); } 50% { filter: drop-shadow(0 0 7px rgba(255, 225, 150, 0.95)) brightness(1.25); } }
+@keyframes adv-bulb-sway { 0%, 100% { transform: translate(-50%, -2px) rotate(-4deg); } 50% { transform: translate(-50%, -2px) rotate(4deg); } }
 
-/* A knitted sidebar: her red hearts knit, softened so the tabs stay easy to read, with a striped knitted trim. */
-:root.adv-on-knit .view-tabs { background-image: linear-gradient(color-mix(in srgb, var(--surface) 84%, transparent), color-mix(in srgb, var(--surface) 84%, transparent)), url("avatar/advent/kit/knit-hearts.webp"); background-size: auto, 84px auto; background-repeat: repeat, repeat; box-shadow: inset -9px 0 0 transparent; }
-:root.adv-on-knit .view-tabs::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 9px; background: url("avatar/advent/kit/knit-stripes.webp") 0 0 / 9px auto repeat-y; opacity: 0.9; pointer-events: none; }
+/* A knitted sidebar: the sidebar becomes a red heart-knit sweater (Caro's knit, warmed so the tabs stay readable),
+   with her fair-isle band as the hem at the bottom and a striped knitted trim down the edge. */
+:root.adv-on-knit .view-tabs { background-color: #5a1a20; background-image: linear-gradient(rgba(48, 10, 16, 0.58), rgba(48, 10, 16, 0.58)), url("avatar/advent/kit/knit-hearts.webp"); background-size: auto, 84px auto; border-right: 0; }
+:root.adv-on-knit .view-tabs::before { content: ""; position: absolute; left: 0; right: 9px; bottom: 0; height: 78px; background: linear-gradient(rgba(48, 10, 16, 0.2), rgba(48, 10, 16, 0.2)), url("avatar/advent/kit/knit-fairisle.webp") center top / 100% auto repeat-x; box-shadow: 0 -3px 6px rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 0; }
+:root.adv-on-knit .view-tabs::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 9px; background: url("avatar/advent/kit/knit-stripes.webp") 0 0 / 9px auto repeat-y; box-shadow: -2px 0 4px rgba(0, 0, 0, 0.3); pointer-events: none; }
+:root.adv-on-knit .view-tabs > * { position: relative; z-index: 1; }
+:root.adv-on-knit .view-tabs .tab, :root.adv-on-knit .view-tabs .nav-action, :root.adv-on-knit .view-tabs .nav-collapse { color: #fbeee6; }
+:root.adv-on-knit .view-tabs .tab:hover, :root.adv-on-knit .view-tabs .nav-action:hover { background: rgba(255, 240, 230, 0.14); }
+:root.adv-on-knit .view-tabs .tab.active { background: rgba(255, 244, 236, 0.92); color: #7a1c24; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
+:root.adv-on-knit .view-tabs .nav-action { background: rgba(48, 10, 16, 0.75); border-radius: 10px; }
 
 /* A frosted header: a lip of her painted snow along the bottom edge, frosty flakes in the corners, an icy tint. */
 :root.adv-on-frost .app-header { background-image: linear-gradient(180deg, rgba(200, 228, 255, 0.12), rgba(255, 255, 255, 0) 80%); }
