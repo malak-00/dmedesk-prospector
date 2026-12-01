@@ -52,9 +52,6 @@
 .xm-kind { padding: 3px 12px; border-radius: 999px; background: rgba(246, 201, 69, 0.14); border: 1px solid rgba(246, 201, 69, 0.35); color: #f6d77a; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
 .xm-door-card .xm-door-title { margin: 0 0 4px; }
 .xm-spot { padding: 10px 30px 0; border-radius: 50%; background: radial-gradient(circle, rgba(255, 230, 160, 0.22), transparent 65%); }
-.xm-pw-ginger { width: 110px; height: auto; transform: rotate(var(--t, 0deg)); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35)); transition: transform 0.2s; }
-.xm-photowall figure:hover .xm-pw-ginger { transform: rotate(0) scale(1.06); }
-.xm-photowall figcaption { font-weight: 700; }
 @media (max-width: 640px) { .xm-head-stats { display: none; } }
 .xm-title { font-size: 20px; font-weight: 750; letter-spacing: -0.01em; }
 .xm-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
@@ -235,6 +232,14 @@
 .xm-card-mini { width: 120px; border: 0; padding: 0; background: transparent; cursor: pointer; display: grid; justify-items: center; gap: 4px; color: var(--ink); font: 600 11.5px/1.2 Inter, system-ui, sans-serif; }
 .xm-card-mini .xm-card-front { width: 300px; height: 230px; transform: scale(0.4); transform-origin: 0 0; margin: 0 -180px -138px 0; pointer-events: none; }
 .xm-card-mini:hover .xm-card-front { filter: brightness(1.06); }
+/* Christmas morning: sunbeams breathe, the star drops onto the tree, you pop in by the presents, the ribbon drops last */
+.xm-cm-beam { animation: xm-cm-beam 6s ease-in-out infinite; }
+.xm-cm-star { animation: xm-tg-star 1s cubic-bezier(0.3, 1.4, 0.5, 1) 0.3s both; }
+.xm-cm-me { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-tg-pop 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.9s both; }
+.xm-cm-banner { animation: xm-cm-banner 0.8s cubic-bezier(0.2, 1.3, 0.4, 1) 1.5s both; }
+@keyframes xm-cm-beam { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.55; } }
+@keyframes xm-cm-banner { from { opacity: 0; transform: translateY(24px) scale(0.85); } to { opacity: 1; transform: none; } }
+
 /* the team tree: the cosy room lit up, everyone hanging on the tree as a bauble */
 .xm-tt2 { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
 .xm-tt2 .xm-tg-room { cursor: default; }
@@ -268,8 +273,28 @@
 @keyframes xm-stk-sway { 0%, 100% { transform: translateX(-50%) rotate(-2deg); } 50% { transform: translateX(-50%) rotate(2deg); } }
 @keyframes xm-stk-jiggle { 0% { transform: translateX(-50%) rotate(0); } 20% { transform: translateX(-50%) rotate(9deg); } 40% { transform: translateX(-50%) rotate(-8deg); } 60% { transform: translateX(-50%) rotate(5deg); } 80% { transform: translateX(-50%) rotate(-3deg); } 100% { transform: translateX(-50%) rotate(0); } }
 @keyframes xm-stk-treat { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 25% { opacity: 1; } 60% { transform: translateY(-90%) scale(1.15) rotate(-10deg); opacity: 1; } 100% { transform: translateY(-120%) scale(1) rotate(8deg); opacity: 0; } }
-.xm-photowall { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
-.xm-photowall figure { margin: 0; display: grid; justify-items: center; gap: 2px; font-size: 12.5px; }
+/* the team photo wall: Polaroids pegged on twine with fairy lights, on the room's wallpaper */
+.xm-pw2 { width: min(100%, 440px); box-sizing: border-box; padding: 14px 10px 22px; border-radius: 16px; box-shadow: inset 0 0 0 6px #7a4d2c, inset 0 0 0 8px #5e3920, 0 10px 24px rgba(0, 0, 0, 0.3);
+  background: radial-gradient(circle at 75% 25%, rgba(184, 138, 58, 0.25) 1.6px, transparent 2px) 0 0 / 26px 26px, linear-gradient(90deg, rgba(192, 86, 63, 0.06) 50%, transparent 50%) 0 0 / 26px 26px, linear-gradient(#f7e9d4, #ebcfab); }
+.xm-pw2-row { position: relative; padding-top: 4px; margin-bottom: 14px; }
+.xm-pw2-twine { position: absolute; left: 0; top: 4px; width: 100%; height: 30px; overflow: visible; }
+.xm-pw2-bulb { position: absolute; width: 10px; height: 17px; margin-left: -5px; z-index: 2; pointer-events: none; filter: drop-shadow(0 0 4px rgba(255, 220, 120, 0.9)); animation: xm-twinkle 1.8s ease-in-out infinite; }
+.xm-pw2-pics { position: relative; z-index: 1; display: flex; justify-content: space-evenly; align-items: flex-start; }
+.xm-pw2-pic { position: relative; margin: 0; width: 26%; max-width: 112px; padding: 7px 7px 4px; box-sizing: border-box; background: #fffdf8; border-radius: 3px; box-shadow: 0 6px 12px rgba(60, 30, 10, 0.3), 0 1px 0 rgba(0, 0, 0, 0.06);
+  transform-origin: 50% -4px; transform: rotate(var(--r)); animation: xm-pw2-sway 4.2s ease-in-out infinite; cursor: pointer; outline: none; transition: box-shadow 0.2s; }
+.xm-pw2-pic:hover, .xm-pw2-pic:focus-visible { box-shadow: 0 10px 18px rgba(60, 30, 10, 0.4); z-index: 3; }
+.xm-pw2-pic.is-tap { animation: xm-pw2-wiggle 0.9s ease-out; }
+.xm-pw2-peg { position: absolute; left: 50%; top: -9px; width: 9px; height: 20px; margin-left: -4.5px; border-radius: 2px; background: linear-gradient(90deg, #c99a62, #e7c38f 50%, #b58650); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.xm-pw2-photo { aspect-ratio: 1 / 1.05; display: grid; place-items: end center; overflow: hidden; border-radius: 2px; line-height: 0; }
+.xm-pw2-photo img { width: 92%; height: 92%; object-fit: contain; object-position: 50% 100%; }
+.xm-pw2-photo .xm-wearing { width: 86%; height: auto; align-self: center; }
+.xm-pw2-photo.is-bg0 { background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 1.2px, transparent 1.6px) 0 0 / 14px 14px, radial-gradient(circle at 50% 30%, #f6b3b8, #c8303c); }
+.xm-pw2-photo.is-bg1 { background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 1.2px, transparent 1.6px) 0 0 / 14px 14px, radial-gradient(circle at 50% 30%, #a9dcbc, #2f7a4a); }
+.xm-pw2-photo.is-bg2 { background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 1.2px, transparent 1.6px) 0 0 / 14px 14px, radial-gradient(circle at 50% 30%, #b9d4f2, #3d5f9c); }
+.xm-pw2-photo.is-bg3 { background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 1.2px, transparent 1.6px) 0 0 / 14px 14px, radial-gradient(circle at 50% 30%, #fbe3a0, #c99a2e); }
+.xm-pw2-pic figcaption { padding: 4px 0 1px; text-align: center; font: 700 15px/1.2 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; color: #5a2a1e; }
+@keyframes xm-pw2-sway { 0%, 100% { transform: rotate(calc(var(--r) - 1.5deg)); } 50% { transform: rotate(calc(var(--r) + 1.5deg)); } }
+@keyframes xm-pw2-wiggle { 0% { transform: rotate(var(--r)); } 20% { transform: rotate(calc(var(--r) + 9deg)); } 45% { transform: rotate(calc(var(--r) - 7deg)); } 70% { transform: rotate(calc(var(--r) + 3deg)); } 100% { transform: rotate(var(--r)); } }
 
 /* ---------- scene animation ---------- */
 .xm-flake { animation: xm-fall 6s linear infinite; }
@@ -650,7 +675,7 @@
   .xm-cs-giftbox .xm-cs-closed { opacity: 0; }
   .xm-cs-snow, .xm-cs-confetti, .xm-cs-spray, .xm-cs-puff, .xm-cs-trail, .xm-cs-sparks, .xm-cs-steam { display: none; }
   .xm-card-gift, .xm-box.is-today .xm-hang-img, .xm-box.is-today::after, .xm-lights-top, .xm-reward, .xm-flake, .xm-twinkle, .xm-bob, .xm-swing, .xm-steam, .xm-glow, .xm-burst,
-  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt2-b, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
+  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt2-b, .xm-pw2-pic, .xm-pw2-bulb, .xm-cm-beam, .xm-cm-star, .xm-cm-me, .xm-cm-banner, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
   .xm-breathe, .xm-peek2, .xm-fireglow2, .xm-glide, .xm-sledride, .xm-c2-full, .xm-c2-still, .xm-look-big, .xm-scene-wrap, .xm-today-img,
   .xm-prev-snowfall::after, .xm-prev-fireglow::after { animation: none !important; }
   .xm-snowlayer, .xm-frost-drips { display: none; }

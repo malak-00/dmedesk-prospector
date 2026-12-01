@@ -789,16 +789,36 @@
       };
     },
 
+    // The team photo wall: Polaroids pegged on lines of twine strung with fairy lights, on the cosy room's wallpaper.
+    // Painted people show as their gingerbread selves; everyone else as their picture in the look they wear (or a
+    // festive frame). The photos sway on their pegs; tap one for a little wiggle.
     photowall(stage) {
       const people = teamPeople();
-      const frames = ["wreath", "gingerbread", "window"];
-      stage.innerHTML = `<div class="xm-photowall">${people.map((p, i) => {
-        const w = wornFor(p.userId);
-        const ch = A.characterOf(p);
-        const art = ch ? `<img src="${A.charImg(ch, "gingerbread")}" alt="" draggable="false" class="xm-pw-ginger" style="--t:${(i % 3) * 3 - 3}deg">` : A.wearing(p, w && w.worn ? w.worn : frames[i % frames.length], w ? w.variant : i % 3, w ? w.design : null, 110);
-        return `<figure>${art}<figcaption>${esc(String(p.name || "").split(" ")[0])}</figcaption></figure>`;
-      }).join("") || '<p class="xm-muted">The team\'s pictures show up here once they are added in Controls.</p>'}</div>
-        <p class="xm-muted">Everyone in their festive best. When someone wears a look, it shows here too.</p>`;
+      if (!people.length) { stage.innerHTML = '<p class="xm-muted">The team\'s pictures show up here once they are added in Controls.</p>'; return; }
+      const frames = ["wreath", "gingerbread", "window", "santa"];
+      const bulbs = ["red", "yellow", "blue", "green", "amber"];
+      const per = 3; const rows = [];
+      for (let i = 0; i < people.length; i += per) rows.push(people.slice(i, i + per));
+      const sag = (t) => 4 + 52 * t * (1 - t); // the twine's height (px) along the row, matching its curve
+      const photo = (p, i, t) => {
+        const w = wornFor(p.userId); const ch = A.characterOf(p);
+        const art = ch ? `<img src="${A.charImg(ch, "gingerbread")}" alt="" draggable="false">`
+          : A.wearing(p, w && w.worn ? w.worn : frames[i % frames.length], w ? w.variant : i % 3, w ? w.design : null, 92);
+        const rot = ((i * 37) % 9) - 4;
+        return `<figure class="xm-pw2-pic" style="--r:${rot}deg;margin-top:${(sag(t) - 6).toFixed(0)}px;animation-delay:-${((i * 0.9) % 4).toFixed(1)}s" tabindex="0">
+          <i class="xm-pw2-peg" aria-hidden="true"></i><div class="xm-pw2-photo is-bg${i % 4}">${art}</div><figcaption>${esc(String(p.name || "").split(" ")[0])}</figcaption></figure>`;
+      };
+      let n = 0;
+      stage.innerHTML = `<div class="xm-pw2">${rows.map((row) => {
+        const lights = [0.04, ...row.slice(1).map((_, k) => (k + 1) / row.length), 0.96].map((t, k) => `<img class="xm-pw2-bulb" src="${KIT}bulb-${bulbs[(k + n) % bulbs.length]}.webp" alt="" style="left:${(t * 100).toFixed(1)}%;top:${(sag(t) - 2).toFixed(0)}px;animation-delay:-${(k * 0.45).toFixed(2)}s">`).join("");
+        const pics = row.map((p, k) => photo(p, n++, (k + 0.5) / row.length)).join("");
+        return `<div class="xm-pw2-row"><svg class="xm-pw2-twine" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4Q50 30 100 4" fill="none" stroke="#8a6a44" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>${lights}<div class="xm-pw2-pics">${pics}</div></div>`;
+      }).join("")}</div>
+        <p class="xm-muted">Everyone in their festive best. When someone wears a look from their calendar, it shows here too.</p>`;
+      stage.querySelector(".xm-pw2").addEventListener("click", (e) => {
+        const f = e.target.closest(".xm-pw2-pic"); if (!f) return;
+        f.classList.remove("is-tap"); void f.offsetWidth; f.classList.add("is-tap");
+      });
     },
   };
 

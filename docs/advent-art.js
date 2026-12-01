@@ -191,14 +191,35 @@
     sled: (p) => ({ w: 640, h: 640, body: `<image href="${SCN}hill.webp" width="640" height="640"/>
       <g class="xm-sledride"><g transform="translate(-75 -60)"><image href="${SCN}sled.webp" width="150" height="95"/>${face(p, 82, 18, 30)}
         <image href="${KIT}scarf-red.webp" x="58" y="38" width="48" height="40"/></g></g>${drift(8, 640, 640, 16)}` }),
-    "finale-christmas": (p, v, name) => ({ w: 420, h: 460, body: `<defs><radialGradient id="advRoom" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#5a3d2e"/><stop offset="1" stop-color="#2a1d18"/></radialGradient></defs>
-      <rect width="420" height="460" fill="url(#advRoom)"/>${twinkles([[40, 60], [350, 90], [60, 300], [360, 280]], 30)}
-      <image href="${KIT}tree.webp" x="70" y="60" width="280" height="350"/>
-      <image href="${KIT}garland-gold.webp" x="120" y="210" width="180" height="32" transform="rotate(-6 210 226)"/>
-      <image href="${KIT}orn-red.webp" x="150" y="170" width="28" height="34"/><image href="${KIT}orn-gold.webp" x="236" y="250" width="32" height="38"/><image href="${KIT}orn-blue.webp" x="130" y="290" width="30" height="36"/><image href="${KIT}orn-stripe.webp" x="250" y="320" width="30" height="36"/>
-      <g class="xm-glow"><image href="${KIT}star-top.webp" x="160" y="10" width="100" height="95"/></g>${face(p, 210, 58, 24)}
-      <image href="avatar/advent/present.webp" x="70" y="360" width="80" height="86"/><image href="${KIT}st-gift.webp" x="270" y="372" width="66" height="76"/><image href="${KIT}orn-stocking.webp" x="340" y="330" width="44" height="80"/>
-      <text x="210" y="452" text-anchor="middle" font-size="22" font-weight="800" fill="#f6c945" font-family="inherit">Merry Christmas, ${esc(String(name || "").split(" ")[0])}</text>` }),
+    // Christmas morning in the cosy room: sunshine through the window, the tree all decorated with you as the star,
+    // presents piled up, and you by the tree waving (your painted gingerbread self if Caro drew you, otherwise your
+    // picture in a Santa hat). A ribbon drops in with the greeting.
+    "finale-christmas": (p, v, name) => {
+      const ch = characterOf(p);
+      const first = esc(String(name || "").split(" ")[0]);
+      const orns = [["orn-red", 168, 140], ["orn-gold", 236, 150], ["orn-blue", 140, 214], ["orn-candycane", 206, 196], ["orn-stripe", 262, 226], ["orn-star", 178, 262],
+        ["orn-snowman", 120, 290], ["orn-green", 238, 290], ["orn-reindeer", 286, 314], ["orn-gingerbread", 200, 330], ["orn-snowflake", 104, 340], ["orn-stocking", 150, 344]];
+      const hang = orns.map(([o, x, y], i) => `<g class="xm-tg-swing" style="transform-origin:${x}px ${y - 4}px;animation-delay:-${(i * 0.7).toFixed(1)}s"><line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y + 3}" stroke="#a7843a" stroke-width="1.1"/><image href="${KIT}${o}.webp" x="${x - 13}" y="${y + 1}" width="26" height="32" preserveAspectRatio="xMidYMin meet"/></g>`).join("");
+      const drapes = garlandOn({ x: 140, y: 182 }, { x: 262, y: 190 }, "gold").html + garlandOn({ x: 100, y: 276 }, { x: 300, y: 284 }, "red").html
+        + lightsOn({ x: 152, y: 132 }, { x: 250, y: 138 }, true, 0).html + lightsOn({ x: 116, y: 236 }, { x: 286, y: 242 }, true, 2).html + lightsOn({ x: 86, y: 326 }, { x: 314, y: 330 }, true, 4).html;
+      const gift = (src, x, y, w, hue = 0) => `<ellipse cx="${x}" cy="${y - 1}" rx="${w * 0.42}" ry="4" fill="#000" fill-opacity="0.22"/><image href="${src}" x="${x - w / 2}" y="${y - w}" width="${w}" height="${w}" preserveAspectRatio="xMidYMax meet"${hue ? ` filter="url(#cmHue${hue})"` : ""}/>`;
+      const P = "avatar/advent/present.webp"; const G = `${KIT}st-gift.webp`;
+      const gifts = gift(P, 150, 418, 44, 250) + gift(G, 236, 420, 40, 140) + gift(P, 96, 456, 66) + gift(G, 168, 458, 46) + gift(P, 222, 462, 54, 140) + gift(G, 60, 432, 36, 250);
+      const me = ch
+        ? `<g class="xm-cm-me"><g class="xm-bob" style="animation-duration:3.2s"><image href="${charImg(ch, "gingerbread")}" x="262" y="292" width="116" height="170" preserveAspectRatio="xMidYMax meet"/></g></g>`
+        : `<g class="xm-cm-me"><g class="xm-bob"><g transform="translate(258 336)">${wearing(p, "santa", v || 0, null, 124)}</g></g></g>`;
+      return { w: 400, h: 510, body: `${treeRoom('<filter id="cmHue140"><feColorMatrix type="hueRotate" values="140"/></filter><filter id="cmHue250"><feColorMatrix type="hueRotate" values="250"/></filter><linearGradient id="cmBeam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d8" stop-opacity="0.75"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></linearGradient><linearGradient id="cmRibbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d23a48"/><stop offset="1" stop-color="#9c1f2c"/></linearGradient>', { morning: true })}
+        <polygon class="xm-cm-beam" points="40,80 120,70 360,470 150,470" fill="url(#cmBeam)" opacity="0.5" pointer-events="none"/>
+        <polygon class="xm-cm-beam" style="animation-delay:-2.5s" points="60,110 118,100 250,470 120,470" fill="url(#cmBeam)" opacity="0.35" pointer-events="none"/>
+        ${drapes}${hang}
+        <g class="xm-cm-star" style="transform-origin:200px 46px"><circle cx="200" cy="46" r="52" fill="url(#tgStarGlow)"/><image href="${KIT}star-top.webp" x="160" y="8" width="80" height="85"/><circle cx="200" cy="43" r="19" fill="#f6c945"/>${face(p, 200, 43, 17)}</g>
+        ${gifts}${me}
+        ${twinkles([[18, 180], [356, 170], [300, 40], [70, 20]], 22)}
+        <rect y="470" width="400" height="40" fill="#5b1820"/><rect y="470" width="400" height="3" fill="#f6c945" opacity="0.7"/>
+        <g class="xm-cm-banner" style="transform-origin:200px 488px"><path d="M30 480 L62 472 L338 472 L370 480 L346 489 L370 498 L338 506 L62 506 L30 498 L54 489 Z" fill="url(#cmRibbon)"/>
+          <path d="M62 475 L338 475 L338 503 L62 503 Z" fill="none" stroke="#f6c945" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.8"/>
+          <text x="200" y="495" text-anchor="middle" font-size="17" font-weight="800" fill="#fff6e3" font-family="inherit">Merry Christmas, ${first}!</text></g>` };
+    },
     "finale-newyear": (p, v, name) => ({ w: 420, h: 420, body: `<defs><radialGradient id="advNight" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#2c3566"/><stop offset="1" stop-color="#11152b"/></radialGradient></defs>
       <rect width="420" height="420" fill="url(#advNight)"/>
       ${[[60, 50, 70, 0], [300, 40, 80, 0.8], [40, 250, 60, 1.6], [320, 240, 70, 2.2]].map(([x, y, s, d]) => `<image class="xm-burst" style="animation-delay:-${d}s;transform-origin:${x + s / 2}px ${y + s / 2}px" href="${KIT}st-sparkles.webp" x="${x}" y="${y}" width="${s}" height="${s * 1.28}"/>`).join("")}
@@ -291,14 +312,15 @@
   const TREE = { x: 60, y: 50, w: 280, h: 350 };
   const BULBS = { red: "#ff5a5a", yellow: "#ffe27a", blue: "#7cc4ff", green: "#7dff9a", amber: "#ffb347" };
   const BEADS = { gold: ["#d9a62e", "#fff1b8"], red: ["#c8303c", "#ffb0b6"], silver: ["#b9c3ce", "#ffffff"] };
-  function treeRoom(extraDefs = "") {
+  // { morning: true } gives a sunny morning sky in the window instead of the night.
+  function treeRoom(extraDefs = "", { morning = false } = {}) {
     const snow = Array.from({ length: 16 }, (_, i) => `<circle class="xm-tg-flake" cx="${(i * 23) % 92 + 3}" cy="0" r="${(1 + (i % 3) * 0.6).toFixed(1)}" fill="#fff" style="animation-delay:-${(i * 0.71).toFixed(2)}s;animation-duration:${5 + (i % 4)}s"/>`).join("");
     const glows = Object.entries(BULBS).map(([k, c]) => `<radialGradient id="tgG-${k}"><stop offset="0" stop-color="${c}" stop-opacity="0.95"/><stop offset="0.4" stop-color="${c}" stop-opacity="0.45"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
     return `<defs>
             <linearGradient id="tgWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e9d4"/><stop offset="1" stop-color="#ebcfab"/></linearGradient>
             <pattern id="tgPaper" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="13" height="26" fill="#c0563f" fill-opacity="0.06"/><circle cx="19.5" cy="13" r="1.6" fill="#b88a3a" fill-opacity="0.25"/></pattern>
             <linearGradient id="tgFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8744a"/><stop offset="1" stop-color="#7a4d2c"/></linearGradient>
-            <linearGradient id="tgSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2850"/><stop offset="1" stop-color="#43608f"/></linearGradient>
+            <linearGradient id="tgSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${morning ? "#8fc8ee" : "#1b2850"}"/><stop offset="1" stop-color="${morning ? "#ffe2bd" : "#43608f"}"/></linearGradient>
             <radialGradient id="tgWarm"><stop offset="0" stop-color="#ffcf6b" stop-opacity="0.7"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>
             <radialGradient id="tgStarGlow"><stop offset="0" stop-color="#fff3b0" stop-opacity="0.95"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></radialGradient>
             <clipPath id="tgWin"><rect width="96" height="84"/></clipPath>
@@ -308,7 +330,7 @@
           <rect y="400" width="400" height="70" fill="url(#tgFloor)"/>
           <path d="M0 420H400M0 442H400M0 461H400M90 400V420M250 420V442M150 442V461M330 461V470" stroke="#000" stroke-opacity="0.13" stroke-width="1.2"/>
           <rect y="391" width="400" height="10" fill="#fff6e8"/><rect y="400" width="400" height="2" fill="#000" fill-opacity="0.12"/>
-          <g transform="translate(24 66)"><rect width="96" height="84" fill="url(#tgSky)"/><g clip-path="url(#tgWin)">${snow}</g></g>
+          <g transform="translate(24 66)"><rect width="96" height="84" fill="url(#tgSky)"/>${morning ? '<circle cx="74" cy="22" r="22" fill="#fff4c9" opacity="0.55"/><circle cx="74" cy="22" r="12" fill="#fff8de"/>' : ""}<g clip-path="url(#tgWin)">${snow}</g></g>
           <image href="avatar/advent/window.webp" x="17" y="58" width="110" height="98"/>
           <image href="avatar/advent/wreath.webp" x="296" y="60" width="86" height="82"/>
           <ellipse cx="200" cy="437" rx="168" ry="25" fill="#a82d37"/><ellipse cx="200" cy="437" rx="150" ry="19" fill="none" stroke="#f6c945" stroke-width="2" stroke-dasharray="6 5"/>
