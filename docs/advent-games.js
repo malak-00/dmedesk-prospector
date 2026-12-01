@@ -223,12 +223,11 @@
     // on), drape lights and garland from branch to branch and put presents underneath. Then light it up: the room
     // dims, the lights glow and you land on top as the star. The finished tree can be downloaded.
     tree(stage, ctx, end, later) {
-      const T = { x: 60, y: 50, w: 280, h: 350 }; // where the tree painting sits in the 400 x 470 room
+      const T = A.TREE; // where the tree painting sits in the 400 x 470 room
       const ORNS = ["orn-red", "orn-gold", "orn-blue", "orn-green", "orn-stripe", "orn-star", "orn-candycane", "orn-gingerbread", "orn-snowman", "orn-reindeer", "orn-stocking", "orn-snowflake"];
       const GIFTS = [["present", 0], ["present", 150], ["present", 250], ["st-gift", 0], ["st-gift", 130], ["st-gift", 220]];
       const giftSrc = (n) => (n === "present" ? "avatar/advent/present.webp" : `${KIT}${n}.webp`);
-      const BULBS = { red: "#ff5a5a", yellow: "#ffe27a", blue: "#7cc4ff", green: "#7dff9a", amber: "#ffb347" };
-      const BEADS = { gold: ["#d9a62e", "#fff1b8"], red: ["#c8303c", "#ffb0b6"], silver: ["#b9c3ce", "#ffffff"] };
+      const BEADS = A.BEADS;
       const HINTS = {
         orn: "Tap a branch to hang it, or drag it onto the tree. Tap a bauble on the tree to take it off.",
         lights: "Tap one branch, then another, to drape a string of lights between them.",
@@ -239,31 +238,10 @@
       let pending = null; let lit = false; let uid = 0; let busy = false;
       const placed = []; // { id, t } in the order they went on, for Undo
 
-      const snow = Array.from({ length: 16 }, (_, i) => `<circle class="xm-tg-flake" cx="${(i * 23) % 92 + 3}" cy="0" r="${(1 + (i % 3) * 0.6).toFixed(1)}" fill="#fff" style="animation-delay:-${(i * 0.71).toFixed(2)}s;animation-duration:${5 + (i % 4)}s"/>`).join("");
-      const glows = Object.entries(BULBS).map(([k, c]) => `<radialGradient id="tgG-${k}"><stop offset="0" stop-color="${c}" stop-opacity="0.95"/><stop offset="0.4" stop-color="${c}" stop-opacity="0.45"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
       const hues = [...new Set(GIFTS.map((g) => g[1]).filter(Boolean))].map((h) => `<filter id="tgHue${h}"><feColorMatrix type="hueRotate" values="${h}"/></filter>`).join("");
       stage.innerHTML = `<div class="xm-tg">
         <svg class="xm-tg-room" viewBox="0 0 400 470" role="img" aria-label="Your Christmas tree, in a cosy room">
-          <defs>
-            <linearGradient id="tgWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e9d4"/><stop offset="1" stop-color="#ebcfab"/></linearGradient>
-            <pattern id="tgPaper" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="13" height="26" fill="#c0563f" fill-opacity="0.06"/><circle cx="19.5" cy="13" r="1.6" fill="#b88a3a" fill-opacity="0.25"/></pattern>
-            <linearGradient id="tgFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8744a"/><stop offset="1" stop-color="#7a4d2c"/></linearGradient>
-            <linearGradient id="tgSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2850"/><stop offset="1" stop-color="#43608f"/></linearGradient>
-            <radialGradient id="tgWarm"><stop offset="0" stop-color="#ffcf6b" stop-opacity="0.7"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>
-            <radialGradient id="tgStarGlow"><stop offset="0" stop-color="#fff3b0" stop-opacity="0.95"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></radialGradient>
-            <clipPath id="tgWin"><rect width="96" height="84"/></clipPath>
-            ${glows}${hues}
-          </defs>
-          <rect width="400" height="400" fill="url(#tgWall)"/><rect width="400" height="400" fill="url(#tgPaper)"/>
-          <rect y="400" width="400" height="70" fill="url(#tgFloor)"/>
-          <path d="M0 420H400M0 442H400M0 461H400M90 400V420M250 420V442M150 442V461M330 461V470" stroke="#000" stroke-opacity="0.13" stroke-width="1.2"/>
-          <rect y="391" width="400" height="10" fill="#fff6e8"/><rect y="400" width="400" height="2" fill="#000" fill-opacity="0.12"/>
-          <g transform="translate(24 66)"><rect width="96" height="84" fill="url(#tgSky)"/><g clip-path="url(#tgWin)">${snow}</g></g>
-          <image href="avatar/advent/window.webp" x="17" y="58" width="110" height="98"/>
-          <image href="avatar/advent/wreath.webp" x="296" y="60" width="86" height="82"/>
-          <ellipse cx="200" cy="437" rx="168" ry="25" fill="#a82d37"/><ellipse cx="200" cy="437" rx="150" ry="19" fill="none" stroke="#f6c945" stroke-width="2" stroke-dasharray="6 5"/>
-          <ellipse cx="200" cy="404" rx="90" ry="9" fill="#000" fill-opacity="0.18"/>
-          <image href="${KIT}tree.webp" x="${T.x}" y="${T.y}" width="${T.w}" height="${T.h}"/>
+          ${A.treeRoom(hues)}
           <g data-layer="drape"></g><g data-layer="orn"></g><g data-layer="gift"></g>
           <rect class="xm-tg-dim" width="400" height="470" fill="#0b1433" fill-opacity="0" pointer-events="none"/>
           <ellipse class="xm-tg-warm" cx="200" cy="250" rx="190" ry="210" fill="url(#tgWarm)" opacity="0" pointer-events="none"/>
@@ -334,26 +312,8 @@
       }
       function drape(kind, a, b, colour) {
         const id = ++uid; const f = (n) => n.toFixed(1);
-        const len = Math.hypot(b.x - a.x, b.y - a.y);
-        const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + Math.max(12, len * 0.24) };
-        const d = `M${f(a.x)} ${f(a.y)}Q${f(c.x)} ${f(c.y)} ${f(b.x)} ${f(b.y)}`;
-        if (kind === "garland") {
-          const [deep, shine] = BEADS[colour];
-          layer("drape").insertAdjacentHTML("beforeend", `<g data-id="${id}" class="xm-tg-pop" style="transform-origin:${f(c.x)}px ${f(c.y)}px">
-            <path d="${d}" fill="none" stroke="${deep}" stroke-width="1" opacity="0.8"/>
-            <path d="${d}" fill="none" stroke="${deep}" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 8.6"/>
-            <path d="${d}" fill="none" stroke="${shine}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0 8.6" transform="translate(-1 -1.3)" opacity="0.85"/></g>`);
-        } else {
-          const at = (t) => ({ x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y });
-          const n = Math.max(3, Math.round(len / 17)); const names = Object.keys(BULBS); const start = uid % names.length;
-          let bulbs = "";
-          for (let i = 0; i < n; i += 1) {
-            const p = at((i + 0.5) / n); const col = names[(start + i) % names.length];
-            bulbs += `<circle class="xm-tg-glow" cx="${f(p.x)}" cy="${f(p.y + 10)}" r="16" fill="url(#tgG-${col})" opacity="${lit ? 0.9 : 0}" style="animation-delay:-${((i * 0.37) % 1.6).toFixed(2)}s"/>
-              <image href="${KIT}bulb-${col}.webp" x="${f(p.x - 5.5)}" y="${f(p.y - 1)}" width="11" height="18" transform="rotate(${i % 2 ? 14 : -14} ${f(p.x)} ${f(p.y)})"/>`;
-          }
-          layer("lights").insertAdjacentHTML("beforeend", `<g data-id="${id}" class="xm-tg-pop" style="transform-origin:${f(c.x)}px ${f(c.y)}px"><path d="${d}" fill="none" stroke="#1d3626" stroke-width="1.4"/>${bulbs}</g>`);
-        }
+        const s = kind === "garland" ? A.garlandOn(a, b, colour) : A.lightsOn(a, b, lit, uid);
+        layer(kind === "garland" ? "drape" : "lights").insertAdjacentHTML("beforeend", `<g data-id="${id}" class="xm-tg-pop" style="transform-origin:${f(s.c.x)}px ${f(s.c.y)}px">${s.html}</g>`);
         placed.push({ id, t: kind }); count();
       }
       const removeId = (id) => {

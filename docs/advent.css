@@ -235,14 +235,14 @@
 .xm-card-mini { width: 120px; border: 0; padding: 0; background: transparent; cursor: pointer; display: grid; justify-items: center; gap: 4px; color: var(--ink); font: 600 11.5px/1.2 Inter, system-ui, sans-serif; }
 .xm-card-mini .xm-card-front { width: 300px; height: 230px; transform: scale(0.4); transform-origin: 0 0; margin: 0 -180px -138px 0; pointer-events: none; }
 .xm-card-mini:hover .xm-card-front { filter: brightness(1.06); }
-.xm-teamtree { position: relative; width: min(320px, 100%); aspect-ratio: 416 / 560; }
-.xm-tt-tree { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35)); }
-.xm-tt-garland { position: absolute; left: 14%; width: 72%; top: 52%; transform: rotate(-6deg); opacity: 0.95; }
-.xm-tt-star { position: absolute; left: 50%; top: -2%; width: 34%; transform: translateX(-50%); }
-.xm-tt-starimg { width: 100%; display: block; }
-.xm-tt-me { position: absolute; left: 50%; top: 30%; width: 44%; transform: translateX(-50%); line-height: 0; }
-.xm-tt-bauble { position: absolute; width: 12%; aspect-ratio: 1; transform: translate(-50%, 0); border-radius: 50%; box-shadow: 0 0 0 3px var(--ring), 0 4px 6px rgba(0, 0, 0, 0.35); background: var(--ring); line-height: 0; transform-origin: 50% -30%; animation: xm-swing 3.4s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.xm-tt-bauble::before { content: ""; position: absolute; left: 50%; top: -9px; width: 8px; height: 7px; transform: translateX(-50%); border-radius: 2px; background: #c8a43a; }
+/* the team tree: the cosy room lit up, everyone hanging on the tree as a bauble */
+.xm-tt2 { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.xm-tt2 .xm-tg-room { cursor: default; }
+.xm-tt2-b { cursor: pointer; animation: xm-tg-swing 3.4s ease-in-out infinite; outline: none; }
+.xm-tt2-b:focus-visible { filter: drop-shadow(0 0 4px #fff); }
+.xm-tt2-b.is-tap { animation: xm-tt2-tap 1.7s ease-out; }
+.xm-tt2-name { animation: xm-tg-pop 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both; transform-box: fill-box; transform-origin: 50% 0; }
+@keyframes xm-tt2-tap { 0% { transform: rotate(0); } 15% { transform: rotate(18deg); } 35% { transform: rotate(-14deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } 100% { transform: rotate(0); } }
 .xm-mugs { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 .xm-mug { display: grid; justify-items: center; gap: 2px; font-size: 12px; }
 .xm-mug .av { margin: -6px 0 0; }
@@ -650,7 +650,7 @@
   .xm-cs-giftbox .xm-cs-closed { opacity: 0; }
   .xm-cs-snow, .xm-cs-confetti, .xm-cs-spray, .xm-cs-puff, .xm-cs-trail, .xm-cs-sparks, .xm-cs-steam { display: none; }
   .xm-card-gift, .xm-box.is-today .xm-hang-img, .xm-box.is-today::after, .xm-lights-top, .xm-reward, .xm-flake, .xm-twinkle, .xm-bob, .xm-swing, .xm-steam, .xm-glow, .xm-burst,
-  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt-bauble, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
+  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt2-b, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
   .xm-breathe, .xm-peek2, .xm-fireglow2, .xm-glide, .xm-sledride, .xm-c2-full, .xm-c2-still, .xm-look-big, .xm-scene-wrap, .xm-today-img,
   .xm-prev-snowfall::after, .xm-prev-fireglow::after { animation: none !important; }
   .xm-snowlayer, .xm-frost-drips { display: none; }

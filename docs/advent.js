@@ -688,19 +688,65 @@
       };
     },
 
-    // Caro's painted tree with everyone on the team hanging on it as a bauble; you're the star on top.
+    // The team tree: Caro's tree in the cosy room on a December evening, lights glowing and garland on, with everyone
+    // on the team hanging on it as a glass bauble (their own painted bauble if Caro drew them, otherwise their picture
+    // in a glass ball). You're the star on top. Tap a bauble: it swings and shows who it is.
     teamtree(stage) {
       const mine = myPerson();
       const people = teamPeople().filter((p) => p.userId !== mine.userId);
-      // Spots spread over the whole tree (left %, top %), in an order that fills it evenly whatever the team size.
-      const spots = [[50, 46], [32, 70], [68, 70], [42, 30], [58, 32], [24, 84], [50, 84], [76, 84], [36, 56], [64, 56], [50, 64], [40, 76], [60, 76], [16, 92], [84, 92], [50, 94]];
+      // Hook points on the branches (in the 400 x 470 room), filled from the middle out so any team size looks even.
+      const spots = [[200, 118], [166, 172], [234, 172], [138, 228], [262, 228], [200, 226], [112, 292], [288, 292], [200, 300],
+        [150, 346], [250, 346], [86, 338], [314, 338], [200, 172], [170, 270], [230, 270], [150, 128], [250, 128], [200, 360], [124, 186]];
       const hung = people.slice(0, spots.length);
-      const ring = ["#d62f3a", "#3d6fb6", "#f6c945", "#2f8f5a", "#f4a6c8", "#ffffff"];
-      const me44 = `<svg viewBox="-42 -42 84 84" width="100%" height="100%" aria-hidden="true">${A.face(mine, 0, 0, 40)}</svg>`;
-      stage.innerHTML = `<div class="xm-teamtree">${kimg("tree", "", "xm-tt-tree")}${kimg("garland-gold", "", "xm-tt-garland")}
-          <div class="xm-tt-star">${kimg("star-top", "", "xm-tt-starimg")}<span class="xm-tt-me">${me44}</span></div>
-          ${hung.map((p, i) => `<span class="xm-tt-bauble" style="left:${spots[i][0]}%;top:${spots[i][1]}%;--ring:${ring[i % ring.length]};--d:${(i % 5) * 0.4}s" title="${esc(p.name)}"><svg viewBox="-42 -42 84 84" width="100%" height="100%" aria-hidden="true">${A.face(A.person(p), 0, 0, 40)}</svg></span>`).join("")}</div>
-        <p class="xm-muted">The whole team, hanging together on the tree, with you as the star on top.${people.length > spots.length ? ` (${spots.length} fit on the tree.)` : ""}</p>`;
+      const small = hung.length > 14; const k = small ? 0.8 : 1;
+      const ring = ["#d62f3a", "#3d6fb6", "#f6c945", "#2f8f5a", "#f4a6c8", "#c9d1da"];
+      const f = (n) => n.toFixed(1);
+      const bauble = (p, i) => {
+        const [x, y] = spots[i]; const ch = A.characterOf(p); const name = esc(String(p.name || "").split(" ")[0]);
+        let ball;
+        if (ch) {
+          const w = 52 * k; const h = w * 1.18;
+          ball = `<line x1="${x}" y1="${f(y - 10)}" x2="${x}" y2="${f(y - 2)}" stroke="#b08a3a" stroke-width="1.2"/><image href="${A.charImg(ch, "bauble-cut")}" x="${f(x - w / 2)}" y="${f(y - 4)}" width="${f(w)}" height="${f(h)}"/>`;
+        } else {
+          const r = 21 * k; const cy = y + 9 + r;
+          ball = `<line x1="${x}" y1="${f(y - 10)}" x2="${x}" y2="${y + 2}" stroke="#b08a3a" stroke-width="1.2"/>
+            <rect x="${x - 6}" y="${y + 1}" width="12" height="9" rx="2" fill="#d8b04a" stroke="#8a6a1f" stroke-width="0.8"/>
+            <circle cx="${x}" cy="${f(cy)}" r="${f(r + 3)}" fill="${ring[i % ring.length]}"/>${A.face(A.person(p), x, cy, r)}
+            <circle cx="${x}" cy="${f(cy)}" r="${f(r)}" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1"/>
+            <ellipse cx="${f(x - r * 0.38)}" cy="${f(cy - r * 0.48)}" rx="${f(r * 0.34)}" ry="${f(r * 0.17)}" fill="#fff" opacity="0.5" transform="rotate(-30 ${f(x - r * 0.38)} ${f(cy - r * 0.48)})"/>`;
+        }
+        return `<g class="xm-tt2-b" data-name="${name}" data-x="${x}" data-y="${y}" style="transform-origin:${x}px ${y - 10}px;animation-delay:-${((i * 0.83) % 3.4).toFixed(2)}s" tabindex="0" role="button" aria-label="${name}"><title>${name}</title>${ball}</g>`;
+      };
+      const drapes = [A.garlandOn({ x: 130, y: 196 }, { x: 272, y: 206 }, "gold"), A.garlandOn({ x: 104, y: 290 }, { x: 300, y: 298 }, "red")]
+        .map((d) => d.html).join("") + [[{ x: 150, y: 150 }, { x: 252, y: 156 }], [{ x: 114, y: 244 }, { x: 288, y: 250 }], [{ x: 88, y: 334 }, { x: 314, y: 338 }]]
+        .map(([a2, b2], i) => A.lightsOn(a2, b2, true, i * 2).html).join("");
+      const gifts = [["avatar/advent/present.webp", 116, 452, 58, 0], ["avatar/advent/kit/st-gift.webp", 278, 450, 48, 140], ["avatar/advent/present.webp", 232, 424, 44, 250], ["avatar/advent/kit/st-gift.webp", 160, 420, 40, 0]]
+        .sort((g1, g2) => g1[2] - g2[2])
+        .map(([src, x, y, w, hue]) => `<ellipse cx="${x}" cy="${y - 1}" rx="${w * 0.42}" ry="4" fill="#000" fill-opacity="0.25"/><image href="${src}" x="${x - w / 2}" y="${y - w}" width="${w}" height="${w}" preserveAspectRatio="xMidYMax meet"${hue ? ` filter="url(#ttHue${hue})"` : ""}/>`).join("");
+      stage.innerHTML = `<div class="xm-tt2">
+        <svg class="xm-tg-room is-lit" viewBox="0 0 400 470" role="img" aria-label="The team's Christmas tree, with everyone on it as a bauble">
+          ${A.treeRoom(`<filter id="ttHue140"><feColorMatrix type="hueRotate" values="140"/></filter><filter id="ttHue250"><feColorMatrix type="hueRotate" values="250"/></filter>`)}
+          <rect width="400" height="470" fill="#0b1433" fill-opacity="0.42" pointer-events="none"/>
+          <ellipse cx="200" cy="250" rx="190" ry="210" fill="url(#tgWarm)" opacity="0.55" pointer-events="none"/>
+          ${drapes}${gifts}
+          ${hung.map(bauble).join("")}
+          <g style="transform-origin:200px 46px" class="xm-tg-star"><circle cx="200" cy="46" r="52" fill="url(#tgStarGlow)"/>
+            <image href="${KIT}star-top.webp" x="160" y="8" width="80" height="85"/><circle cx="200" cy="43" r="19" fill="#f6c945"/>${A.face(mine, 200, 43, 17)}</g>
+          <g data-tt-label pointer-events="none"></g>
+        </svg>
+        <p class="xm-muted">${hung.length ? "The whole team on one tree, with you as the star on top. Tap a bauble to see who it is." : "When the team's pictures load they hang here as baubles, with you as the star on top."}${people.length > spots.length ? ` (${spots.length} fit on the tree.)` : ""}</p>
+        <div class="xm-actions"><button type="button" class="btn btn-ghost" data-download="teamtree">Download picture</button></div></div>`;
+      const svg = stage.querySelector(".xm-tg-room");
+      const label = svg.querySelector("[data-tt-label]");
+      let hide = 0;
+      const tap = (b) => {
+        b.classList.remove("is-tap"); void b.getBoundingClientRect(); b.classList.add("is-tap");
+        const x = Number(b.dataset.x); const y = Number(b.dataset.y) + (b.querySelector("image[href*=bauble-cut]") ? 62 : 56) * k; const w = Math.max(44, b.dataset.name.length * 8 + 18);
+        label.innerHTML = `<g class="xm-tt2-name"><rect x="${f(x - w / 2)}" y="${f(y)}" width="${w}" height="22" rx="11" fill="#fff" stroke="#d62f3a" stroke-width="1.5"/><text x="${x}" y="${f(y + 15)}" text-anchor="middle" font-size="12" font-weight="700" fill="#5a1d22" font-family="inherit">${b.dataset.name}</text></g>`;
+        clearTimeout(hide); hide = setTimeout(() => { label.innerHTML = ""; }, 2200);
+      };
+      svg.addEventListener("click", (e) => { const b = e.target.closest(".xm-tt2-b"); if (b) tap(b); });
+      svg.addEventListener("keydown", (e) => { const b = e.target.closest && e.target.closest(".xm-tt2-b"); if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tap(b); } });
     },
 
     // Everyone's stocking hung from the mantel of Caro's painted fireplace, each with that person peeking out of the
