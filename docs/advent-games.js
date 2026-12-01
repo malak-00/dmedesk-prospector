@@ -219,37 +219,272 @@
       countdown(field, later, () => { running = true; startedAt = Date.now(); popUp(); tick(); });
     },
 
-    // Decorate Caro's tree: pick an ornament and click the glowing spots; when they're all on, you're the star.
-    tree(stage, ctx, end) {
-      const slots = [[50, 30], [41, 41], [60, 43], [35, 54], [50, 56], [66, 55], [28, 68], [43, 70], [58, 71], [73, 68]];
-      const palette = ["orn-red", "orn-gold", "orn-blue", "orn-green", "orn-stripe", "orn-star", "orn-candycane", "orn-gingerbread", "orn-snowman", "orn-reindeer", "orn-stocking", "orn-snowflake"];
-      let chosen = palette[0]; let hung = 0;
-      const meFace = `<svg viewBox="-42 -42 84 84" width="100%" height="100%" aria-hidden="true">${A.face(A.person(ctx.me), 0, 0, 40)}</svg>`;
-      stage.innerHTML = `<div class="xm-g-treebox">${kimg("tree", "", "xm-g-treeimg")}${kimg("garland-gold", "", "xm-g-treegarland")}
-          ${slots.map(([x, y], i) => `<button type="button" class="xm-g-spot" data-i="${i}" style="left:${x}%;top:${y}%" aria-label="Spot ${i + 1}"></button>`).join("")}
-          <div class="xm-g-topstar" hidden>${kimg("star-top")}<span>${meFace}</span></div></div>
-        <div class="xm-g-palette">${palette.map((o, i) => `<button type="button" class="xm-g-orn${i ? "" : " is-on"}" data-o="${o}" aria-label="${o.replace("orn-", "")}">${kimg(o)}</button>`).join("")}</div>
-        <div class="xm-g-hint">Pick an ornament, then click a glowing spot. Click a hung one to swap it.</div>`;
-      const h = hud(stage, { label: "ornaments", goal: slots.length });
-      const box = stage.querySelector(".xm-g-treebox");
-      stage.querySelector(".xm-g-palette").onclick = (e) => {
-        const b = e.target.closest(".xm-g-orn"); if (!b) return;
-        stage.querySelectorAll(".xm-g-orn").forEach((x) => x.classList.toggle("is-on", x === b)); chosen = b.dataset.o;
+    // Decorate the tree: a cosy room with a bare tree. Hang baubles anywhere on the branches (tap a branch, or drag one
+    // on), drape lights and garland from branch to branch and put presents underneath. Then light it up: the room
+    // dims, the lights glow and you land on top as the star. The finished tree can be downloaded.
+    tree(stage, ctx, end, later) {
+      const T = { x: 60, y: 50, w: 280, h: 350 }; // where the tree painting sits in the 400 x 470 room
+      const ORNS = ["orn-red", "orn-gold", "orn-blue", "orn-green", "orn-stripe", "orn-star", "orn-candycane", "orn-gingerbread", "orn-snowman", "orn-reindeer", "orn-stocking", "orn-snowflake"];
+      const GIFTS = [["present", 0], ["present", 150], ["present", 250], ["st-gift", 0], ["st-gift", 130], ["st-gift", 220]];
+      const giftSrc = (n) => (n === "present" ? "avatar/advent/present.webp" : `${KIT}${n}.webp`);
+      const BULBS = { red: "#ff5a5a", yellow: "#ffe27a", blue: "#7cc4ff", green: "#7dff9a", amber: "#ffb347" };
+      const BEADS = { gold: ["#d9a62e", "#fff1b8"], red: ["#c8303c", "#ffb0b6"], silver: ["#b9c3ce", "#ffffff"] };
+      const HINTS = {
+        orn: "Tap a branch to hang it, or drag it onto the tree. Tap a bauble on the tree to take it off.",
+        lights: "Tap one branch, then another, to drape a string of lights between them.",
+        garland: "Tap one branch, then another, to drape the garland between them.",
+        gift: "Tap the floor under the tree to put a present there. Tap one to take it away.",
       };
-      box.onclick = (e) => {
-        const spot = e.target.closest(".xm-g-spot"); if (!spot || hung === slots.length) return;
-        const fresh = !spot.dataset.done;
-        spot.dataset.done = "1"; spot.classList.add("is-done"); spot.innerHTML = kimg(chosen);
-        const r = box.getBoundingClientRect(); const s = spot.getBoundingClientRect();
-        popText(box, s.left - r.left + s.width / 2, s.top - r.top, fresh ? "✨" : "↺");
-        if (!fresh) return;
-        hung += 1; h.score(hung);
-        if (hung === slots.length) {
-          stage.querySelector(".xm-g-topstar").hidden = false;
-          box.classList.add("is-lit");
-          end({ won: true, label: "A beautiful tree, with you as the star on top", stars: 3, delay: 1800 });
+      let tool = { t: "orn", n: ORNS[0] };
+      let pending = null; let lit = false; let uid = 0; let busy = false;
+      const placed = []; // { id, t } in the order they went on, for Undo
+
+      const snow = Array.from({ length: 16 }, (_, i) => `<circle class="xm-tg-flake" cx="${(i * 23) % 92 + 3}" cy="0" r="${(1 + (i % 3) * 0.6).toFixed(1)}" fill="#fff" style="animation-delay:-${(i * 0.71).toFixed(2)}s;animation-duration:${5 + (i % 4)}s"/>`).join("");
+      const glows = Object.entries(BULBS).map(([k, c]) => `<radialGradient id="tgG-${k}"><stop offset="0" stop-color="${c}" stop-opacity="0.95"/><stop offset="0.4" stop-color="${c}" stop-opacity="0.45"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
+      const hues = [...new Set(GIFTS.map((g) => g[1]).filter(Boolean))].map((h) => `<filter id="tgHue${h}"><feColorMatrix type="hueRotate" values="${h}"/></filter>`).join("");
+      stage.innerHTML = `<div class="xm-tg">
+        <svg class="xm-tg-room" viewBox="0 0 400 470" role="img" aria-label="Your Christmas tree, in a cosy room">
+          <defs>
+            <linearGradient id="tgWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e9d4"/><stop offset="1" stop-color="#ebcfab"/></linearGradient>
+            <pattern id="tgPaper" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="13" height="26" fill="#c0563f" fill-opacity="0.06"/><circle cx="19.5" cy="13" r="1.6" fill="#b88a3a" fill-opacity="0.25"/></pattern>
+            <linearGradient id="tgFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8744a"/><stop offset="1" stop-color="#7a4d2c"/></linearGradient>
+            <linearGradient id="tgSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2850"/><stop offset="1" stop-color="#43608f"/></linearGradient>
+            <radialGradient id="tgWarm"><stop offset="0" stop-color="#ffcf6b" stop-opacity="0.7"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>
+            <radialGradient id="tgStarGlow"><stop offset="0" stop-color="#fff3b0" stop-opacity="0.95"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></radialGradient>
+            <clipPath id="tgWin"><rect width="96" height="84"/></clipPath>
+            ${glows}${hues}
+          </defs>
+          <rect width="400" height="400" fill="url(#tgWall)"/><rect width="400" height="400" fill="url(#tgPaper)"/>
+          <rect y="400" width="400" height="70" fill="url(#tgFloor)"/>
+          <path d="M0 420H400M0 442H400M0 461H400M90 400V420M250 420V442M150 442V461M330 461V470" stroke="#000" stroke-opacity="0.13" stroke-width="1.2"/>
+          <rect y="391" width="400" height="10" fill="#fff6e8"/><rect y="400" width="400" height="2" fill="#000" fill-opacity="0.12"/>
+          <g transform="translate(24 66)"><rect width="96" height="84" fill="url(#tgSky)"/><g clip-path="url(#tgWin)">${snow}</g></g>
+          <image href="avatar/advent/window.webp" x="17" y="58" width="110" height="98"/>
+          <image href="avatar/advent/wreath.webp" x="296" y="60" width="86" height="82"/>
+          <ellipse cx="200" cy="437" rx="168" ry="25" fill="#a82d37"/><ellipse cx="200" cy="437" rx="150" ry="19" fill="none" stroke="#f6c945" stroke-width="2" stroke-dasharray="6 5"/>
+          <ellipse cx="200" cy="404" rx="90" ry="9" fill="#000" fill-opacity="0.18"/>
+          <image href="${KIT}tree.webp" x="${T.x}" y="${T.y}" width="${T.w}" height="${T.h}"/>
+          <g data-layer="drape"></g><g data-layer="orn"></g><g data-layer="gift"></g>
+          <rect class="xm-tg-dim" width="400" height="470" fill="#0b1433" fill-opacity="0" pointer-events="none"/>
+          <ellipse class="xm-tg-warm" cx="200" cy="250" rx="190" ry="210" fill="url(#tgWarm)" opacity="0" pointer-events="none"/>
+          <g data-layer="lights"></g><g data-layer="star"></g><g data-layer="pending" pointer-events="none"></g>
+        </svg>
+        <div class="xm-tg-tools" data-tools>
+          <div class="xm-tg-tabs">${[["orn", "Baubles"], ["drape", "Lights &amp; garland"], ["gift", "Presents"]].map(([k, l], i) => `<button type="button" class="xm-tg-tab${i ? "" : " is-on"}" data-tab="${k}">${l}</button>`).join("")}</div>
+          <div class="xm-tg-tray" data-tray></div>
+        </div>
+        <div class="xm-g-hint" data-hint>${HINTS.orn}</div>
+        <div class="xm-tg-actions" data-actions></div>
+      </div>`;
+      const h = hud(stage, { label: "decorations" });
+      const wrap = stage.querySelector(".xm-tg");
+      const svg = stage.querySelector(".xm-tg-room");
+      const layer = (k) => svg.querySelector(`[data-layer="${k}"]`);
+      const hint = stage.querySelector("[data-hint]");
+      const tray = stage.querySelector("[data-tray]");
+
+      // Which points are on the branches: read from the painting's own transparency.
+      let mask = null;
+      const treeImg = new Image();
+      treeImg.onload = () => {
+        try {
+          const c = document.createElement("canvas"); c.width = treeImg.naturalWidth; c.height = treeImg.naturalHeight;
+          const g = c.getContext("2d"); g.drawImage(treeImg, 0, 0);
+          mask = { data: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+        } catch (err) { mask = null; }
+      };
+      treeImg.src = `${KIT}tree.webp`;
+      function onTree(x, y) {
+        if (y < T.y + 14 || y > T.y + T.h * 0.89) return false; // not the very tip, not the trunk
+        if (!mask) return Math.abs(x - 200) < ((y - T.y) / T.h) * (T.w / 2);
+        const ix = Math.round(((x - T.x) / T.w) * mask.w); const iy = Math.round(((y - T.y) / T.h) * mask.h);
+        if (ix < 0 || iy < 0 || ix >= mask.w || iy >= mask.h) return false;
+        return mask.data[(iy * mask.w + ix) * 4 + 3] > 140;
+      }
+      const onFloor = (x, y) => y > 398 && y < 464 && x > 36 && x < 364;
+
+      const count = () => { h.score(placed.length); actions(); };
+      const say = (text) => { hint.textContent = text; };
+      function nudge(e, text) {
+        const r = wrap.getBoundingClientRect();
+        popText(wrap, e.clientX - r.left, e.clientY - r.top - 10, text, "is-bad");
+      }
+      function toSvg(e) {
+        const r = svg.getBoundingClientRect();
+        return { x: ((e.clientX - r.left) / r.width) * 400, y: ((e.clientY - r.top) / r.height) * 470 };
+      }
+
+      /* ---------- putting things on ---------- */
+      function hang(name, x, y) {
+        const id = ++uid; const f = (n) => n.toFixed(1);
+        layer("orn").insertAdjacentHTML("beforeend", `<g data-id="${id}" data-kind="orn"><g class="xm-tg-pop" style="transform-origin:${f(x)}px ${f(y)}px"><g class="xm-tg-swing" style="transform-origin:${f(x)}px ${f(y - 4)}px;animation-delay:-${(rand() * 3).toFixed(2)}s">
+          <line x1="${f(x)}" y1="${f(y - 4)}" x2="${f(x)}" y2="${f(y + 3)}" stroke="#a7843a" stroke-width="1.1"/>
+          <image href="${KIT}${name}.webp" x="${f(x - 14)}" y="${f(y + 1)}" width="28" height="35" preserveAspectRatio="xMidYMin meet"/></g></g></g>`);
+        placed.push({ id, t: "orn" }); count();
+      }
+      function wrapGift(name, hue, x, y) {
+        const id = ++uid; const f = (n) => n.toFixed(1);
+        const big = name === "present" ? 54 : 46;
+        const el = `<g data-id="${id}" data-kind="gift" data-y="${f(y)}"><g class="xm-tg-pop" style="transform-origin:${f(x)}px ${f(y)}px"><ellipse cx="${f(x)}" cy="${f(y - 1)}" rx="${big * 0.42}" ry="4" fill="#000" fill-opacity="0.22"/>
+          <image href="${giftSrc(name)}" x="${f(x - big / 2)}" y="${f(y - big)}" width="${big}" height="${big}" preserveAspectRatio="xMidYMax meet"${hue ? ` filter="url(#tgHue${hue})"` : ""}/></g></g>`;
+        // Presents further forward sit in front of the ones behind them.
+        const after = [...layer("gift").children].find((g) => Number(g.dataset.y) > y);
+        if (after) after.insertAdjacentHTML("beforebegin", el); else layer("gift").insertAdjacentHTML("beforeend", el);
+        placed.push({ id, t: "gift" }); count();
+      }
+      function drape(kind, a, b, colour) {
+        const id = ++uid; const f = (n) => n.toFixed(1);
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + Math.max(12, len * 0.24) };
+        const d = `M${f(a.x)} ${f(a.y)}Q${f(c.x)} ${f(c.y)} ${f(b.x)} ${f(b.y)}`;
+        if (kind === "garland") {
+          const [deep, shine] = BEADS[colour];
+          layer("drape").insertAdjacentHTML("beforeend", `<g data-id="${id}" class="xm-tg-pop" style="transform-origin:${f(c.x)}px ${f(c.y)}px">
+            <path d="${d}" fill="none" stroke="${deep}" stroke-width="1" opacity="0.8"/>
+            <path d="${d}" fill="none" stroke="${deep}" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 8.6"/>
+            <path d="${d}" fill="none" stroke="${shine}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0 8.6" transform="translate(-1 -1.3)" opacity="0.85"/></g>`);
+        } else {
+          const at = (t) => ({ x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y });
+          const n = Math.max(3, Math.round(len / 17)); const names = Object.keys(BULBS); const start = uid % names.length;
+          let bulbs = "";
+          for (let i = 0; i < n; i += 1) {
+            const p = at((i + 0.5) / n); const col = names[(start + i) % names.length];
+            bulbs += `<circle class="xm-tg-glow" cx="${f(p.x)}" cy="${f(p.y + 10)}" r="16" fill="url(#tgG-${col})" opacity="${lit ? 0.9 : 0}" style="animation-delay:-${((i * 0.37) % 1.6).toFixed(2)}s"/>
+              <image href="${KIT}bulb-${col}.webp" x="${f(p.x - 5.5)}" y="${f(p.y - 1)}" width="11" height="18" transform="rotate(${i % 2 ? 14 : -14} ${f(p.x)} ${f(p.y)})"/>`;
+          }
+          layer("lights").insertAdjacentHTML("beforeend", `<g data-id="${id}" class="xm-tg-pop" style="transform-origin:${f(c.x)}px ${f(c.y)}px"><path d="${d}" fill="none" stroke="#1d3626" stroke-width="1.4"/>${bulbs}</g>`);
         }
+        placed.push({ id, t: kind }); count();
+      }
+      const removeId = (id) => {
+        const at = placed.findIndex((p) => p.id === id); if (at < 0) return;
+        placed.splice(at, 1); svg.querySelectorAll(`[data-id="${id}"]`).forEach((el) => el.remove()); count();
       };
+      const clearPending = () => { pending = null; layer("pending").innerHTML = ""; };
+
+      // Put the chosen thing at a point in the room (a tap, the end of a drag, or "decorate it for me").
+      function placeAt(p, e) {
+        if (lit) return;
+        if (tool.t === "orn") { if (onTree(p.x, p.y)) hang(tool.n, p.x, p.y); else if (e) nudge(e, "Hang it on a branch"); return; }
+        if (tool.t === "gift") { if (onFloor(p.x, p.y)) wrapGift(tool.n, tool.h, p.x, p.y); else if (e) nudge(e, "Presents go under the tree"); return; }
+        // lights and garland: two taps on the branches
+        if (!onTree(p.x, p.y)) { if (e) nudge(e, "Start and end it on a branch"); return; }
+        if (!pending) {
+          pending = p;
+          layer("pending").innerHTML = `<circle class="xm-tg-pending" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="#fff" fill-opacity="0.35" stroke="#fff" stroke-width="2"/>`;
+          say("Now tap another branch to drape it across.");
+          return;
+        }
+        if (Math.hypot(p.x - pending.x, p.y - pending.y) < 24) { if (e) nudge(e, "A bit further along"); return; }
+        const a = pending.x <= p.x ? pending : p; const b = a === pending ? p : pending;
+        clearPending(); drape(tool.t, a, b, tool.c); say(HINTS[tool.t]);
+      }
+
+      svg.addEventListener("click", (e) => {
+        if (lit || busy) return;
+        const hit = e.target.closest && e.target.closest("[data-kind]");
+        if (hit && hit.dataset.kind === tool.t && !pending) { removeId(Number(hit.dataset.id)); return; } // take it off again
+        placeAt(toSvg(e), e);
+      });
+
+      /* ---------- the tray ---------- */
+      function fillTray(tab) {
+        stage.querySelectorAll(".xm-tg-tab").forEach((b) => b.classList.toggle("is-on", b.dataset.tab === tab));
+        clearPending();
+        if (tab === "orn") tray.innerHTML = ORNS.map((o) => `<button type="button" class="xm-tg-pick" data-t="orn" data-n="${o}" aria-label="${o.replace("orn-", "")} bauble">${kimg(o)}</button>`).join("");
+        else if (tab === "gift") tray.innerHTML = GIFTS.map(([n, hue], i) => `<button type="button" class="xm-tg-pick" data-t="gift" data-n="${n}" data-h="${hue}" aria-label="Present ${i + 1}"><img src="${giftSrc(n)}" alt="" draggable="false" style="${hue ? `filter:hue-rotate(${hue}deg)` : ""}"></button>`).join("");
+        else tray.innerHTML = `<button type="button" class="xm-tg-pick is-wide" data-t="lights">${kimg("bulb-red")}${kimg("bulb-yellow")}${kimg("bulb-blue")}<span>Fairy lights</span></button>
+          ${Object.entries(BEADS).map(([k, [deep, shine]]) => `<button type="button" class="xm-tg-pick is-wide" data-t="garland" data-c="${k}"><i class="xm-tg-beads" style="--b:${deep};--s:${shine}"></i><span>${k[0].toUpperCase() + k.slice(1)} garland</span></button>`).join("")}`;
+        choose(tray.querySelector(".xm-tg-pick"));
+      }
+      function choose(btn) {
+        if (!btn) return;
+        tray.querySelectorAll(".xm-tg-pick").forEach((b) => b.classList.toggle("is-on", b === btn));
+        tool = { t: btn.dataset.t, n: btn.dataset.n, h: Number(btn.dataset.h) || 0, c: btn.dataset.c };
+        clearPending(); say(HINTS[tool.t]);
+      }
+      stage.querySelector(".xm-tg-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) fillTray(b.dataset.tab); });
+      tray.addEventListener("click", (e) => choose(e.target.closest(".xm-tg-pick")));
+
+      // Dragging a bauble or a present from the tray straight onto the tree.
+      tray.addEventListener("pointerdown", (e) => {
+        const btn = e.target.closest(".xm-tg-pick"); if (!btn || lit || (btn.dataset.t !== "orn" && btn.dataset.t !== "gift")) return;
+        choose(btn);
+        const from = { x: e.clientX, y: e.clientY }; let ghost = null;
+        const move = (ev) => {
+          if (!ghost && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 8) return;
+          if (!ghost) { ghost = btn.querySelector("img").cloneNode(); ghost.className = "xm-tg-ghost"; document.body.append(ghost); }
+          ghost.style.left = `${ev.clientX}px`; ghost.style.top = `${ev.clientY}px`;
+        };
+        const up = (ev) => {
+          window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+          if (!ghost) return;
+          ghost.remove();
+          const r = svg.getBoundingClientRect();
+          if (ev.type === "pointerup" && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) placeAt(toSvg(ev), ev);
+        };
+        window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+      });
+
+      /* ---------- decorate it for me, undo, light it up ---------- */
+      function treePoint() {
+        for (let k = 0; k < 200; k += 1) { const p = { x: T.x + rand() * T.w, y: T.y + 40 + rand() * (T.h * 0.8) }; if (onTree(p.x, p.y)) return p; }
+        return { x: 200, y: 250 };
+      }
+      function across(y) {
+        let l = 200; let r = 200;
+        while (l > T.x && onTree(l - 4, y)) l -= 4;
+        while (r < T.x + T.w && onTree(r + 4, y)) r += 4;
+        return [{ x: l + 10, y }, { x: r - 10, y: y + 14 }];
+      }
+      function autoDecorate() {
+        if (busy || lit) return;
+        busy = true; clearPending();
+        const steps = [];
+        [150, 245, 330].forEach((y, i) => { const [a, b] = across(y); steps.push(() => drape(i === 1 ? "garland" : "lights", a, b, ["gold", "red", "silver"][Math.floor(rand() * 3)])); });
+        for (let i = 0; i < 12; i += 1) steps.push(() => { const p = treePoint(); hang(pick(ORNS), p.x, p.y); });
+        [[118, 446], [282, 446], [160, 416], [240, 418]].forEach(([x, y]) => steps.push(() => { const g = pick(GIFTS); wrapGift(g[0], g[1], x + (rand() * 16 - 8), y); }));
+        steps.forEach((fn, i) => later.wait(fn, i * 110));
+        later.wait(() => { busy = false; }, steps.length * 110);
+      }
+      function undo() {
+        if (busy) return;
+        if (pending) { clearPending(); say(HINTS[tool.t]); return; }
+        const last = placed[placed.length - 1]; if (last) removeId(last.id);
+      }
+      function lightUp(on) {
+        lit = on; clearPending();
+        svg.classList.toggle("is-lit", on);
+        svg.querySelector(".xm-tg-dim").setAttribute("fill-opacity", on ? "0.5" : "0");
+        svg.querySelector(".xm-tg-warm").setAttribute("opacity", on ? "0.55" : "0");
+        svg.querySelectorAll(".xm-tg-glow").forEach((g) => g.setAttribute("opacity", on ? "0.9" : "0"));
+        layer("star").innerHTML = on ? `<g class="xm-tg-star" style="transform-origin:200px 46px"><circle cx="200" cy="46" r="52" fill="url(#tgStarGlow)"/>
+          <image href="${KIT}star-top.webp" x="160" y="8" width="80" height="85"/><circle cx="200" cy="43" r="19" fill="#f6c945"/>${A.face(A.person(ctx.me), 200, 43, 17)}</g>` : "";
+        stage.querySelector("[data-tools]").hidden = on;
+        say(on ? "Look at that glow. You're the star on top" : HINTS[tool.t]);
+        actions();
+      }
+      function actions() {
+        const box = stage.querySelector("[data-actions]");
+        if (lit) {
+          box.innerHTML = `<button type="button" class="btn btn-ghost" data-tg="unlight">Keep decorating</button><button type="button" class="btn btn-ghost" data-download="tree">Download my tree</button><button type="button" class="btn btn-primary" data-tg="done">Finish</button>`;
+          return;
+        }
+        const ready = placed.length >= 5;
+        box.innerHTML = `<button type="button" class="btn btn-ghost" data-tg="auto">Decorate it for me</button><button type="button" class="btn btn-ghost" data-tg="undo"${placed.length || pending ? "" : " disabled"}>Undo</button>
+          <button type="button" class="btn btn-primary" data-tg="light"${ready ? "" : ` disabled title="Put at least 5 decorations on first"`}>Light it up ✨</button>`;
+      }
+      stage.querySelector("[data-actions]").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-tg]"); if (!b || b.disabled) return;
+        const what = b.dataset.tg;
+        if (what === "auto") autoDecorate();
+        else if (what === "undo") undo();
+        else if (what === "light") lightUp(true);
+        else if (what === "unlight") lightUp(false);
+        else if (what === "done") end({ won: true, label: `A tree with ${placed.length} decorations, lit up with you as the star on top`, stars: 3, delay: 200 });
+      });
+      fillTray("orn");
+      count();
     },
 
     // Find yourself in the snow: your face hides among snowmen and teammates. 6 rounds in 45 seconds; wrong taps cost 3s.

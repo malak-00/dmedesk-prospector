@@ -339,12 +339,27 @@
 .xm-cs-globe.is-tap .xm-cs-stage { animation: xm-cs-wobble 0.9s ease-in-out; }
 .xm-cs-globe.is-tap .xm-cs-glass .xm-cs-snow i { animation-name: xm-cs-swirl; animation-duration: 2.2s !important; }
 
-/* the bauble: it sways on its branch while the fairy lights twinkle; tap for a sparkle */
-.xm-cs-bauble .xm-cs-stage { transform-origin: 50% -30%; animation: xm-cs-sway 4s ease-in-out infinite; }
-.xm-cs-bauble .xm-cs-art { transform: scale(1.06); }
-.xm-cs-bokeh { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.xm-cs-bauble.is-tap .xm-cs-stage { animation: xm-cs-swing 1.6s ease-out, xm-cs-sway 4s ease-in-out 1.6s infinite; }
+/* the bauble: cut out of its painting, it hangs on a ribbon from a garland and swings from the top, in front of
+   out-of-focus fairy lights; it drops in, settles, and a tap sends it swinging */
+.xm-cs-bauble { aspect-ratio: 1 / 1.05; background: radial-gradient(ellipse at 50% 55%, #3f6b4a 0%, #1f4130 45%, #0f2219 100%); }
+.xm-cs-orbs { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.xm-cs-orbs i { position: absolute; margin: -60px 0 0 -60px; border-radius: 50%; opacity: 0.32; filter: blur(22px); animation: xm-cs-orb 6s ease-in-out infinite; }
+.xm-cs-bauble .xm-cs-bokeh { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.xm-cs-bauble .xm-cs-glint { filter: blur(2px); }
+.xm-cs-garland { position: absolute; left: -4%; top: -3%; width: 108%; z-index: 4; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35)); }
+.xm-cs-bow { position: absolute; left: 50%; top: 1%; width: 13%; margin-left: -6.5%; z-index: 5; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35)); }
+.xm-cs-bauble .xm-cs-stage { position: absolute; left: 50%; top: 5%; width: 54%; margin-left: -27%; z-index: 3; transform-origin: 50% 0; animation: xm-cs-pendulum 3.6s ease-in-out infinite; }
+.xm-cs-bauble.is-intro .xm-cs-stage { animation: xm-cs-drop 1.9s cubic-bezier(0.3, 0.7, 0.4, 1) both, xm-cs-pendulum 3.6s ease-in-out 1.9s infinite; }
+.xm-cs-ribbon { display: block; width: 4%; height: 0; padding-bottom: 22%; margin: 0 auto -2px; border-radius: 2px; background: linear-gradient(90deg, #7d1220, #d23a48 45%, #8e1826); box-shadow: 0 0 3px rgba(0, 0, 0, 0.4); }
+.xm-cs-ball { position: relative; filter: drop-shadow(0 14px 14px rgba(0, 0, 0, 0.45)); }
+.xm-cs-ball .xm-cs-art { width: 100%; }
+/* a soft light that slides across the glass as it swings */
+.xm-cs-sheen { position: absolute; left: 1%; right: 1%; bottom: 0.5%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.4) 46%, transparent 56%) no-repeat; background-size: 250% 100%; animation: xm-cs-sheen 3.6s ease-in-out infinite; mix-blend-mode: screen; }
+.xm-cs-shadow { position: absolute; left: 50%; bottom: 3%; width: 40%; height: 5%; margin-left: -20%; border-radius: 50%; background: radial-gradient(rgba(0, 0, 0, 0.35), transparent 70%); z-index: 2; animation: xm-cs-shadow 3.6s ease-in-out infinite; }
+.xm-cs-bauble.is-tap .xm-cs-stage { animation: xm-cs-bigswing 2.6s ease-out, xm-cs-pendulum 3.6s ease-in-out 2.6s infinite; }
 .xm-cs-bauble.is-tap .xm-cs-glint { animation-duration: 0.5s; }
+.xm-cs-bauble .xm-cs-hint { z-index: 6; }
 
 /* sledding: the camera rides along, wind streaks past, snow sprays; tap for a whoosh */
 .xm-cs-sled .xm-cs-art, .xm-cs-snowman .xm-cs-art { animation: xm-cs-ride 7s ease-in-out infinite; }
@@ -396,6 +411,12 @@
 @keyframes xm-cs-glare { 0%, 55% { transform: translateX(-70%); } 85%, 100% { transform: translateX(70%); } }
 @keyframes xm-cs-wobble { 0%, 100% { transform: none; } 15% { transform: rotate(-7deg); } 35% { transform: rotate(6deg); } 55% { transform: rotate(-4deg); } 75% { transform: rotate(2deg); } }
 @keyframes xm-cs-swirl { 0% { transform: translate(0, 0); } 30% { transform: translate(-70px, -120px); } 60% { transform: translate(60px, -40px); } 100% { transform: translate(0, 0); } }
+@keyframes xm-cs-orb { 0%, 100% { opacity: 0.22; transform: scale(0.9); } 50% { opacity: 0.42; transform: scale(1.08); } }
+@keyframes xm-cs-pendulum { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes xm-cs-drop { 0% { transform: translateY(-110%) rotate(0); } 45% { transform: translateY(4%) rotate(0); } 60% { transform: translateY(-1%) rotate(8deg); } 80% { transform: rotate(-7deg); } 100% { transform: rotate(-6deg); } }
+@keyframes xm-cs-bigswing { 0% { transform: rotate(-6deg); } 15% { transform: rotate(22deg); } 35% { transform: rotate(-17deg); } 55% { transform: rotate(12deg); } 75% { transform: rotate(-8deg); } 100% { transform: rotate(-6deg); } }
+@keyframes xm-cs-sheen { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
+@keyframes xm-cs-shadow { 0%, 100% { transform: translateX(-30%) scaleX(0.9); } 50% { transform: translateX(30%) scaleX(0.9); } }
 @keyframes xm-cs-sway { 0%, 100% { transform: rotate(-1.4deg); } 50% { transform: rotate(1.4deg); } }
 @keyframes xm-cs-swing { 0% { transform: rotate(0); } 20% { transform: rotate(5deg); } 45% { transform: rotate(-4deg); } 70% { transform: rotate(2.5deg); } 100% { transform: rotate(-1.4deg); } }
 @keyframes xm-cs-ride { 0%, 100% { transform: scale(1.06) translate(0, 0); } 50% { transform: scale(1.1) translate(-2%, 1.5%); } }
@@ -465,22 +486,38 @@
 .xm-g-ball img { width: 100%; height: 100%; object-fit: contain; }
 .xm-g-puff { position: absolute; z-index: 18; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 30%, rgba(255, 255, 255, 0) 70%); animation: xm-g-puff 0.5s ease-out forwards; }
 
-/* decorate the tree */
-.xm-g-treebox { position: relative; width: 280px; height: 330px; }
-.xm-g-treeimg { position: absolute; left: 6%; bottom: 0; width: 88%; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.3)); }
-.xm-g-treegarland { position: absolute; left: 22%; top: 47%; width: 56%; transform: rotate(-5deg); pointer-events: none; }
-.xm-g-spot { position: absolute; width: 36px; height: 36px; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgba(255, 240, 180, 0.9); background: rgba(255, 230, 150, 0.25); cursor: pointer; padding: 0; animation: xm-twinkle 1.6s ease-in-out infinite; }
-.xm-g-spot.is-done { border: 0; background: transparent; animation: none; width: 40px; height: 46px; }
-.xm-g-spot img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); animation: xm-se-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-.xm-g-treebox.is-lit .xm-g-spot img { animation: xm-cs-glint 1.4s ease-in-out infinite; }
-.xm-g-topstar { position: absolute; left: 50%; top: -6%; width: 92px; transform: translateX(-50%); animation: xm-se-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-.xm-g-topstar img { width: 100%; display: block; }
-.xm-g-topstar span { position: absolute; left: 50%; top: 30%; width: 44%; transform: translateX(-50%); line-height: 0; }
-.xm-g-palette { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 360px; }
-.xm-g-orn { width: 42px; height: 46px; border: 2px solid var(--hairline); border-radius: 10px; background: var(--surface-2); padding: 3px; cursor: pointer; transition: transform 0.12s; }
-.xm-g-orn:hover { transform: translateY(-2px); }
-.xm-g-orn img { width: 100%; height: 100%; object-fit: contain; }
-.xm-g-orn.is-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+/* decorate the tree: a cosy room, drag-and-drop baubles, draped lights and garland, presents, then light it up */
+.xm-tg { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.xm-tg-room { display: block; width: min(100%, 400px); height: auto; border-radius: 16px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.xm-tg-room.is-lit { cursor: default; }
+.xm-tg-pop { animation: xm-tg-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.xm-tg-swing { animation: xm-tg-swing 3.2s ease-in-out infinite; }
+.xm-tg-flake { animation: xm-tg-fall 6s linear infinite; }
+.xm-tg-pending { animation: xm-twinkle 1s ease-in-out infinite; }
+.xm-tg-dim, .xm-tg-warm, .xm-tg-glow { transition: fill-opacity 1.2s ease, opacity 1.2s ease; }
+.xm-tg-room.is-lit .xm-tg-glow { animation: xm-tg-glow 1.6s ease-in-out infinite; }
+.xm-tg-star { animation: xm-tg-star 1s cubic-bezier(0.3, 1.4, 0.5, 1) 0.5s both; }
+.xm-tg-tools { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.xm-tg-tools[hidden] { display: none; }
+.xm-tg-tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.xm-tg-tab { border: 1px solid var(--hairline); background: var(--surface-2); color: inherit; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.xm-tg-tab.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.xm-tg-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 420px; }
+.xm-tg-pick { width: 44px; height: 50px; padding: 4px; border: 2px solid var(--hairline); border-radius: 10px; background: var(--surface-2); color: inherit; cursor: grab; touch-action: none; transition: transform 0.12s; }
+.xm-tg-pick:hover { transform: translateY(-2px); }
+.xm-tg-pick.is-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.xm-tg-pick img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.xm-tg-pick.is-wide { width: auto; height: 40px; padding: 4px 12px; display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 13px; cursor: pointer; }
+.xm-tg-pick.is-wide img { width: 10px; height: 18px; }
+.xm-tg-pick.is-wide span { margin-left: 4px; }
+.xm-tg-beads { display: inline-block; width: 36px; height: 9px; border-radius: 5px; background: radial-gradient(circle at 40% 35%, var(--s) 0 18%, var(--b) 30% 48%, transparent 52%) 0 0 / 9px 9px repeat-x; }
+.xm-tg-ghost { position: fixed; z-index: 9999; width: 40px; height: 50px; margin: -8px 0 0 -20px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35)); }
+.xm-tg-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+@keyframes xm-tg-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes xm-tg-swing { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes xm-tg-fall { from { transform: translate(0, -4px); } to { transform: translate(6px, 90px); } }
+@keyframes xm-tg-glow { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.4; } }
+@keyframes xm-tg-star { 0% { opacity: 0; transform: translateY(-80px) scale(0.6); } 100% { opacity: 1; transform: none; } }
 
 /* find yourself in the snow */
 .xm-g-crowdfield { padding: 10px; background: url("avatar/advent/scene/hill.webp") center / cover; display: flex; justify-content: center; min-height: 300px; }
@@ -613,7 +650,7 @@
   .xm-cs-giftbox .xm-cs-closed { opacity: 0; }
   .xm-cs-snow, .xm-cs-confetti, .xm-cs-spray, .xm-cs-puff, .xm-cs-trail, .xm-cs-sparks, .xm-cs-steam { display: none; }
   .xm-card-gift, .xm-box.is-today .xm-hang-img, .xm-box.is-today::after, .xm-lights-top, .xm-reward, .xm-flake, .xm-twinkle, .xm-bob, .xm-swing, .xm-steam, .xm-glow, .xm-burst,
-  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt-bauble, .xm-se-art,
+  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt-bauble, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
   .xm-breathe, .xm-peek2, .xm-fireglow2, .xm-glide, .xm-sledride, .xm-c2-full, .xm-c2-still, .xm-look-big, .xm-scene-wrap, .xm-today-img,
   .xm-prev-snowfall::after, .xm-prev-fireglow::after { animation: none !important; }
   .xm-snowlayer, .xm-frost-drips { display: none; }

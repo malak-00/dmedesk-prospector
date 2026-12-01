@@ -835,7 +835,7 @@
       // A painted scene: the person's own picture (the open present for the peekaboo one).
       const art = root.querySelector(".xm-cs-open") || root.querySelector(".xm-cs-art") || root.querySelector(".xm-se-art img");
       if (art) {
-        const im = await loadImage(art.src);
+        const im = await loadImage(art.dataset.full || art.src); // the bauble downloads as the whole painting, not the cut-out
         const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
         c.getContext("2d").drawImage(im, 0, 0);
         return saveCanvas(c, name);

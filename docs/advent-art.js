@@ -241,8 +241,13 @@
     } else if (key === "globe") {
       stage = `${img("globe")}<div class="xm-cs-glass" aria-hidden="true">${snowLayer(26, "is-inside")}<b class="xm-cs-glare"></b></div>`;
     } else if (key === "bauble") {
-      stage = img("bauble");
-      extra = `<div class="xm-cs-bokeh" aria-hidden="true">${twinkleDots([[8, 12, 26], [88, 8, 22], [16, 70, 18], [92, 62, 24], [50, 4, 16], [70, 88, 20], [28, 30, 14]])}</div>${snowLayer(16)}`;
+      // The bauble alone (cut out of Caro's painting) hangs on a ribbon from a garland and swings from the top,
+      // in front of soft, out-of-focus fairy lights.
+      stage = `<b class="xm-cs-ribbon" aria-hidden="true"></b><div class="xm-cs-ball"><img class="xm-cs-art" src="${charImg(ch, "bauble-cut")}" data-full="${charImg(ch, "bauble")}" alt="" draggable="false"><b class="xm-cs-sheen" aria-hidden="true"></b></div>`;
+      const orbs = [[10, 30, 120, "#f6c945"], [86, 24, 100, "#d62f3a"], [18, 82, 110, "#2f8f5a"], [84, 78, 130, "#f6c945"], [50, 60, 160, "#f4a6c8"], [70, 8, 70, "#7cc4f0"], [30, 10, 60, "#d62f3a"]];
+      extra = `<div class="xm-cs-orbs" aria-hidden="true">${orbs.map(([x, y, s, c], i) => `<i style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;background:${c};animation-delay:-${(i * 0.9).toFixed(1)}s"></i>`).join("")}</div><div class="xm-cs-bokeh" aria-hidden="true">${twinkleDots([[8, 22, 34], [90, 16, 28], [12, 74, 24], [88, 70, 32], [26, 46, 16], [76, 44, 18], [50, 92, 22], [6, 50, 14], [94, 40, 14]])}</div>
+        <img class="xm-cs-garland" src="${KIT}garland-gold.webp" alt="" draggable="false"><img class="xm-cs-bow" src="${KIT}bow.webp" alt="" draggable="false">
+        <b class="xm-cs-shadow" aria-hidden="true"></b>${snowLayer(16)}`;
     } else if (key === "sled") {
       stage = img("sled");
       extra = `<div class="xm-cs-speed" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i style="top:${20 + i * 12}%;animation-delay:-${(i * 0.37).toFixed(2)}s"></i>`).join("")}</div><div class="xm-cs-spray" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--dx:${-40 - i * 9}px;--dy:${-20 - (i % 4) * 12}px;animation-delay:-${(i * 0.13).toFixed(2)}s"></i>`).join("")}</div>${snowLayer(20)}`;
