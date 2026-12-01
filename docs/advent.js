@@ -68,6 +68,20 @@
     return A.decor(t.worn, t.variant, t.design);
   };
 
+  // The enlarged profile picture (avatars.js) shows the look too: the photo wearing it, drawn large, or the whole
+  // painted gingerbread for the special edition.
+  window.dmeAdventZoom = (found) => {
+    if (!active() || !found || !found.userId) return null;
+    try { if (localStorage.getItem(DECOR_KEY) === "off") return null; } catch { /* ignore */ }
+    const t = teamWorn.get(found.userId);
+    if (!t || !t.worn) return null;
+    if (t.worn === "gingerbread-me") {
+      const ch = A.characterOf(found);
+      return ch ? `<img class="xm-zoom-ginger" src="${A.charImg(ch, "gingerbread")}" alt="">` : `<span class="xm-zoom-look">${A.wearing(found, "gingerbread", 0, null, 380)}</span>`;
+    }
+    return `<span class="xm-zoom-look">${A.wearing(found, t.worn, t.variant, t.design, 380)}</span>`;
+  };
+
   /* ---------- app looks ---------- */
 
   const unlockedAppLooks = () => (active() ? month.doors.filter((d) => d.opened && d.kind === "applook").map((d) => d.key) : []);
@@ -77,13 +91,13 @@
   // knitted sidebar), removed again when switched off. While our snowfall or string lights are on, the built-in
   // Christmas snow and fairy lights in the header (holidays.js) step aside (advent.css).
   const LOOK_BUILD = {
-    snowfall: { id: "advSnowLayer", parent: () => document.body, cls: "adv-snowlayer", html: () => Array.from({ length: 34 }, (_, i) => {
+    snowfall: { id: "advSnowLayer", parent: () => document.body, cls: "xm-snowlayer", html: () => Array.from({ length: 34 }, (_, i) => {
       const flake = i % 3 !== 2; const size = flake ? 12 + (i % 4) * 5 : 4 + (i % 3) * 2;
       return `<i class="${flake ? "is-flake" : "is-dot"}" style="left:${(i * 2.93 + 1) % 100}%;width:${size}px;height:${size}px;animation-duration:${10 + (i % 7) * 1.5}s;animation-delay:-${(i * 0.83).toFixed(2)}s;--d:${(i % 5) * 14 - 28}px;--spin:${i % 2 ? 360 : -360}deg"></i>`;
     }).join("") },
     // One thin wire in four long swags across the header, with a bulb every so often hanging from it (Caro's bulbs,
     // cut out one by one), each twinkling and swaying on its own.
-    lights: { id: "advLights", parent: () => document.querySelector(".app-header"), cls: "adv-lights", html: () => {
+    lights: { id: "advLights", parent: () => document.querySelector(".app-header"), cls: "xm-lights", html: () => {
       const swags = 4; const perSwag = 3; const sag = 14;
       const wire = Array.from({ length: swags }, (_, i) => `${i ? "" : "M0 4"} Q${(i + 0.5) * 250} ${4 + sag * 2} ${(i + 1) * 250} 4`).join(" ");
       const colours = ["red", "green", "amber", "yellow", "blue"];
@@ -97,13 +111,13 @@
       return `<svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="${wire}" fill="none" stroke="#3b3326" stroke-width="2.200" vector-effect="non-scaling-stroke"/></svg>${bulbs.join("")}`;
     } },
     // Caro's snowy mountains behind the header, and a lip of shaded snow with icicles along its bottom edge.
-    frost: { id: "advFrost", parent: () => document.querySelector(".app-header"), cls: "adv-frostcap", html: () => {
+    frost: { id: "advFrost", parent: () => document.querySelector(".app-header"), cls: "xm-frostcap", html: () => {
       const { tile, tips } = snowTile();
       const drips = [];
       for (let k = 0; k < 4; k += 1) tips.forEach(([x, y], i) => { if (i % 3 === 1) drips.push(`<i style="left:${x + k * 600}px;top:${y + 4}px;animation-delay:-${((i + k * 2) * 0.9).toFixed(1)}s"></i>`); });
-      return `<span class="adv-frost-sky"></span><span class="adv-frost-lip" style="background-image:url(&quot;data:image/svg+xml,${encodeURIComponent(tile)}&quot;)"></span><span class="adv-frost-drips">${drips.join("")}</span>`;
+      return `<span class="xm-frost-sky"></span><span class="xm-frost-lip" style="background-image:url(&quot;data:image/svg+xml,${encodeURIComponent(tile)}&quot;)"></span><span class="xm-frost-drips">${drips.join("")}</span>`;
     } },
-    fireglow: { id: "advGlow", parent: () => document.body, cls: "adv-fireglow", html: () => `<span class="adv-fire-light"></span><img class="adv-fire-img" src="${KIT}hearth.webp" alt=""><span class="adv-fire-flicker"></span><span class="adv-embers">${Array.from({ length: 8 }, (_, i) => `<i style="left:${30 + (i * 11) % 40}%;animation-delay:-${(i * 0.45).toFixed(2)}s;--dx:${(i % 4) * 8 - 12}px"></i>`).join("")}</span>` },
+    fireglow: { id: "advGlow", parent: () => document.body, cls: "xm-fireglow", html: () => `<span class="xm-fire-light"></span><img class="xm-fire-img" src="${KIT}hearth.webp" alt=""><span class="xm-fire-flicker"></span><span class="xm-embers">${Array.from({ length: 8 }, (_, i) => `<i style="left:${30 + (i * 11) % 40}%;animation-delay:-${(i * 0.45).toFixed(2)}s;--dx:${(i % 4) * 8 - 12}px"></i>`).join("")}</span>` },
   };
 
   // One 600 x 40 tile of snow lip with icicles (repeats along the header without stretching). Shapes vary but are the
@@ -134,7 +148,7 @@
   function applyAppLooks() {
     const on = active() ? appLooksOn() : [];
     const root = document.documentElement;
-    Object.keys(APPLOOKS).forEach((k) => root.classList.toggle(`adv-on-${k}`, on.includes(k)));
+    Object.keys(APPLOOKS).forEach((k) => root.classList.toggle(`xm-on-${k}`, on.includes(k)));
     for (const [key, b] of Object.entries(LOOK_BUILD)) {
       let el = document.getElementById(b.id);
       const parent = b.parent();
@@ -164,13 +178,13 @@
     const p = myPerson();
     const pic = d && d.opened && d.kind === "look"
       ? A.wearing(me(), d.key, d.variant, month.design, 64)
-      : `<span class="adv-card-gift" aria-hidden="true">${presentImg(month.today, "adv-card-present")}</span>`;
+      : `<span class="xm-card-gift" aria-hidden="true">${presentImg(month.today, "xm-card-present")}</span>`;
     const line = !d ? "" : d.opened
       ? `Today's present: <strong>${esc(d.title)}</strong>.${month.today < 31 ? ` Door ${month.today + 1} opens tomorrow.` : ""}`
       : `Door ${month.today} is ready, ${esc(String(p.name || "").split(" ")[0] || "you")}. There's a present with your name on it.`;
-    return `<section class="today-card side-card adv-today-card"><header class="today-card-head"><h3>Advent calendar</h3></header>
-      <div class="side-body"><div class="adv-card-row">${pic}<div class="adv-card-text"><div>${line}</div>
-        <div class="adv-card-meta">${opened} of 31 opened${waiting > (d && !d.opened ? 1 : 0) ? ` · ${waiting} waiting for you` : ""}</div></div></div>
+    return `<section class="today-card side-card xm-today-card"><header class="today-card-head"><h3>Advent calendar</h3></header>
+      <div class="side-body"><div class="xm-card-row">${pic}<div class="xm-card-text"><div>${line}</div>
+        <div class="xm-card-meta">${opened} of 31 opened${waiting > (d && !d.opened ? 1 : 0) ? ` · ${waiting} waiting for you` : ""}</div></div></div>
         <button type="button" class="btn ${d && !d.opened ? "btn-primary" : "btn-ghost"} btn-small" data-advent="open">${d && !d.opened ? "Open today's present" : "Open the calendar"}</button></div></section>`;
   }
 
@@ -222,7 +236,7 @@
     return `<img src="${ART}${src}.webp" alt="" draggable="false" style="max-width:${size}px;max-height:${size}px">`;
   }
 
-  function hangingImg(day, cls = "adv-hang-img") {
+  function hangingImg(day, cls = "xm-hang-img") {
     const src = HANGING[day] || "present";
     const hue = src === "present" ? PRESENT_HUES[day % PRESENT_HUES.length] : 0;
     const tilt = ((day * 37) % 9) - 4;
@@ -234,11 +248,11 @@
     const big = BIG.has(d.day) ? " is-big" : "";
     const isToday = d.day === month.today;
     if (d.opened) {
-      return `<button type="button" class="adv-box is-open${big}" data-day="${d.day}" aria-label="Door ${d.day}, opened: ${esc(d.title)}">
-        <span class="adv-string"></span><span class="adv-reward">${rewardArt(d, BIG.has(d.day) ? 96 : 64)}</span><span class="adv-tag is-open">${d.day}</span>${d.kind === "special" ? '<span class="adv-se-ribbon">Special edition</span>' : ""}<span class="adv-box-title">${esc(d.kind === "special" ? "Your gingerbread" : d.title)}</span></button>`;
+      return `<button type="button" class="xm-box is-open${big}" data-day="${d.day}" aria-label="Door ${d.day}, opened: ${esc(d.title)}">
+        <span class="xm-string"></span><span class="xm-reward">${rewardArt(d, BIG.has(d.day) ? 96 : 64)}</span><span class="xm-tag is-open">${d.day}</span>${d.kind === "special" ? '<span class="xm-se-ribbon">Special edition</span>' : ""}<span class="xm-box-title">${esc(d.kind === "special" ? "Your gingerbread" : d.title)}</span></button>`;
     }
-    return `<button type="button" class="adv-box is-wrapped${big}${d.locked ? " is-locked" : ""}${isToday ? " is-today" : ""}" data-day="${d.day}" aria-label="Door ${d.day}${d.locked ? `, opens on ${d.day} December` : ", ready to open"}">
-      <span class="adv-string"></span>${hangingImg(d.day)}<span class="adv-tag">${d.day}</span><span class="adv-sparks" aria-hidden="true"></span></button>`;
+    return `<button type="button" class="xm-box is-wrapped${big}${d.locked ? " is-locked" : ""}${isToday ? " is-today" : ""}" data-day="${d.day}" aria-label="Door ${d.day}${d.locked ? `, opens on ${d.day} December` : ", ready to open"}">
+      <span class="xm-string"></span>${hangingImg(d.day)}<span class="xm-tag">${d.day}</span><span class="xm-sparks" aria-hidden="true"></span></button>`;
   }
 
 
@@ -247,28 +261,28 @@
   // replay a game, open what they made, switch an app look on or off.
   function shelfHtml() {
     const opened = month.doors.filter((d) => d.opened);
-    if (!opened.length) return `<div class="adv-shelf"><div class="adv-shelf-title">Your presents</div><div class="adv-muted">Everything you unwrap is kept here, to wear, watch, play or use again whenever you like.</div></div>`;
+    if (!opened.length) return `<div class="xm-shelf"><div class="xm-shelf-title">Your presents</div><div class="xm-muted">Everything you unwrap is kept here, to wear, watch, play or use again whenever you like.</div></div>`;
     const on = appLooksOn();
     const decorOff = (() => { try { return localStorage.getItem(DECOR_KEY) === "off"; } catch { return false; } })();
     const groups = KIND_GROUP.map(([kind, label]) => {
       const items = opened.filter((d) => d.kind === kind);
       if (!items.length) return "";
-      return `<div class="adv-shelf-group"><div class="adv-extra-title">${label}</div><div class="adv-shelf-row">${items.map((d) => {
+      return `<div class="xm-shelf-group"><div class="xm-extra-title">${label}</div><div class="xm-shelf-row">${items.map((d) => {
         const state = kind === "look" ? (month.worn === d.key ? "Wearing" : "Wear") : kind === "applook" ? (on.includes(d.key) ? "On" : "Off") : kind === "game" ? "Play" : kind === "scene" ? "Watch" : "Open";
         const lit = (kind === "look" && month.worn === d.key) || (kind === "applook" && on.includes(d.key));
-        return `<button type="button" class="adv-shelf-item${lit ? " is-on" : ""}" data-day="${d.day}" title="${esc(d.title)}"><span class="adv-shelf-art">${rewardArt(d, 58)}</span><span class="adv-shelf-name">${esc(d.title)}</span><span class="adv-shelf-state">${state}</span></button>`;
+        return `<button type="button" class="xm-shelf-item${lit ? " is-on" : ""}" data-day="${d.day}" title="${esc(d.title)}"><span class="xm-shelf-art">${rewardArt(d, 58)}</span><span class="xm-shelf-name">${esc(d.title)}</span><span class="xm-shelf-state">${state}</span></button>`;
       }).join("")}${kind === "look" && month.worn ? `<button type="button" class="link-btn" data-wear="">Take my look off</button>` : ""}</div></div>`;
     }).join("");
-    return `<div class="adv-shelf"><div class="adv-shelf-title">Your presents <span>${opened.length} unwrapped</span></div>${groups}
-      <label class="adv-switch adv-shelf-switch"><input type="checkbox" data-decor ${decorOff ? "" : "checked"}> Show the team's looks on their pictures</label></div>`;
+    return `<div class="xm-shelf"><div class="xm-shelf-title">Your presents <span>${opened.length} unwrapped</span></div>${groups}
+      <label class="xm-switch xm-shelf-switch"><input type="checkbox" data-decor ${decorOff ? "" : "checked"}> Show the team's looks on their pictures</label></div>`;
   }
 
   function wallHtml() {
     const rows = [];
     for (let i = 0; i < 31; i += 8) rows.push(month.doors.slice(i, i + 8));
-    return `<div class="adv-wall"><div class="adv-lights-top" aria-hidden="true"></div>${rows.map((r, i) => `<div class="adv-row${i === rows.length - 1 ? " is-last" : ""}">${r.map(boxHtml).join("")}</div>`).join("")}</div>
-      ${month.unavailable ? `<p class="adv-note">The calendar's table isn't set up yet, so doors can't be opened. An admin needs to run sql/058_advent_calendar.sql.</p>` : ""}
-      <div class="adv-foot">Missed a day? Its present waits for you; tomorrow's stays wrapped.</div>
+    return `<div class="xm-wall"><div class="xm-lights-top" aria-hidden="true"></div>${rows.map((r, i) => `<div class="xm-row${i === rows.length - 1 ? " is-last" : ""}">${r.map(boxHtml).join("")}</div>`).join("")}</div>
+      ${month.unavailable ? `<p class="xm-note">The calendar's table isn't set up yet, so doors can't be opened. An admin needs to run sql/058_advent_calendar.sql.</p>` : ""}
+      <div class="xm-foot">Missed a day? Its present waits for you; tomorrow's stays wrapped.</div>
       ${shelfHtml()}`;
   }
 
@@ -278,12 +292,12 @@
   function frame() {
     closeWall();
     overlay = document.createElement("div");
-    overlay.className = "bg-overlay adv-overlay";
-    overlay.innerHTML = `<div class="adv-window" role="dialog" aria-modal="true" aria-label="Your advent calendar">
-      <div class="adv-head"><div class="adv-head-text"><div class="adv-title">Your advent calendar</div><div class="adv-sub" data-sub></div></div>
-        <div class="adv-head-stats" data-stats></div>
+    overlay.className = "bg-overlay xm-overlay";
+    overlay.innerHTML = `<div class="xm-window" role="dialog" aria-modal="true" aria-label="Your advent calendar">
+      <div class="xm-head"><div class="xm-head-text"><div class="xm-title">Your advent calendar</div><div class="xm-sub" data-sub></div></div>
+        <div class="xm-head-stats" data-stats></div>
         <button type="button" class="btn btn-ghost btn-small" data-adv="close">Close</button></div>
-      <div class="adv-body" data-body></div></div>`;
+      <div class="xm-body" data-body></div></div>`;
     document.body.append(overlay);
     document.documentElement.classList.add("game-open");
     overlay.addEventListener("click", onClick);
@@ -310,8 +324,8 @@
   function statsHtml() {
     const opened = month.doors.filter((d) => d.opened).length;
     const toXmas = 25 - month.today;
-    return `<div class="adv-stat"><b>${opened}</b><span>of 31 opened</span><i class="adv-stat-bar"><i style="width:${Math.round((opened / 31) * 100)}%"></i></i></div>
-      <div class="adv-stat"><b>${toXmas > 0 ? toXmas : "🎄"}</b><span>${toXmas > 1 ? "days to Christmas" : toXmas === 1 ? "day to Christmas" : toXmas === 0 ? "Merry Christmas!" : "Happy holidays"}</span></div>`;
+    return `<div class="xm-stat"><b>${opened}</b><span>of 31 opened</span><i class="xm-stat-bar"><i style="width:${Math.round((opened / 31) * 100)}%"></i></i></div>
+      <div class="xm-stat"><b>${toXmas > 0 ? toXmas : "🎄"}</b><span>${toXmas > 1 ? "days to Christmas" : toXmas === 1 ? "day to Christmas" : toXmas === 0 ? "Merry Christmas!" : "Happy holidays"}</span></div>`;
   }
 
   // Above the wall: today's present waiting, or how long until the next one.
@@ -319,13 +333,13 @@
     const d = todayDoor();
     if (!d) return "";
     if (!d.opened) {
-      return `<div class="adv-today is-ready"><span class="adv-today-art">${hangingImg(d.day, "adv-today-img")}</span>
-        <div class="adv-today-text"><b>Door ${d.day} is ready for you</b><span>There's a present with your name on it.</span></div>
+      return `<div class="xm-today is-ready"><span class="xm-today-art">${hangingImg(d.day, "xm-today-img")}</span>
+        <div class="xm-today-text"><b>Door ${d.day} is ready for you</b><span>There's a present with your name on it.</span></div>
         <button type="button" class="btn btn-primary" data-open-today>Open it</button></div>`;
     }
     const waiting = month.doors.filter((x) => !x.locked && !x.opened).length;
-    return `<div class="adv-today"><span class="adv-today-art">${rewardArt(d, 54)}</span>
-      <div class="adv-today-text"><b>Today: ${esc(d.title)}</b><span>${month.today < 31 ? `Door ${month.today + 1} opens in <span data-next-in>a few hours</span>.` : "That was the last door. Happy New Year!"}${waiting ? ` You also have ${waiting} earlier present${waiting === 1 ? "" : "s"} to catch up on.` : ""}</span></div>
+    return `<div class="xm-today"><span class="xm-today-art">${rewardArt(d, 54)}</span>
+      <div class="xm-today-text"><b>Today: ${esc(d.title)}</b><span>${month.today < 31 ? `Door ${month.today + 1} opens in <span data-next-in>a few hours</span>.` : "That was the last door. Happy New Year!"}${waiting ? ` You also have ${waiting} earlier present${waiting === 1 ? "" : "s"} to catch up on.` : ""}</span></div>
       <button type="button" class="btn btn-ghost" data-day-open="${d.day}">See it again</button></div>`;
   }
   function nextDoorTimer() {
@@ -352,7 +366,7 @@
 
   async function unwrap(day) {
     if (busy) return;
-    const box = overlay && overlay.querySelector(`.adv-box[data-day="${day}"]`);
+    const box = overlay && overlay.querySelector(`.xm-box[data-day="${day}"]`);
     busy = true;
     try {
       const pending = apiPost("buddy/advent/open", { day, today: localDay() });
@@ -380,11 +394,11 @@
     const at = opened.indexOf(d.day);
     const prev = at > 0 ? opened[at - 1] : 0; const next = at >= 0 && at < opened.length - 1 ? opened[at + 1] : 0;
     const body = overlay.querySelector("[data-body]");
-    body.innerHTML = `<div class="adv-door"><div class="adv-door-nav">
-        <button type="button" class="adv-pill" data-adv="wall">← All presents</button>
-        <span class="adv-door-step">${prev ? `<button type="button" class="adv-pill is-round" data-day-open="${prev}" aria-label="Door ${prev}">‹</button>` : ""}<span>Door ${d.day}</span>${next ? `<button type="button" class="adv-pill is-round" data-day-open="${next}" aria-label="Door ${next}">›</button>` : ""}</span></div>
-      <div class="adv-door-card is-${esc(d.kind)}"><span class="adv-kind">${esc(KIND_LABEL[d.kind] || "A present")}</span>
-      <h3 class="adv-door-title">${esc(d.title)}</h3><div class="adv-door-stage" data-stage></div></div></div>`;
+    body.innerHTML = `<div class="xm-door"><div class="xm-door-nav">
+        <button type="button" class="xm-pill" data-adv="wall">← All presents</button>
+        <span class="xm-door-step">${prev ? `<button type="button" class="xm-pill is-round" data-day-open="${prev}" aria-label="Door ${prev}">‹</button>` : ""}<span>Door ${d.day}</span>${next ? `<button type="button" class="xm-pill is-round" data-day-open="${next}" aria-label="Door ${next}">›</button>` : ""}</span></div>
+      <div class="xm-door-card is-${esc(d.kind)}"><span class="xm-kind">${esc(KIND_LABEL[d.kind] || "A present")}</span>
+      <h3 class="xm-door-title">${esc(d.title)}</h3><div class="xm-door-stage" data-stage></div></div></div>`;
     const stage = body.querySelector("[data-stage]");
     const render = RENDER[d.kind] || RENDER.scene;
     render(stage, d);
@@ -395,33 +409,33 @@
     // The special edition present: your own gingerbread, to use as your profile picture all December.
     special(stage, d) {
       const on = month.worn === d.key;
-      stage.innerHTML = `<div class="adv-se"><div class="adv-se-badge">Special edition</div><div class="adv-se-art">${gingerArt(260)}</div>
-        <p class="adv-muted">Painted just for you. Use it as your profile picture and the team sees it next to your name all December.</p>
-        <div class="adv-actions"><button type="button" class="btn ${on ? "btn-ghost" : "btn-primary"}" data-wear="${on ? "" : esc(d.key)}">${on ? "Back to my photo" : "Use as my profile picture"}</button><button type="button" class="btn btn-ghost" data-download="gingerbread">Download picture</button></div></div>`;
+      stage.innerHTML = `<div class="xm-se"><div class="xm-se-badge">Special edition</div><div class="xm-se-art">${gingerArt(260)}</div>
+        <p class="xm-muted">Painted just for you. Use it as your profile picture and the team sees it next to your name all December.</p>
+        <div class="xm-actions"><button type="button" class="btn ${on ? "btn-ghost" : "btn-primary"}" data-wear="${on ? "" : esc(d.key)}">${on ? "Back to my photo" : "Use as my profile picture"}</button><button type="button" class="btn btn-ghost" data-download="gingerbread">Download picture</button></div></div>`;
     },
     look(stage, d) {
       const wearingIt = month.worn === d.key;
-      stage.innerHTML = `<div class="adv-look-big adv-spot">${A.wearing(me(), d.key, d.variant, month.design, 280)}</div>
-        <p class="adv-muted">Wear it and it shows on your picture across the app all month, for you and the team.</p>
-        <div class="adv-actions"><button type="button" class="btn ${wearingIt ? "btn-ghost" : "btn-primary"}" data-wear="${wearingIt ? "" : esc(d.key)}">${wearingIt ? "Take it off" : "Wear it"}</button></div>`;
+      stage.innerHTML = `<div class="xm-look-big xm-spot">${A.wearing(me(), d.key, d.variant, month.design, 280)}</div>
+        <p class="xm-muted">Wear it and it shows on your picture across the app all month, for you and the team.</p>
+        <div class="xm-actions"><button type="button" class="btn ${wearingIt ? "btn-ghost" : "btn-primary"}" data-wear="${wearingIt ? "" : esc(d.key)}">${wearingIt ? "Take it off" : "Wear it"}</button></div>`;
     },
     scene(stage, d) {
-      stage.innerHTML = `<div class="adv-scene-wrap" data-scene>${A.scene(me(), d.key, d.variant)}</div>
-        <div class="adv-actions">${d.key === "globe" && !A.characterOf(me()) ? '<button type="button" class="btn btn-primary" data-adv="shake">Shake it</button>' : ""}<button type="button" class="btn btn-ghost" data-download="${esc(d.key)}">Download picture</button></div>
-        ${d.key === "finale-newyear" ? `<div class="adv-countdown" data-countdown></div>` : ""}`;
+      stage.innerHTML = `<div class="xm-scene-wrap" data-scene>${A.scene(me(), d.key, d.variant)}</div>
+        <div class="xm-actions">${d.key === "globe" && !A.characterOf(me()) ? '<button type="button" class="btn btn-primary" data-adv="shake">Shake it</button>' : ""}<button type="button" class="btn btn-ghost" data-download="${esc(d.key)}">Download picture</button></div>
+        ${d.key === "finale-newyear" ? `<div class="xm-countdown" data-countdown></div>` : ""}`;
       if (d.key === "finale-newyear") countdown(stage.querySelector("[data-countdown]"));
     },
     game(stage, d) {
       const blurb = { catch: "Steer your picture under the falling presents: 25 points in 30 seconds. Gold stars are worth 3, ice freezes you.", snowball: "Caro is hiding all over the snowy hill. Hit her 12 times in 30 seconds, and leave the snowmen alone.", tree: "Hang 10 ornaments on the tree and you go on top as the star.", findme: "Find your own face in a growing snowy crowd, 6 times in 45 seconds.", teammatch: "Match the pairs of team pictures in as few moves as you can.", slide: "Put your festive picture back together. Hold Peek to see it whole." }[d.key] || "";
       const best = readJson(`dmeAdventBest:${d.key}`, 0);
-      stage.innerHTML = `<div class="adv-look-big">${A.wearing(me(), month.worn || "", month.wornVariant, month.design, 120)}</div><p class="adv-muted">${esc(blurb)}</p>
-        <div class="adv-actions"><button type="button" class="btn btn-primary" data-play="${esc(d.key)}">Play</button></div>${best ? `<div class="adv-muted">Your best: ${"★".repeat(best)}</div>` : ""}`;
+      stage.innerHTML = `<div class="xm-look-big">${A.wearing(me(), month.worn || "", month.wornVariant, month.design, 120)}</div><p class="xm-muted">${esc(blurb)}</p>
+        <div class="xm-actions"><button type="button" class="btn btn-primary" data-play="${esc(d.key)}">Play</button></div>${best ? `<div class="xm-muted">Your best: ${"★".repeat(best)}</div>` : ""}`;
     },
     applook(stage, d) {
       const on = appLooksOn().includes(d.key);
-      stage.innerHTML = `<div class="adv-applook-preview adv-prev-${esc(d.key)}" aria-hidden="true"><div class="adv-prev-header"></div><div class="adv-prev-side"></div><div class="adv-prev-main">${rewardArt(d, 90)}</div></div>
-        <p class="adv-muted">${esc(APPLOOKS[d.key] || "")}. Only you see it, and you can switch it off any time from the calendar.</p>
-        <div class="adv-actions"><button type="button" class="btn ${on ? "btn-ghost" : "btn-primary"}" data-applook-btn="${esc(d.key)}">${on ? "Turn it off" : "Turn it on"}</button></div>`;
+      stage.innerHTML = `<div class="xm-applook-preview xm-prev-${esc(d.key)}" aria-hidden="true"><div class="xm-prev-header"></div><div class="xm-prev-side"></div><div class="xm-prev-main">${rewardArt(d, 90)}</div></div>
+        <p class="xm-muted">${esc(APPLOOKS[d.key] || "")}. Only you see it, and you can switch it off any time from the calendar.</p>
+        <div class="xm-actions"><button type="button" class="btn ${on ? "btn-ghost" : "btn-primary"}" data-applook-btn="${esc(d.key)}">${on ? "Turn it off" : "Turn it on"}</button></div>`;
     },
     make(stage, d) { (MAKE[d.key] || MAKE.teamtree)(stage, d); },
   };
@@ -467,10 +481,10 @@
     const [fw, fh, fl, fr] = FULL_FIT[mug]; const fk = ((mr - ml) * mk) / (fr - fl);
     const fullLeft = 14 + ml * mk - fl * fk; const fullTop = mugBottom - fh * fk;
     const style = ([l, t, w, h, r]) => `left:${l}px;top:${t}px;${w ? `width:${w}px;` : ""}${h ? `height:${h}px;` : ""}${r ? `--r:${r}deg;` : ""}`;
-    const pieces = COCOA_RECIPES[mug].map((t, i) => { const role = TOP_ROLE[t]; return `<img class="adv-c2-piece is-${role}" src="${KIT}top-${t}.webp" alt="" draggable="false" style="${style(TOP_SPOT[role])}z-index:${TOP_LAYER[role]};animation-delay:${(1.1 + i * 0.5).toFixed(2)}s, var(--done)">`; }).join("");
+    const pieces = COCOA_RECIPES[mug].map((t, i) => { const role = TOP_ROLE[t]; return `<img class="xm-c2-piece is-${role}" src="${KIT}top-${t}.webp" alt="" draggable="false" style="${style(TOP_SPOT[role])}z-index:${TOP_LAYER[role]};animation-delay:${(1.1 + i * 0.5).toFixed(2)}s, var(--done)">`; }).join("");
     const done = 1.1 + COCOA_RECIPES[mug].length * 0.5 + 0.3;
-    return `<div class="adv-c2-build" style="--done:${done}s">${kimg(`mug-${mug}`, `left:14px;top:${mugTop}px;width:${mugW}px;z-index:2`, "adv-c2-mugpiece")}${pieces}
-      <img class="adv-c2-final" src="${KIT}full-${cocoaNo(mug)}.webp" alt="" draggable="false" style="left:${fullLeft.toFixed(1)}px;top:${fullTop.toFixed(1)}px;width:${(fw * fk).toFixed(1)}px;z-index:9"></div>`;
+    return `<div class="xm-c2-build" style="--done:${done}s">${kimg(`mug-${mug}`, `left:14px;top:${mugTop}px;width:${mugW}px;z-index:2`, "xm-c2-mugpiece")}${pieces}
+      <img class="xm-c2-final" src="${KIT}full-${cocoaNo(mug)}.webp" alt="" draggable="false" style="left:${fullLeft.toFixed(1)}px;top:${fullTop.toFixed(1)}px;width:${(fw * fk).toFixed(1)}px;z-index:9"></div>`;
   }
 
   const COCOA_NAMES = { red: "Candy cane classic", green: "Caramel and cinnamon", sky: "Starry chocolate chip", cream: "Peppermint hearts",
@@ -494,14 +508,14 @@
       let pickMug = MUGS.some(([k]) => k === (month.design.cocoa && month.design.cocoa.mug)) ? month.design.cocoa.mug : "red";
       const draw = (make) => {
         const shared = teamPeople().filter((p) => { const w = wornFor(p.userId); return w && w.design && w.design.cocoa; });
-        stage.innerHTML = `<div class="adv-make"><div class="adv-cocoa2${make ? " is-making" : ""}">
-            ${make ? cocoaBuildHtml(pickMug) : `<div class="adv-c2-build is-done">${kimg(`full-${cocoaNo(pickMug)}`, "", "adv-c2-still")}</div>`}
-            <span class="adv-c2-steam"><i></i><i></i><i></i></span><span class="adv-c2-sparkle"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
-          <div class="adv-make-controls adv-wide-controls"><div class="adv-extra-title">Pick your cocoa</div>
-          <div class="adv-picks">${MUGS.map(([k, label]) => `<button type="button" class="adv-pick adv-c2-pick${pickMug === k ? " is-on" : ""}" data-mug="${k}" title="${esc(COCOA_NAMES[k])}" aria-label="${esc(COCOA_NAMES[k])}">${kimg(`full-${cocoaNo(k)}`, "width:54px")}</button>`).join("")}</div>
-          <div class="adv-c2-name">${esc(COCOA_NAMES[pickMug])}</div>
-          <div class="adv-actions"><button type="button" class="btn btn-ghost" data-make-cocoa>Make it again</button><button type="button" class="btn btn-primary" data-save-cocoa>Share with the team</button></div></div></div>
-          ${shared.length ? `<div class="adv-extra-title">The team table</div><div class="adv-mugs">${shared.map((p) => `<div class="adv-mug">${kimg(`full-${cocoaNo(wornFor(p.userId).design.cocoa.mug)}`, "width:70px")}${window.dmeAvatars.html(p, 24)}<span>${esc(String(p.name || "").split(" ")[0])}</span></div>`).join("")}</div>` : ""}`;
+        stage.innerHTML = `<div class="xm-make"><div class="xm-cocoa2${make ? " is-making" : ""}">
+            ${make ? cocoaBuildHtml(pickMug) : `<div class="xm-c2-build is-done">${kimg(`full-${cocoaNo(pickMug)}`, "", "xm-c2-still")}</div>`}
+            <span class="xm-c2-steam"><i></i><i></i><i></i></span><span class="xm-c2-sparkle"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <div class="xm-make-controls xm-wide-controls"><div class="xm-extra-title">Pick your cocoa</div>
+          <div class="xm-picks">${MUGS.map(([k, label]) => `<button type="button" class="xm-pick xm-c2-pick${pickMug === k ? " is-on" : ""}" data-mug="${k}" title="${esc(COCOA_NAMES[k])}" aria-label="${esc(COCOA_NAMES[k])}">${kimg(`full-${cocoaNo(k)}`, "width:54px")}</button>`).join("")}</div>
+          <div class="xm-c2-name">${esc(COCOA_NAMES[pickMug])}</div>
+          <div class="xm-actions"><button type="button" class="btn btn-ghost" data-make-cocoa>Make it again</button><button type="button" class="btn btn-primary" data-save-cocoa>Share with the team</button></div></div></div>
+          ${shared.length ? `<div class="xm-extra-title">The team table</div><div class="xm-mugs">${shared.map((p) => `<div class="xm-mug">${kimg(`full-${cocoaNo(wornFor(p.userId).design.cocoa.mug)}`, "width:70px")}${window.dmeAvatars.html(p, 24)}<span>${esc(String(p.name || "").split(" ")[0])}</span></div>`).join("")}</div>` : ""}`;
       };
       draw(true);
       stage.onclick = async (e) => {
@@ -517,11 +531,11 @@
     "jumper-design"(stage) {
       let pick = Number(month.design.jumper && month.design.jumper.sweater) || 2;
       const draw = () => {
-        stage.innerHTML = `<div class="adv-make"><div class="adv-make-preview">${A.wearing(me(), "jumper-own", 0, { jumper: { sweater: pick } }, 200)}</div>
-          <div class="adv-make-controls adv-wide-controls"><div class="adv-extra-title">Pick your Christmas jumper</div>
-          <div class="adv-picks">${Array.from({ length: 13 }, (_, i) => i + 1).map((n) => `<button type="button" class="adv-pick${pick === n ? " is-on" : ""}" data-sweater="${n}" aria-label="Jumper ${n}">${kimg(`sweater-${n}`, "width:58px")}</button>`).join("")}</div>
-          <div class="adv-actions"><button type="button" class="btn btn-primary" data-save-jumper>Wear it</button></div>
-          <div class="adv-muted">The team sees it under your picture all month.</div></div></div>`;
+        stage.innerHTML = `<div class="xm-make"><div class="xm-make-preview">${A.wearing(me(), "jumper-own", 0, { jumper: { sweater: pick } }, 200)}</div>
+          <div class="xm-make-controls xm-wide-controls"><div class="xm-extra-title">Pick your Christmas jumper</div>
+          <div class="xm-picks">${Array.from({ length: 13 }, (_, i) => i + 1).map((n) => `<button type="button" class="xm-pick${pick === n ? " is-on" : ""}" data-sweater="${n}" aria-label="Jumper ${n}">${kimg(`sweater-${n}`, "width:58px")}</button>`).join("")}</div>
+          <div class="xm-actions"><button type="button" class="btn btn-primary" data-save-jumper>Wear it</button></div>
+          <div class="xm-muted">The team sees it under your picture all month.</div></div></div>`;
       };
       draw();
       stage.onclick = async (e) => {
@@ -541,24 +555,24 @@
       let people = [];
       try { people = ((await apiGet("buddy/team")) || {}).people || []; } catch { /* shown below */ }
       if (!stage.isConnected) return;
-      if (!people.length) { stage.innerHTML = `<p class="adv-muted">There's nobody else on the team to send a card to yet.</p>`; return; }
+      if (!people.length) { stage.innerHTML = `<p class="xm-muted">There's nobody else on the team to send a card to yet.</p>`; return; }
       const draft = { to: people[0].id, card: "card-frame", greeting: "st-merry", stickers: ["holly", "star"] };
       const preview = () => {
         const to = people.find((p) => p.id === draft.to) || people[0];
         const faceSvg = `<svg viewBox="-42 -42 84 84" width="78" height="78" aria-hidden="true">${A.face(A.person({ userId: to.id, name: to.name }), 0, 0, 40)}</svg>`;
-        return `<div class="adv-xcard2">${kimg(draft.card, "", "adv-xcard-bg")}<div class="adv-xcard-face">${faceSvg}</div>${kimg(draft.greeting, "", "adv-xcard-greet")}
-          ${draft.stickers.map((k, i) => kimg(`st-${k}`, STICKER_SPOTS[i], "adv-xcard-st")).join("")}<div class="adv-xcard-to">For ${esc(to.name)}</div></div>`;
+        return `<div class="xm-xcard2">${kimg(draft.card, "", "xm-xcard-bg")}<div class="xm-xcard-face">${faceSvg}</div>${kimg(draft.greeting, "", "xm-xcard-greet")}
+          ${draft.stickers.map((k, i) => kimg(`st-${k}`, STICKER_SPOTS[i], "xm-xcard-st")).join("")}<div class="xm-xcard-to">For ${esc(to.name)}</div></div>`;
       };
       const draw = () => {
         const msg = stage.querySelector("[data-card-msg]") ? stage.querySelector("[data-card-msg]").value : "";
-        stage.innerHTML = `<div class="adv-make"><div class="adv-make-preview">${preview()}</div>
-          <div class="adv-make-controls adv-wide-controls"><div class="adv-extra-title">To</div><select class="input" data-card-to>${people.map((p) => `<option value="${esc(p.id)}"${p.id === draft.to ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
-          <div class="adv-extra-title">Card</div><div class="adv-picks">${CARDS.map(([k, label]) => `<button type="button" class="adv-pick${draft.card === k ? " is-on" : ""}" data-card="${k}" title="${label}">${kimg(k, "max-width:56px;max-height:44px")}</button>`).join("")}</div>
-          <div class="adv-extra-title">Greeting</div><div class="adv-picks">${GREETINGS.map(([k, label]) => `<button type="button" class="adv-pick${draft.greeting === k ? " is-on" : ""}" data-greet="${k}" title="${label}">${kimg(k, "max-width:70px;max-height:36px")}</button>`).join("")}</div>
-          <div class="adv-extra-title">Stickers <span class="adv-count">${draft.stickers.length} of 4</span></div><div class="adv-picks">${STICKERS.map((k) => `<button type="button" class="adv-pick${draft.stickers.includes(k) ? " is-on" : ""}" data-sticker="${k}" aria-label="${k}">${kimg(`st-${k}`, "max-width:34px;max-height:34px")}</button>`).join("")}</div>
-          <div class="adv-extra-title">Your message</div><textarea class="input" rows="2" maxlength="120" data-card-msg placeholder="Merry Christmas! Thanks for all the help this year."></textarea>
-          <div class="adv-actions"><button type="button" class="btn btn-primary" data-card-send>Send the card</button></div>
-          <div class="adv-muted">Your message arrives as a thank-you from you, the next time they open the app.</div></div></div>`;
+        stage.innerHTML = `<div class="xm-make"><div class="xm-make-preview">${preview()}</div>
+          <div class="xm-make-controls xm-wide-controls"><div class="xm-extra-title">To</div><select class="input" data-card-to>${people.map((p) => `<option value="${esc(p.id)}"${p.id === draft.to ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
+          <div class="xm-extra-title">Card</div><div class="xm-picks">${CARDS.map(([k, label]) => `<button type="button" class="xm-pick${draft.card === k ? " is-on" : ""}" data-card="${k}" title="${label}">${kimg(k, "max-width:56px;max-height:44px")}</button>`).join("")}</div>
+          <div class="xm-extra-title">Greeting</div><div class="xm-picks">${GREETINGS.map(([k, label]) => `<button type="button" class="xm-pick${draft.greeting === k ? " is-on" : ""}" data-greet="${k}" title="${label}">${kimg(k, "max-width:70px;max-height:36px")}</button>`).join("")}</div>
+          <div class="xm-extra-title">Stickers <span class="xm-count">${draft.stickers.length} of 4</span></div><div class="xm-picks">${STICKERS.map((k) => `<button type="button" class="xm-pick${draft.stickers.includes(k) ? " is-on" : ""}" data-sticker="${k}" aria-label="${k}">${kimg(`st-${k}`, "max-width:34px;max-height:34px")}</button>`).join("")}</div>
+          <div class="xm-extra-title">Your message</div><textarea class="input" rows="2" maxlength="120" data-card-msg placeholder="Merry Christmas! Thanks for all the help this year."></textarea>
+          <div class="xm-actions"><button type="button" class="btn btn-primary" data-card-send>Send the card</button></div>
+          <div class="xm-muted">Your message arrives as a thank-you from you, the next time they open the app.</div></div></div>`;
         stage.querySelector("[data-card-msg]").value = msg;
       };
       draw();
@@ -594,10 +608,10 @@
       const hung = people.slice(0, spots.length);
       const ring = ["#d62f3a", "#3d6fb6", "#f6c945", "#2f8f5a", "#f4a6c8", "#ffffff"];
       const me44 = `<svg viewBox="-42 -42 84 84" width="100%" height="100%" aria-hidden="true">${A.face(mine, 0, 0, 40)}</svg>`;
-      stage.innerHTML = `<div class="adv-teamtree">${kimg("tree", "", "adv-tt-tree")}${kimg("garland-gold", "", "adv-tt-garland")}
-          <div class="adv-tt-star">${kimg("star-top", "", "adv-tt-starimg")}<span class="adv-tt-me">${me44}</span></div>
-          ${hung.map((p, i) => `<span class="adv-tt-bauble" style="left:${spots[i][0]}%;top:${spots[i][1]}%;--ring:${ring[i % ring.length]};--d:${(i % 5) * 0.4}s" title="${esc(p.name)}"><svg viewBox="-42 -42 84 84" width="100%" height="100%" aria-hidden="true">${A.face(A.person(p), 0, 0, 40)}</svg></span>`).join("")}</div>
-        <p class="adv-muted">The whole team, hanging together on the tree, with you as the star on top.${people.length > spots.length ? ` (${spots.length} fit on the tree.)` : ""}</p>`;
+      stage.innerHTML = `<div class="xm-teamtree">${kimg("tree", "", "xm-tt-tree")}${kimg("garland-gold", "", "xm-tt-garland")}
+          <div class="xm-tt-star">${kimg("star-top", "", "xm-tt-starimg")}<span class="xm-tt-me">${me44}</span></div>
+          ${hung.map((p, i) => `<span class="xm-tt-bauble" style="left:${spots[i][0]}%;top:${spots[i][1]}%;--ring:${ring[i % ring.length]};--d:${(i % 5) * 0.4}s" title="${esc(p.name)}"><svg viewBox="-42 -42 84 84" width="100%" height="100%" aria-hidden="true">${A.face(A.person(p), 0, 0, 40)}</svg></span>`).join("")}</div>
+        <p class="xm-muted">The whole team, hanging together on the tree, with you as the star on top.${people.length > spots.length ? ` (${spots.length} fit on the tree.)` : ""}</p>`;
     },
 
     // Everyone's stocking hung from the mantel of Caro's painted fireplace, each with that person peeking out of the
@@ -620,22 +634,22 @@
           : A.face(A.person(p), 108, 52, 44);
         const left = n === 1 ? 50 : start + (span * i) / (n - 1);
         const low = crowded && i % 2 === 1;
-        return `<button type="button" class="adv-stk${isMe ? " is-me" : ""}${low ? " is-low" : ""}${crowded ? " is-small" : ""}" data-stk style="left:${left.toFixed(1)}%;--d:-${(i * 0.7).toFixed(1)}s" aria-label="${esc(p.name)}'s stocking">
-          <span class="adv-stk-hook"></span><svg viewBox="0 0 240 376" aria-hidden="true">${faceArt}<image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"${hue && !isMe ? ` style="filter:hue-rotate(${hue}deg)"` : ""}/></svg>
-          <span class="adv-stk-tag">${esc(String(p.name || "").split(" ")[0])}</span></button>`;
+        return `<button type="button" class="xm-stk${isMe ? " is-me" : ""}${low ? " is-low" : ""}${crowded ? " is-small" : ""}" data-stk style="left:${left.toFixed(1)}%;--d:-${(i * 0.7).toFixed(1)}s" aria-label="${esc(p.name)}'s stocking">
+          <span class="xm-stk-hook"></span><svg viewBox="0 0 240 376" aria-hidden="true">${faceArt}<image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"${hue && !isMe ? ` style="filter:hue-rotate(${hue}deg)"` : ""}/></svg>
+          <span class="xm-stk-tag">${esc(String(p.name || "").split(" ")[0])}</span></button>`;
       };
       stage.innerHTML = people.length
-        ? `<div class="adv-hearth"><img class="adv-hearth-img" src="${KIT}hearth.webp" alt="" draggable="false"><span class="adv-hearth-fire"></span>
-            ${kimg("garland-gold", "", "adv-hearth-garland")}${people.map(one).join("")}</div>
-           <p class="adv-muted">Everyone's stocking, hung by the fire. Tap one to see what's inside. Yours is the glowing one.</p>`
-        : `<p class="adv-muted">The team's stockings show up here once pictures are added in Controls.</p>`;
+        ? `<div class="xm-hearth"><img class="xm-hearth-img" src="${KIT}hearth.webp" alt="" draggable="false"><span class="xm-hearth-fire"></span>
+            ${kimg("garland-gold", "", "xm-hearth-garland")}${people.map(one).join("")}</div>
+           <p class="xm-muted">Everyone's stocking, hung by the fire. Tap one to see what's inside. Yours is the glowing one.</p>`
+        : `<p class="xm-muted">The team's stockings show up here once pictures are added in Controls.</p>`;
       const TREATS = ["top-candycane", "orn-star", "st-gift", "top-gingerbread", "orn-red", "top-peppermint", "st-bow-red", "orn-gold"];
       stage.onclick = (e) => {
         const b = e.target.closest("[data-stk]"); if (!b) return;
         b.classList.remove("is-jiggle"); void b.offsetWidth; b.classList.add("is-jiggle");
         if (reduced()) return;
         const t = document.createElement("img");
-        t.className = "adv-stk-treat"; t.src = `${KIT}${TREATS[Math.floor(Math.random() * TREATS.length)]}.webp`; t.alt = "";
+        t.className = "xm-stk-treat"; t.src = `${KIT}${TREATS[Math.floor(Math.random() * TREATS.length)]}.webp`; t.alt = "";
         b.append(t); setTimeout(() => t.remove(), 1300);
       };
     },
@@ -643,13 +657,13 @@
     photowall(stage) {
       const people = teamPeople();
       const frames = ["wreath", "gingerbread", "window"];
-      stage.innerHTML = `<div class="adv-photowall">${people.map((p, i) => {
+      stage.innerHTML = `<div class="xm-photowall">${people.map((p, i) => {
         const w = wornFor(p.userId);
         const ch = A.characterOf(p);
-        const art = ch ? `<img src="${A.charImg(ch, "gingerbread")}" alt="" draggable="false" class="adv-pw-ginger" style="--t:${(i % 3) * 3 - 3}deg">` : A.wearing(p, w && w.worn ? w.worn : frames[i % frames.length], w ? w.variant : i % 3, w ? w.design : null, 110);
+        const art = ch ? `<img src="${A.charImg(ch, "gingerbread")}" alt="" draggable="false" class="xm-pw-ginger" style="--t:${(i % 3) * 3 - 3}deg">` : A.wearing(p, w && w.worn ? w.worn : frames[i % frames.length], w ? w.variant : i % 3, w ? w.design : null, 110);
         return `<figure>${art}<figcaption>${esc(String(p.name || "").split(" ")[0])}</figcaption></figure>`;
-      }).join("") || '<p class="adv-muted">The team\'s pictures show up here once they are added in Controls.</p>'}</div>
-        <p class="adv-muted">Everyone in their festive best. When someone wears a look, it shows here too.</p>`;
+      }).join("") || '<p class="xm-muted">The team\'s pictures show up here once they are added in Controls.</p>'}</div>
+        <p class="xm-muted">Everyone in their festive best. When someone wears a look, it shows here too.</p>`;
     },
   };
 
@@ -669,9 +683,9 @@
       const stars = Math.max(0, Math.min(3, Number(result.stars) || 0));
       const best = readJson(`dmeAdventBest:${key}`, 0);
       if (stars > best) writeJson(`dmeAdventBest:${key}`, stars);
-      stage.innerHTML = `<div class="bg-result adv-g-result ${result.won ? "is-won" : ""}"><div class="adv-g-stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? "is-on" : ""}" style="animation-delay:${n * 180}ms">★</span>`).join("")}</div>
+      stage.innerHTML = `<div class="bg-result xm-g-result ${result.won ? "is-won" : ""}"><div class="xm-g-stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? "is-on" : ""}" style="animation-delay:${n * 180}ms">★</span>`).join("")}</div>
         <div class="bg-result-title">${result.won ? (stars === 3 ? "Perfect!" : "Nice one!") : "So close!"}</div><div class="bg-result-label">${esc(result.label || "")}</div>
-        ${stars > best && best ? '<div class="adv-g-best">New best!</div>' : best ? `<div class="adv-muted">Your best: ${"★".repeat(Math.max(best, stars))}</div>` : ""}
+        ${stars > best && best ? '<div class="xm-g-best">New best!</div>' : best ? `<div class="xm-muted">Your best: ${"★".repeat(Math.max(best, stars))}</div>` : ""}
         <div class="bg-result-actions"><button type="button" class="btn btn-primary" data-play="${esc(key)}">Play again</button><button type="button" class="btn btn-ghost" data-adv="wall">Back to the calendar</button></div></div>`;
       if (result.won && window.dmeBuddy && window.dmeBuddy.api) window.dmeBuddy.api.confetti(stage);
     });
@@ -691,10 +705,10 @@
     const jump = e.target.closest("[data-day-open]");
     if (jump) { showDoor(door(Number(jump.dataset.dayOpen)), false); return; }
     const tap = e.target.closest("[data-cs-tap]");
-    if (tap) { tapScene(tap.closest(".adv-cs"), e); return; }
-    const item = e.target.closest(".adv-shelf-item");
+    if (tap) { tapScene(tap.closest(".xm-cs"), e); return; }
+    const item = e.target.closest(".xm-shelf-item");
     if (item) { showDoor(door(Number(item.dataset.day)), false); return; }
-    const box = e.target.closest(".adv-box");
+    const box = e.target.closest(".xm-box");
     if (box) {
       const d = door(Number(box.dataset.day));
       if (!d) return;
@@ -728,7 +742,7 @@
     const name = `advent-${first}-${key}`;
     try {
       // A painted scene: the person's own picture (the open present for the peekaboo one).
-      const art = root.querySelector(".adv-cs-open") || root.querySelector(".adv-cs-art") || root.querySelector(".adv-se-art img");
+      const art = root.querySelector(".xm-cs-open") || root.querySelector(".xm-cs-art") || root.querySelector(".xm-se-art img");
       if (art) {
         const im = await loadImage(art.src);
         const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
@@ -760,7 +774,7 @@
     if (reduced()) return;
     const r = cs.getBoundingClientRect();
     const burst = document.createElement("span");
-    burst.className = "adv-cs-burst";
+    burst.className = "xm-cs-burst";
     burst.style.left = `${e.clientX - r.left}px`;
     burst.style.top = `${e.clientY - r.top}px`;
     burst.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg"></i>`).join("");

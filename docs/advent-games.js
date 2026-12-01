@@ -31,9 +31,9 @@
   // The top bar: a score and, for timed games, a bar that empties as time runs out.
   function hud(stage, { label, goal, seconds }) {
     const bar = document.createElement("div");
-    bar.className = "adv-g-hud";
-    bar.innerHTML = `<span class="adv-g-score"><b data-n>0</b>${goal ? ` / ${goal}` : ""} <small>${esc(label)}</small></span>
-      ${seconds ? `<span class="adv-g-time"><i data-bar></i></span><span class="adv-g-secs" data-t>${seconds}s</span>` : ""}`;
+    bar.className = "xm-g-hud";
+    bar.innerHTML = `<span class="xm-g-score"><b data-n>0</b>${goal ? ` / ${goal}` : ""} <small>${esc(label)}</small></span>
+      ${seconds ? `<span class="xm-g-time"><i data-bar></i></span><span class="xm-g-secs" data-t>${seconds}s</span>` : ""}`;
     stage.prepend(bar);
     const n = bar.querySelector("[data-n]");
     return {
@@ -51,7 +51,7 @@
   // "+1", "Hit!", "-3s"... floating up from a point in a field.
   function popText(field, x, y, text, cls = "") {
     const el = document.createElement("span");
-    el.className = `adv-g-pop ${cls}`;
+    el.className = `xm-g-pop ${cls}`;
     el.textContent = text;
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
@@ -62,7 +62,7 @@
   // 3, 2, 1, Go! over the play area, then the game starts.
   function countdown(field, later, go) {
     const el = document.createElement("div");
-    el.className = "adv-g-count";
+    el.className = "xm-g-count";
     field.append(el);
     const steps = ["3", "2", "1", "Go!"];
     const step = (i) => {
@@ -82,12 +82,12 @@
     // Catch the presents: steer your picture under the falling presents. Gold stars are worth 3; avoid the ice.
     catch(stage, ctx, end, later) {
       const goal = 25; const seconds = 30;
-      stage.innerHTML = `<div class="adv-g-field adv-g-catchfield" tabindex="0" aria-label="Move with the mouse, your finger or the arrow keys">
-          <div class="adv-g-catcher"><svg viewBox="0 0 240 376" aria-hidden="true">${A.face(A.person(ctx.me), 108, 52, 44)}<image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"/></svg></div></div>
-        <div class="adv-g-hint">Presents are 1, gold stars are 3. Dodge the ice, it freezes you.</div>`;
+      stage.innerHTML = `<div class="xm-g-field xm-g-catchfield" tabindex="0" aria-label="Move with the mouse, your finger or the arrow keys">
+          <div class="xm-g-catcher"><svg viewBox="0 0 240 376" aria-hidden="true">${A.face(A.person(ctx.me), 108, 52, 44)}<image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"/></svg></div></div>
+        <div class="xm-g-hint">Presents are 1, gold stars are 3. Dodge the ice, it freezes you.</div>`;
       const h = hud(stage, { label: "points", goal, seconds });
-      const field = stage.querySelector(".adv-g-field");
-      const catcher = stage.querySelector(".adv-g-catcher");
+      const field = stage.querySelector(".xm-g-field");
+      const catcher = stage.querySelector(".xm-g-catcher");
       const W = () => field.clientWidth; const H = () => field.clientHeight;
       let target = W() / 2; let x = target; let score = 0; let combo = 0; let frozenUntil = 0;
       const items = [];
@@ -100,7 +100,7 @@
         let r = rand(); let k = KINDS[0];
         for (const kind of KINDS) { if ((r -= kind[2]) <= 0) { k = kind; break; } }
         const el = document.createElement("div");
-        el.className = `adv-g-gift${k[1] === 3 ? " is-gold" : ""}${k[1] < 0 ? " is-ice" : ""}`;
+        el.className = `xm-g-gift${k[1] === 3 ? " is-gold" : ""}${k[1] < 0 ? " is-ice" : ""}`;
         el.innerHTML = kimg(k[0], "width:100%;height:100%;object-fit:contain");
         field.append(el);
         items.push({ el, value: k[1], gx: 20 + rand() * (W() - 40), gy: -40, v: 0.11 + rand() * 0.06 + elapsed / 260000, spin: (rand() - 0.5) * 0.25, a: 0 });
@@ -144,16 +144,16 @@
         ["sb-mound", 2, 4, 34, "up"], ["sb-pile", 36, 2, 28, "up"], ["sb-mound", 64, 4, 34, "up"],
         ["sb-block", 10, 34, 16, "up"], ["tree", 32, 30, 13, "right"], ["sb-pyramid", 50, 36, 13, "up"], ["tree", 72, 32, 12, "left"],
       ];
-      stage.innerHTML = `<div class="adv-g-field adv-g-fort" aria-label="Click to throw a snowball">
-          <img class="adv-g-hill" src="avatar/advent/scene/hill.webp" alt="" draggable="false">
-          ${SPOTS.map(([img, x, y, w, from], i) => `<div class="adv-g-hide from-${from}" data-i="${i}" style="left:${x}%;bottom:${y}%;width:${w}%;z-index:${10 - Math.round(y / 10)}">
-            <div class="adv-g-peeker"><img class="adv-g-caro" src="avatar/bd-christmas.webp" alt="" draggable="false"><span class="adv-g-splat"></span></div>${kimg(img, "", "adv-g-cover")}</div>`).join("")}
-          <div class="adv-g-aim">${kimg("sb-crosshair")}</div></div>
-        <div class="adv-g-hint">Click Caro before she ducks. Leave the snowmen alone!</div>`;
+      stage.innerHTML = `<div class="xm-g-field xm-g-fort" aria-label="Click to throw a snowball">
+          <img class="xm-g-hill" src="avatar/advent/scene/hill.webp" alt="" draggable="false">
+          ${SPOTS.map(([img, x, y, w, from], i) => `<div class="xm-g-hide from-${from}" data-i="${i}" style="left:${x}%;bottom:${y}%;width:${w}%;z-index:${10 - Math.round(y / 10)}">
+            <div class="xm-g-peeker"><img class="xm-g-caro" src="avatar/bd-christmas.webp" alt="" draggable="false"><span class="xm-g-splat"></span></div>${kimg(img, "", "xm-g-cover")}</div>`).join("")}
+          <div class="xm-g-aim">${kimg("sb-crosshair")}</div></div>
+        <div class="xm-g-hint">Click Caro before she ducks. Leave the snowmen alone!</div>`;
       const h = hud(stage, { label: "hits", goal, seconds });
-      const field = stage.querySelector(".adv-g-fort");
-      const aim = stage.querySelector(".adv-g-aim");
-      const hides = [...stage.querySelectorAll(".adv-g-hide")];
+      const field = stage.querySelector(".xm-g-fort");
+      const aim = stage.querySelector(".xm-g-aim");
+      const hides = [...stage.querySelectorAll(".xm-g-hide")];
       const SNOWMEN = [1, 2, 3, 4, 5, 6, 7].map((n) => `${KIT}snowman-${n}.webp`);
       let hits = 0; let throws = 0; let combo = 0; let startedAt = 0; let running = false;
       field.addEventListener("pointermove", (e) => { const r = field.getBoundingClientRect(); aim.style.transform = `translate(${e.clientX - r.left - 30}px, ${e.clientY - r.top - 30}px)`; aim.style.opacity = "1"; });
@@ -166,7 +166,7 @@
         if (free.length) {
           const spot = pick(free);
           const decoy = rand() < 0.22;
-          const img = spot.querySelector(".adv-g-caro");
+          const img = spot.querySelector(".xm-g-caro");
           img.src = decoy ? pick(SNOWMEN) : "avatar/bd-christmas.webp";
           spot.dataset.who = decoy ? "snowman" : "caro";
           spot.classList.add("is-up");
@@ -184,7 +184,7 @@
         const tx = e.clientX - r.left; const ty = e.clientY - r.top;
         throws += 1;
         const ball = document.createElement("div");
-        ball.className = "adv-g-ball"; ball.innerHTML = kimg("sb-ball");
+        ball.className = "xm-g-ball"; ball.innerHTML = kimg("sb-ball");
         field.append(ball);
         const sx = r.width / 2; const sy = r.height + 20; const peak = Math.min(sy, ty) - 70;
         const anim = ball.animate([
@@ -196,9 +196,9 @@
           ball.remove();
           if (!running) return;
           const hitEl = document.elementFromPoint(e.clientX, e.clientY);
-          const spot = hitEl && hitEl.closest(".adv-g-caro") ? hitEl.closest(".adv-g-hide") : null;
+          const spot = hitEl && hitEl.closest(".xm-g-caro") ? hitEl.closest(".xm-g-hide") : null;
           const puff = document.createElement("span");
-          puff.className = "adv-g-puff"; puff.style.left = `${tx}px`; puff.style.top = `${ty}px`;
+          puff.className = "xm-g-puff"; puff.style.left = `${tx}px`; puff.style.top = `${ty}px`;
           field.append(puff); setTimeout(() => puff.remove(), 600);
           if (!spot || !spot.classList.contains("is-up")) { combo = 0; return; }
           spot.classList.remove("is-up"); spot.classList.add("is-hit");
@@ -225,19 +225,19 @@
       const palette = ["orn-red", "orn-gold", "orn-blue", "orn-green", "orn-stripe", "orn-star", "orn-candycane", "orn-gingerbread", "orn-snowman", "orn-reindeer", "orn-stocking", "orn-snowflake"];
       let chosen = palette[0]; let hung = 0;
       const meFace = `<svg viewBox="-42 -42 84 84" width="100%" height="100%" aria-hidden="true">${A.face(A.person(ctx.me), 0, 0, 40)}</svg>`;
-      stage.innerHTML = `<div class="adv-g-treebox">${kimg("tree", "", "adv-g-treeimg")}${kimg("garland-gold", "", "adv-g-treegarland")}
-          ${slots.map(([x, y], i) => `<button type="button" class="adv-g-spot" data-i="${i}" style="left:${x}%;top:${y}%" aria-label="Spot ${i + 1}"></button>`).join("")}
-          <div class="adv-g-topstar" hidden>${kimg("star-top")}<span>${meFace}</span></div></div>
-        <div class="adv-g-palette">${palette.map((o, i) => `<button type="button" class="adv-g-orn${i ? "" : " is-on"}" data-o="${o}" aria-label="${o.replace("orn-", "")}">${kimg(o)}</button>`).join("")}</div>
-        <div class="adv-g-hint">Pick an ornament, then click a glowing spot. Click a hung one to swap it.</div>`;
+      stage.innerHTML = `<div class="xm-g-treebox">${kimg("tree", "", "xm-g-treeimg")}${kimg("garland-gold", "", "xm-g-treegarland")}
+          ${slots.map(([x, y], i) => `<button type="button" class="xm-g-spot" data-i="${i}" style="left:${x}%;top:${y}%" aria-label="Spot ${i + 1}"></button>`).join("")}
+          <div class="xm-g-topstar" hidden>${kimg("star-top")}<span>${meFace}</span></div></div>
+        <div class="xm-g-palette">${palette.map((o, i) => `<button type="button" class="xm-g-orn${i ? "" : " is-on"}" data-o="${o}" aria-label="${o.replace("orn-", "")}">${kimg(o)}</button>`).join("")}</div>
+        <div class="xm-g-hint">Pick an ornament, then click a glowing spot. Click a hung one to swap it.</div>`;
       const h = hud(stage, { label: "ornaments", goal: slots.length });
-      const box = stage.querySelector(".adv-g-treebox");
-      stage.querySelector(".adv-g-palette").onclick = (e) => {
-        const b = e.target.closest(".adv-g-orn"); if (!b) return;
-        stage.querySelectorAll(".adv-g-orn").forEach((x) => x.classList.toggle("is-on", x === b)); chosen = b.dataset.o;
+      const box = stage.querySelector(".xm-g-treebox");
+      stage.querySelector(".xm-g-palette").onclick = (e) => {
+        const b = e.target.closest(".xm-g-orn"); if (!b) return;
+        stage.querySelectorAll(".xm-g-orn").forEach((x) => x.classList.toggle("is-on", x === b)); chosen = b.dataset.o;
       };
       box.onclick = (e) => {
-        const spot = e.target.closest(".adv-g-spot"); if (!spot || hung === slots.length) return;
+        const spot = e.target.closest(".xm-g-spot"); if (!spot || hung === slots.length) return;
         const fresh = !spot.dataset.done;
         spot.dataset.done = "1"; spot.classList.add("is-done"); spot.innerHTML = kimg(chosen);
         const r = box.getBoundingClientRect(); const s = spot.getBoundingClientRect();
@@ -245,7 +245,7 @@
         if (!fresh) return;
         hung += 1; h.score(hung);
         if (hung === slots.length) {
-          stage.querySelector(".adv-g-topstar").hidden = false;
+          stage.querySelector(".xm-g-topstar").hidden = false;
           box.classList.add("is-lit");
           end({ won: true, label: "A beautiful tree, with you as the star on top", stars: 3, delay: 1800 });
         }
@@ -257,19 +257,19 @@
       const rounds = 6; const seconds = 45; const team = others(ctx);
       let found = 0; let penalty = 0; let startedAt = 0; let running = false;
       const snowmen = [1, 2, 3, 4, 5, 6, 7].map((n) => kimg(`snowman-${n}`, "width:46px;height:54px;object-fit:contain"));
-      stage.innerHTML = `<div class="adv-g-field adv-g-crowdfield"><div class="adv-g-crowd"></div></div><div class="adv-g-hint">Find your own face in the snowy crowd. Wrong taps cost 3 seconds.</div>`;
+      stage.innerHTML = `<div class="xm-g-field xm-g-crowdfield"><div class="xm-g-crowd"></div></div><div class="xm-g-hint">Find your own face in the snowy crowd. Wrong taps cost 3 seconds.</div>`;
       const h = hud(stage, { label: "found", goal: rounds, seconds });
-      const field = stage.querySelector(".adv-g-crowdfield");
-      const crowdEl = stage.querySelector(".adv-g-crowd");
+      const field = stage.querySelector(".xm-g-crowdfield");
+      const crowdEl = stage.querySelector(".xm-g-crowd");
       const round = () => {
         const size = 24 + found * 2; // the crowd grows each round
         const crowd = Array.from({ length: size - 1 }, (_, i) => (team.length && i % 3 === 0 ? plainFace(team[(i / 3 + found * 3) % team.length], 46) : snowmen[(i * 5 + found) % snowmen.length]));
         crowd.splice(Math.floor(rand() * size), 0, "ME");
         crowdEl.style.gridTemplateColumns = `repeat(${size > 28 ? 8 : 6}, 50px)`;
-        crowdEl.innerHTML = crowd.map((c, i) => `<button type="button" class="adv-g-person${c === "ME" ? " is-me" : ""}" style="animation-delay:${(i % 8) * 25}ms" aria-label="Face ${i + 1}">${c === "ME" ? plainFace(ctx.me, 46) : c}</button>`).join("");
+        crowdEl.innerHTML = crowd.map((c, i) => `<button type="button" class="xm-g-person${c === "ME" ? " is-me" : ""}" style="animation-delay:${(i % 8) * 25}ms" aria-label="Face ${i + 1}">${c === "ME" ? plainFace(ctx.me, 46) : c}</button>`).join("");
       };
       crowdEl.onclick = (e) => {
-        const b = e.target.closest(".adv-g-person"); if (!b || !running) return;
+        const b = e.target.closest(".xm-g-person"); if (!b || !running) return;
         const r = field.getBoundingClientRect(); const s = b.getBoundingClientRect();
         if (!b.classList.contains("is-me")) { penalty += 3000; b.classList.add("is-wrong"); popText(field, s.left - r.left + 25, s.top - r.top, "-3s", "is-bad"); later.wait(() => b.classList.remove("is-wrong"), 400); return; }
         found += 1; h.score(found); popText(field, s.left - r.left + 25, s.top - r.top, "That's you!", "is-gold");
@@ -290,16 +290,16 @@
     // Team memory match with everyone's pictures (and Caro's ornaments if the team is small). Stars for few moves.
     teammatch(stage, ctx, end, later) {
       const people = [ctx.me, ...others(ctx)].slice(0, 6);
-      const cards = people.map((p) => `<span class="adv-g-cardface">${plainFace(p, 56)}<small>${esc(String((A.person(p).name || "")).split(" ")[0])}</small></span>`);
+      const cards = people.map((p) => `<span class="xm-g-cardface">${plainFace(p, 56)}<small>${esc(String((A.person(p).name || "")).split(" ")[0])}</small></span>`);
       const fill = ["orn-red", "orn-gold", "orn-snowman", "orn-gingerbread", "orn-reindeer", "orn-stocking"];
       while (cards.length < 6) cards.push(kimg(fill[cards.length], "width:50px;height:50px;object-fit:contain"));
       const deck = L ? L.memoryDeck(6, rand) : shuffle([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
       let open = []; let moves = 0; let matched = 0; let lock = false; const startedAt = Date.now();
-      stage.innerHTML = `<div class="adv-g-memory">${deck.map((p, i) => `<button type="button" class="adv-g-card" data-i="${i}" style="animation-delay:${i * 40}ms" aria-label="Card ${i + 1}"><span class="adv-g-back">${kimg("st-holly", "width:58%")}</span><span class="adv-g-front">${cards[p]}</span></button>`).join("")}</div>
-        <div class="adv-g-hint">Match the pairs. Fewer moves, more stars.</div>`;
+      stage.innerHTML = `<div class="xm-g-memory">${deck.map((p, i) => `<button type="button" class="xm-g-card" data-i="${i}" style="animation-delay:${i * 40}ms" aria-label="Card ${i + 1}"><span class="xm-g-back">${kimg("st-holly", "width:58%")}</span><span class="xm-g-front">${cards[p]}</span></button>`).join("")}</div>
+        <div class="xm-g-hint">Match the pairs. Fewer moves, more stars.</div>`;
       const h = hud(stage, { label: "pairs", goal: 6 });
-      stage.querySelector(".adv-g-memory").onclick = (e) => {
-        const card = e.target.closest(".adv-g-card");
+      stage.querySelector(".xm-g-memory").onclick = (e) => {
+        const card = e.target.closest(".xm-g-card");
         if (!card || lock || card.classList.contains("is-up")) return;
         card.classList.add("is-up"); open.push(card);
         if (open.length < 2) return;
@@ -326,23 +326,23 @@
       const src = ch ? A.charImg(ch, "cocoa") : photo;
       const art = src ? `<img src="${src}" alt="" draggable="false" style="width:240px;height:277.5px;object-fit:cover;display:block">` : faceSvg(ctx.me, 240, ctx.worn || "santa", ctx.variant, ctx.design);
       let state = L.slideShuffle(3, 60, rand); let moves = 0; let done = false;
-      stage.innerHTML = `<div class="adv-g-slidewrap"><div class="adv-g-slide"></div><div class="adv-g-whole" hidden>${art}</div></div>
-        <div class="adv-actions"><button type="button" class="btn btn-ghost btn-small" data-peek>Hold to peek</button></div>
-        <div class="adv-g-hint">Click a piece next to the gap to slide it.</div>`;
+      stage.innerHTML = `<div class="xm-g-slidewrap"><div class="xm-g-slide"></div><div class="xm-g-whole" hidden>${art}</div></div>
+        <div class="xm-actions"><button type="button" class="btn btn-ghost btn-small" data-peek>Hold to peek</button></div>
+        <div class="xm-g-hint">Click a piece next to the gap to slide it.</div>`;
       const h = hud(stage, { label: "moves" });
-      const board = stage.querySelector(".adv-g-slide");
+      const board = stage.querySelector(".xm-g-slide");
       const draw = () => {
-        board.innerHTML = state.map((v, i) => (v === 0 ? '<span class="adv-g-blank"></span>'
-          : `<button type="button" class="adv-g-piece${L.slideMove(state, 3, i) !== state ? " is-movable" : ""}" data-i="${i}" aria-label="Piece ${v}"><span style="transform:translate(${-((v - 1) % 3) * 80}px, ${-Math.floor((v - 1) / 3) * 92.5}px)">${art}</span></button>`)).join("");
+        board.innerHTML = state.map((v, i) => (v === 0 ? '<span class="xm-g-blank"></span>'
+          : `<button type="button" class="xm-g-piece${L.slideMove(state, 3, i) !== state ? " is-movable" : ""}" data-i="${i}" aria-label="Piece ${v}"><span style="transform:translate(${-((v - 1) % 3) * 80}px, ${-Math.floor((v - 1) / 3) * 92.5}px)">${art}</span></button>`)).join("");
       };
       draw();
       board.onclick = (e) => {
-        const piece = e.target.closest(".adv-g-piece"); if (!piece || done) return;
+        const piece = e.target.closest(".xm-g-piece"); if (!piece || done) return;
         const next = L.slideMove(state, 3, Number(piece.dataset.i)); if (next === state) return;
         state = next; moves += 1; h.score(moves); draw();
         if (L.isSlideSolved(state, 3)) { done = true; board.classList.add("is-solved"); end({ won: true, label: `Solved in ${moves} moves`, stars: starsFor(-moves, [-120, -70, -40]) || 1, delay: 700 }); }
       };
-      const whole = stage.querySelector(".adv-g-whole");
+      const whole = stage.querySelector(".xm-g-whole");
       const peek = stage.querySelector("[data-peek]");
       const show = (on) => { whole.hidden = !on; };
       peek.addEventListener("pointerdown", () => show(true));

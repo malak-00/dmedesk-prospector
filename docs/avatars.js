@@ -135,7 +135,9 @@
     zoom.setAttribute("role", "dialog");
     zoom.setAttribute("aria-modal", "true");
     zoom.setAttribute("aria-label", name ? `${name}'s picture` : "Profile picture");
-    zoom.innerHTML = `<figure><img src="${img.src}" alt="${escapeHtml(name)}">${name ? `<figcaption>${escapeHtml(name)}</figcaption>` : ""}<button type="button" class="av-zoom-close" aria-label="Close">Close</button></figure>`;
+    // In December, a look the person wears from the advent calendar is shown on the big picture too.
+    const dressed = (window.dmeAdventZoom && window.dmeAdventZoom(find(name))) || "";
+    zoom.innerHTML = `<figure>${dressed || `<img src="${img.src}" alt="${escapeHtml(name)}">`}${name ? `<figcaption>${escapeHtml(name)}</figcaption>` : ""}<button type="button" class="av-zoom-close" aria-label="Close">Close</button></figure>`;
     document.body.append(zoom);
     zoom.querySelector("button").focus();
   }, true);
