@@ -283,6 +283,7 @@
     return `<div class="xm-wall"><div class="xm-lights-top" aria-hidden="true"></div>${rows.map((r, i) => `<div class="xm-row${i === rows.length - 1 ? " is-last" : ""}">${r.map(boxHtml).join("")}</div>`).join("")}</div>
       ${month.unavailable ? `<p class="xm-note">The calendar's table isn't set up yet, so doors can't be opened. An admin needs to run sql/058_advent_calendar.sql.</p>` : ""}
       <div class="xm-foot">Missed a day? Its present waits for you; tomorrow's stays wrapped.</div>
+      ${cocoaTableHtml()}
       ${shelfHtml()}`;
   }
 
@@ -496,6 +497,14 @@
   }
   const wornFor = (userId) => teamWorn.get(userId) || null;
 
+  // The team's cocoa table: every mug a teammate has shared, with their picture. Shown on the calendar page for
+  // everyone (and inside the cocoa door), whether or not they got the cocoa present themselves.
+  function cocoaTableHtml(title = "The team's cocoa table") {
+    const shared = teamPeople().filter((p) => { const w = wornFor(p.userId); return w && w.design && w.design.cocoa; });
+    if (!shared.length) return "";
+    return `<div class="xm-cocoa-table"><div class="xm-extra-title">${esc(title)}</div><div class="xm-mugs">${shared.map((p) => `<div class="xm-mug" title="${esc(COCOA_NAMES[wornFor(p.userId).design.cocoa.mug] || "")}">${kimg(`full-${cocoaNo(wornFor(p.userId).design.cocoa.mug)}`, "width:70px")}${window.dmeAvatars.html(p, 24)}<span>${esc(String(p.name || "").split(" ")[0])}</span></div>`).join("")}</div></div>`;
+  }
+
   const CARDS = [["card-frame", "Holly frame"], ["card-green", "Green fold"], ["card-arch", "Red arch"], ["card-blue", "Snowy blue"]];
   const GREETINGS = [["st-merry", "Merry Christmas"], ["st-merry-big", "Merry Christmas, sparkly"], ["st-happy", "Happy Holidays"]];
   const STICKERS = ["gingerbread", "snowman", "santahat", "candycane", "gift", "star", "sparkles", "tree", "snowflakes", "holly", "bow-red", "bow-green", "reindeer", "ornament", "stocking"];
@@ -503,11 +512,10 @@
 
   const MAKE = {
     // Pick one of Caro's seven finished cocoas and watch it being made: the empty mug lands, steam rises,
-    // then the toppings pop on with a sparkle. Share it and it joins the team table.
+    // then the toppings pop on with a sparkle. Share it and it joins the team's cocoa table on the calendar page.
     cocoa(stage) {
       let pickMug = MUGS.some(([k]) => k === (month.design.cocoa && month.design.cocoa.mug)) ? month.design.cocoa.mug : "red";
       const draw = (make) => {
-        const shared = teamPeople().filter((p) => { const w = wornFor(p.userId); return w && w.design && w.design.cocoa; });
         stage.innerHTML = `<div class="xm-make"><div class="xm-cocoa2${make ? " is-making" : ""}">
             ${make ? cocoaBuildHtml(pickMug) : `<div class="xm-c2-build is-done">${kimg(`full-${cocoaNo(pickMug)}`, "", "xm-c2-still")}</div>`}
             <span class="xm-c2-steam"><i></i><i></i><i></i></span><span class="xm-c2-sparkle"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
@@ -515,7 +523,7 @@
           <div class="xm-picks">${MUGS.map(([k, label]) => `<button type="button" class="xm-pick xm-c2-pick${pickMug === k ? " is-on" : ""}" data-mug="${k}" title="${esc(COCOA_NAMES[k])}" aria-label="${esc(COCOA_NAMES[k])}">${kimg(`full-${cocoaNo(k)}`, "width:54px")}</button>`).join("")}</div>
           <div class="xm-c2-name">${esc(COCOA_NAMES[pickMug])}</div>
           <div class="xm-actions"><button type="button" class="btn btn-ghost" data-make-cocoa>Make it again</button><button type="button" class="btn btn-primary" data-save-cocoa>Share with the team</button></div></div></div>
-          ${shared.length ? `<div class="xm-extra-title">The team table</div><div class="xm-mugs">${shared.map((p) => `<div class="xm-mug">${kimg(`full-${cocoaNo(wornFor(p.userId).design.cocoa.mug)}`, "width:70px")}${window.dmeAvatars.html(p, 24)}<span>${esc(String(p.name || "").split(" ")[0])}</span></div>`).join("")}</div>` : ""}`;
+          ${cocoaTableHtml()}`;
       };
       draw(true);
       stage.onclick = async (e) => {
@@ -523,7 +531,7 @@
         if (m) { pickMug = m.dataset.mug; draw(true); return; }
         if (e.target.closest("[data-make-cocoa]")) { draw(true); return; }
         if (e.target.closest("[data-save-cocoa]")) {
-          try { take(await apiPost("buddy/advent/design", { cocoa: { mug: pickMug, toppings: [] }, today: localDay() })); showToast("Your cocoa is on the team table"); draw(false); } catch (err) { showToast(err.message, true); }
+          try { take(await apiPost("buddy/advent/design", { cocoa: { mug: pickMug, toppings: [] }, today: localDay() })); showToast("Shared. Your cocoa is on the team's cocoa table on the calendar page"); draw(false); } catch (err) { showToast(err.message, true); }
         }
       };
     },
