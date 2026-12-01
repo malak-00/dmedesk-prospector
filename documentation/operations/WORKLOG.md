@@ -1,5 +1,48 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-01 — Christmas decorations: fairy lights, snow and a cozy sidebar
+
+### Objective
+
+Make the December/Christmas decorations look better. Four styles were previewed (baubles, fairy lights, snowy winter, cozy Christmas); the user chose a mix of
+fairy lights, snowy winter and cozy Christmas.
+
+### Actions Completed
+
+- `docs/holidays.js`: new drawings (light bulb, detailed snowflake, snowman, candy cane, gingerbread man, holly, stocking, bell, a gift with a gold bow, a decorated tree).
+  Header: coloured fairy lights on a green wire with two snowflakes and a gold star, and snow drifting down behind them. Sidebar: its own set for the first time
+  (`SIDE_SETS`: candy cane, snowflake, gingerbread man, snowman, holly, tree, stocking, bell, gift); other holidays still show the header set in reverse.
+- `docs/style.css`: the lights glow and twinkle in turn; snow falls (bluish in the light theme); both stop for reduced motion. Fixed a bug for every holiday: line drawings
+  (snowflakes, fireworks) were painted over by the dark outline meant for filled ornaments, so they looked muddy; they now keep their colour with a soft glow.
+- `worker/test/holidays.test.js`: the sidebar sets only use drawings that exist. `docs/index.html`: versions bumped. Checked on a test page.
+
+### Database / System Result
+
+- No SQL, no Worker change. Tests pass.
+
+### Safety Status
+
+- Frontend only. Manual look required (`?holiday=christmas`).
+
+## 2026-12-01 — December advent calendar starring each person's own picture
+
+**Author.** Caro (with Claude).
+
+**Objective.** A warm, non-work December treat: a wall of 31 wrapped presents, one to open each day, where every present stars that person's own profile picture and nobody gets the same present as a teammate on the same day.
+
+**Actions Completed.**
+- `worker/src/lib/advent.js`: a pool of 35 presents (12 looks worn on your picture, 7 animated scenes, 6 games, 5 make-and-share, 5 app looks) plus two personal finales (25 Dec Christmas morning, 31 Dec New Year fireworks). Each person walks the pool from their own starting place (team sorted by id, places 8 apart), so on any day everyone in a team of up to 35 gets something different; colour versions come from a steady hash. The browser's date is trusted only within a day of the server's, so later doors can't be opened by changing the clock. Missed days can be caught up.
+- `worker/src/repos/adventRepo.js` + routes `GET /buddy/advent`, `POST /buddy/advent/open`, `/wear`, `/design`. An opened door stores what was behind it, so it stays the same if the team changes.
+- `sql/058_advent_calendar.sql` (new, not run): `advent_doors`, `advent_people`. Listed in `sql/README.md`.
+- Frontend: `docs/advent-art.js` (looks drawn around a face of radius 40, scenes as animated SVG with the person's picture or initials), `docs/advent-games.js` (catch the presents, snowball fight with Caro, decorate the tree, find yourself in the snow, team memory match, festive slide puzzle), `docs/advent.js` (wall of presents with ribbon-untie animation, door pages, jumper designer, cocoa builder, Christmas card sent as a kudos, team tree, team photo wall, app looks: snowfall, string lights, knitted sidebar, frosted header, fireplace glow), `docs/advent.css`.
+- Hooks: a card on Today (`today.js`) and on the super admin Home (`superhome.js`, which now exposes `dmeSuperHome.rerender`); the avatar mentions today's door once a day; `avatars.js` draws a worn look around anyone's picture across the app (`dmeAvatars.list` / `repaint` added). `index.html` loads the new files and bumps today/superhome/avatars versions.
+- Caro painted ten of the looks (Santa hat, elf hat, beanie, earmuffs, antlers, star crown, scarf, Christmas jumper, holly wreath, gingerbread frame). They are trimmed, cleaned of stray specks and saved as `docs/avatar/advent/*.webp` (17-62 KB each); `advent-art.js` places each around the face (checked on a sample face) and turns the colour wheel for the second and third colour versions of the hats, scarf, earmuffs and jumper. The frosty window, party hat and designed jumper are still drawn in code.
+- Tests: `worker/test/advent.test.js` (14). Full worker suite 441/441 pass; `wrangler deploy --dry-run` bundles. Drawing code rendered in Node for every look and scene with no `NaN`/`undefined`. No browser testing done.
+
+**Database / System Result.** No database change made. `sql/058_advent_calendar.sql` must be run in Supabase before doors can be opened; until then the calendar shows and says which file is needed. Nothing touches leads, claims, ownership or audit data. Pictures are only drawn on in the browser; nothing new is generated, uploaded or sent elsewhere.
+
+**Safety Status.** Not deployed. Needs: run sql/058, deploy the worker, publish `docs/`, then a manual browser check (Today card, opening a door, wearing a look, a game, an app look, the card to a teammate). App looks and the team's looks on pictures can each be switched off from the calendar; motion stops for reduced-motion users.
+
 ## 2026-11-17 — November 2026 NPPES + deactivation + CMS Medicare loaded; two loader fixes
 
 **Author.** Caro (with Claude).

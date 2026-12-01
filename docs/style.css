@@ -3667,3 +3667,19 @@ html[data-deco="glow"] .user-chip::before, html[data-deco="glow"] .user-chip::af
 .dish-steam.s3 { animation-delay: -2s; }
 @keyframes dish-steam { 0% { opacity: 0; transform: translateY(6px); } 35% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .dish-steam { animation: none; opacity: 0.5; } }
+
+/* Line drawings (snowflakes, fireworks) keep their own colour: the dark outline the filled ornaments get was painting over them. */
+.hd-glyph[fill="none"] { stroke: currentColor; stroke-width: 2; filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+
+/* Christmas: fairy lights on a green wire that glow and twinkle in turn, with snow drifting down behind them. */
+.holiday-strip.hd-christmas::before { border-top-color: #2f5a33; }
+.holiday-side.hd-christmas::before { border-left-color: #2f5a33; }
+.hd-christmas .hd-item::before { background: #2f5a33; }
+.holiday-strip.hd-christmas .hd-item::before { height: 5px !important; }
+.holiday-strip.hd-christmas .hd-item:not(:has(.hd-glyph[fill="none"])) .hd-glyph { animation: hd-bulb 2.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.45s); }
+@keyframes hd-bulb { 0%, 100% { filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 7px currentColor); opacity: 1; } 50% { filter: drop-shadow(0 0 1px currentColor); opacity: 0.6; } }
+.hd-snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hd-snow i { position: absolute; top: -6px; border-radius: 50%; background: #fff; opacity: 0.8; animation: hd-snowfall linear infinite; }
+@keyframes hd-snowfall { to { transform: translate(14px, 90px); opacity: 0; } }
+:root[data-theme="light"] .hd-snow i { background: #9fc3e6; }
+@media (prefers-reduced-motion: reduce) { .hd-snow { display: none; } .holiday-strip.hd-christmas .hd-glyph { animation: none; } }

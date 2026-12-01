@@ -95,6 +95,16 @@
     mapleleaf: ["fill", '<path d="M12 2.500l1.900 3.700 2.600-1.200-.7 4.300 3.500-2-.9 3.500 2.600.9-4.700 3.800.5 1.800-4.600-.7V21.500h-1.400v-3.700l-4.600.7.500-1.800-4.700-3.800 2.600-.9-.9-3.500 3.500 2-.7-4.300 2.600 1.200z"/><path d="M12 21.500V12M12 12l-3-3M12 12l3-3" fill="none" stroke="#6b3410" stroke-width="1" stroke-linecap="round"/>'],
     harvestpumpkin: ["fill", '<ellipse cx="12" cy="14.500" rx="9.500" ry="7.500"/><path d="M12 7.200c-3.200 1.800-4.600 4.600-4.600 7.300s1.400 5.500 4.600 7.300M12 7.200c3.200 1.800 4.600 4.600 4.600 7.300s-1.400 5.500-4.600 7.300M12 7.200c-1 2-1.300 4.700-1.300 7.300s.3 5.300 1.300 7.300M12 7.200c1 2 1.300 4.700 1.300 7.300s-.3 5.300-1.300 7.300" fill="none" stroke="#9a4d0e" stroke-width="1" stroke-linecap="round"/><path d="M12 7.200c0-2 .8-3.400 2.400-4.200" fill="none" stroke="#5a7a2a" stroke-width="2" stroke-linecap="round"/><path d="M14.400 5.500c2.200-1.500 4-.9 4.800.6-1.600 1.200-3.400 1-4.800-.6z" fill="#4caf50"/>'],
     corn: ["fill", '<ellipse cx="12" cy="11" rx="4.200" ry="8.200" transform="rotate(18 12 11)"/><path d="M9.700 6.500l4.200 1.800M8.700 9.500l5.200 2.200M8.700 12.500l5.200 2.200M9.500 15.500l4.100 1.800M11.700 4.200l2 1" fill="none" stroke="#c98e12" stroke-width=".9" stroke-linecap="round"/><path d="M12.300 4.500l3.400 5.800M10.800 4.800l2.600 7M9.800 6.600l1.800 6.500M14.300 6.200l1.500 6.400" fill="none" stroke="#c98e12" stroke-width=".9" stroke-linecap="round"/><path d="M12 22c-5.500 0-8-4.500-8-9.500 3 1.500 5 3.500 6.200 6.200C10.700 20 11.300 21 12 22z" fill="#5fa84a"/><path d="M12 22c5.500 0 8-4.500 8-9.500-3 1.500-5 3.500-6.200 6.200-.5 1.300-1.100 2.300-1.800 3.300z" fill="#4a9238"/>'],
+    bulb: ["fill", '<path d="M12 7.500c-3.400 0-5 3.800-5 7S9 22 12 22s5-4 5-7.500-1.600-7-5-7z"/><rect x="9.800" y="3" width="4.400" height="5" rx="1" fill="#4a4f57"/><path d="M9.800 4.700h4.400M9.800 6.300h4.400" stroke="#2c3036" stroke-width=".6"/><ellipse cx="10.200" cy="13" rx="1.200" ry="2.600" fill="rgba(255,255,255,.55)"/>'],
+    fancyflake: ["line", '<g stroke-width="1.700"><path d="M12 2v20M3.300 7l17.400 10M3.300 17L20.700 7"/><path d="M12 5.500l-2-2M12 5.500l2-2M12 18.500l-2 2M12 18.500l2 2M6.300 8.700l-2.800-.4M6.300 8.700l-.6-2.700M17.700 15.300l2.800.4M17.700 15.300l.6 2.700M6.300 15.300l-2.800.4M6.300 15.300l-.6 2.700M17.700 8.700l2.800-.4M17.700 8.700l.6-2.700"/><circle cx="12" cy="12" r="1.600"/></g>'],
+    snowman: ["fill", '<circle cx="12" cy="17" r="5.600" fill="#f4f8ff"/><circle cx="12" cy="9.300" r="4" fill="#f4f8ff"/><rect x="8.600" y="2" width="6.800" height="4" rx=".6" fill="#2b2f36"/><rect x="7.200" y="5.400" width="9.600" height="1.300" rx=".5" fill="#2b2f36"/><path d="M8.300 12.300h7.400" stroke="#d64545" stroke-width="2" stroke-linecap="round"/><path d="M14.500 12.500l1.800 3.200" stroke="#d64545" stroke-width="1.800" stroke-linecap="round"/><circle cx="10.600" cy="8.700" r=".6" fill="#2b2f36"/><circle cx="13.400" cy="8.700" r=".6" fill="#2b2f36"/><path d="M12 9.800l2.600.7-2.600.5z" fill="#f08a24"/><circle cx="12" cy="16" r=".6" fill="#2b2f36"/><circle cx="12" cy="18.200" r=".6" fill="#2b2f36"/>'],
+    candycane: ["fill", '<path d="M15.500 22V8.500a3.500 3.500 0 0 0-7 0" fill="none" stroke="#f4f8ff" stroke-width="3.600" stroke-linecap="round"/><path d="M15.500 22V8.500a3.500 3.500 0 0 0-7 0" fill="none" stroke="#d64545" stroke-width="3.600" stroke-dasharray="2.200 2.200" stroke-linecap="butt"/>'],
+    gingerbread: ["fill", '<circle cx="12" cy="6" r="3.600"/><path d="M8.500 9.500h7l4 3.500-1.500 1.800-3-2v3.500l3 5.200-2 1.200-3.500-4.700-3.500 4.700-2-1.200 3-5.200V12.800l-3 2-1.500-1.800z"/><circle cx="10.800" cy="5.600" r=".55" fill="#3a2214"/><circle cx="13.200" cy="5.600" r=".55" fill="#3a2214"/><path d="M10.700 7.300c.8.600 1.800.600 2.600 0" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/><circle cx="12" cy="11.300" r=".8" fill="#d64545"/><circle cx="12" cy="13.600" r=".8" fill="#3aa862"/><path d="M5.600 12.300l1 .8M18.400 12.300l-1 .8M9.200 20l.9.6M14.800 20l-.9.6" stroke="#fff" stroke-width=".8" stroke-linecap="round"/>'],
+    holly: ["fill", '<path d="M12 12C9 8 4.500 8.500 2.500 10c1.200.4 1.500 1.400 1.100 2.400 1.200-.3 2 .4 2 1.500 1.200-.5 2.200 0 2.400 1.100C9.500 13.500 11 13 12 12z" fill="#2f8a45"/><path d="M12 12c3-4 7.500-3.500 9.500-2-1.200.4-1.500 1.400-1.100 2.400-1.200-.3-2 .4-2 1.500-1.200-.5-2.200 0-2.400 1.100C14.500 13.500 13 13 12 12z" fill="#3aa862"/><circle cx="12" cy="11" r="2.200"/><circle cx="9.800" cy="13.200" r="2"/><circle cx="14.200" cy="13.200" r="2"/><circle cx="11.400" cy="10.300" r=".6" fill="rgba(255,255,255,.7)"/>'],
+    stocking: ["fill", '<path d="M8 6h8v8l-.4 1.200c-.6 2.800-3.200 5.800-7.100 5.800-2.400 0-3.900-1.400-3.900-3 0-1.800 1.500-2.800 3.400-3.400V6z"/><rect x="7" y="2.500" width="10" height="4.400" rx="1.300" fill="#f4f8ff"/><path d="M8.300 10.500h7.300M8.300 13h6.800" stroke="#f4f8ff" stroke-width=".9" stroke-dasharray="1.200 1.200"/>'],
+    bell: ["fill", '<path d="M12 4.500c-3.800 0-5.600 3-5.600 6.800v3.800L4.500 18.200h15l-1.900-3.100v-3.800C17.600 7.500 15.800 4.500 12 4.500z"/><circle cx="12" cy="19.600" r="1.800" fill="#a8801c"/><path d="M9.200 2.600c1.300 1.300 2.800 1.300 2.800 1.300s1.500 0 2.800-1.300" fill="none" stroke="#d64545" stroke-width="1.600" stroke-linecap="round"/><ellipse cx="9.400" cy="10" rx="1" ry="2.600" fill="rgba(255,255,255,.55)"/>'],
+    giftbow: ["fill", '<rect x="4" y="10" width="16" height="11" rx="1.500"/><rect x="3" y="7" width="18" height="4" rx="1.500"/><path d="M12 7v14" fill="none" stroke="#f6c945" stroke-width="2.200"/><path d="M12 7c-3.400-4.500-7-2.200-4.300 0M12 7c3.400-4.500 7-2.200 4.300 0" fill="none" stroke="#f6c945" stroke-width="1.700" stroke-linecap="round"/>'],
+    xmastree: ["fill", '<path d="M12 1.500l5.200 6.300h-3.100l4.300 5.300h-4l5 6.200H4.600l5-6.200h-4l4.300-5.300H6.800z"/><path d="M11 19.300h2v3h-2z" fill="#8a5a2b"/><circle cx="9.500" cy="12" r=".9" fill="#d64545"/><circle cx="14" cy="15.500" r=".9" fill="#f6c945"/><circle cx="12.800" cy="9" r=".8" fill="#4f8ff7"/><circle cx="8.400" cy="16.800" r=".9" fill="#f6c945"/><circle cx="15.600" cy="11.600" r=".8" fill="#e75a8f"/><path d="M12 .5l.6 1.300 1.400.2-1 1 .2 1.400-1.200-.7-1.200.7.2-1.400-1-1 1.400-.2z" fill="#f6c945"/>'],
     leaf: ["fill", '<path d="M4 20C4 10 10 4 20 4c0 10-6 16-16 16z"/><path d="M4 20L14 10" fill="none" stroke="#6b3410" stroke-width="1.200" stroke-linecap="round"/>'],
     acorn: ["fill", '<path d="M6 11h12c0 6-3 10-6 10s-6-4-6-10z"/><path d="M5 11a7 5 0 0 1 14 0z" fill="#8a5a2b"/><path d="M12 6V3" fill="none" stroke="#8a5a2b" stroke-width="1.600" stroke-linecap="round"/>'],
     egg: ["fill", '<ellipse cx="12" cy="13" rx="6.500" ry="8.500"/><path d="M6 13l2.500-2 3 2 3-2 2.500 2" fill="none" stroke="#ffffff" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/>'],
@@ -116,7 +126,7 @@
   const SETS = {
     halloween: [["pumpkin", "#f08a24"], ["bat", "#6c4bb8"], ["ghost", "#f2efff"], ["star", "#f6b73c"], ["pumpkin", "#f08a24"], ["bat", "#6c4bb8"], ["ghost", "#f2efff"]],
     thanksgiving: [["mapleleaf", "#d9822b"], ["acorn", "#c9a14a"], ["turkey", "#8a5a2b"], ["harvestpumpkin", "#e0832a"], ["corn", "#f0c24a"], ["mapleleaf", "#b5452a"], ["wheat", "#d9a21b"]],
-    christmas: [["snowflake", "#9fd0ff"], ["tree", "#2f9e63"], ["star", "#f6c945"], ["gift", "#d64545"], ["snowflake", "#9fd0ff"], ["tree", "#2f9e63"], ["star", "#f6c945"]],
+    christmas: [["bulb", "#ff5a5a"], ["bulb", "#ffd24a"], ["fancyflake", "#cfe6ff"], ["bulb", "#5ad1ff"], ["star", "#f6c945"], ["bulb", "#6ee07a"], ["fancyflake", "#cfe6ff"], ["bulb", "#ff7ad9"], ["bulb", "#ffd24a"]],
     newyear: [["sparkle", "#f6c945"], ["firework", "#9fd0ff"], ["star", "#f6c945"], ["sparkle", "#c9d4e6"], ["firework", "#f08ab4"], ["star", "#f6c945"], ["sparkle", "#9fd0ff"]],
     valentine: [["heart", "#e75a8f"], ["gift", "#d64545"], ["heart", "#f08ab4"], ["sparkle", "#f6c945"], ["heart", "#d64545"], ["flower", "#f08ab4"], ["heart", "#e75a8f"]],
     stpatrick: [["shamrock", "#3aa862"], ["star", "#f6c945"], ["shamrock", "#2f9e63"], ["sparkle", "#3aa862"], ["star", "#f6c945"], ["shamrock", "#3aa862"], ["sparkle", "#f6c945"]],
@@ -126,6 +136,13 @@
     july4: [["usflag", "#d64545"], ["star", "#e9eef8"], ["firework", "#4f8ff7"], ["usflag", "#d64545"], ["star", "#4f8ff7"], ["firework", "#d64545"], ["usflag", "#d64545"]],
     armedforces: [["flag", "#ce1126"], ["jet", "#e9eef8"], ["firework", "#ce1126"], ["shield", "#c8a43a"], ["laurel", "#c8a43a"], ["jet", "#e9eef8"], ["flag", "#ce1126"]],
   };
+
+  // A holiday whose sidebar has its own set (otherwise the sidebar shows the header's set in reverse).
+  const SIDE_SETS = {
+    christmas: [["candycane", "#d64545"], ["fancyflake", "#cfe6ff"], ["gingerbread", "#c07a3e"], ["snowman", "#f4f8ff"], ["holly", "#d64545"], ["xmastree", "#2f9e63"], ["stocking", "#d64545"], ["bell", "#e0b84a"], ["giftbow", "#d64545"]],
+  };
+  // Holidays with snow drifting down behind the header's ornaments.
+  const SNOWY = new Set(["christmas"]);
 
   const OFF_KEY = "dmeHolidayDecor"; // "off" when switched off
   let strip = null;
@@ -237,7 +254,10 @@
     strip = document.createElement("div");
     strip.className = `holiday-strip hd-${key}`;
     strip.setAttribute("aria-hidden", "true");
-    strip.innerHTML = SETS[key].map(glyphSvg).join("");
+    const snow = SNOWY.has(key)
+      ? `<div class="hd-snow">${Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${4 + (i % 5)}s;animation-delay:-${((i * 0.7) % 5).toFixed(1)}s;width:${2 + (i % 3)}px;height:${2 + (i % 3)}px"></i>`).join("")}</div>`
+      : "";
+    strip.innerHTML = snow + SETS[key].map(glyphSvg).join("");
     header.insertBefore(strip, right);
     // The sidebar gets its own take: the same ornaments in the opposite order, zigzagging down the empty space above Quick
     // actions (or in a single column when the sidebar is collapsed to its icon rail).
@@ -247,7 +267,7 @@
       side = document.createElement("div");
       side.className = `holiday-side hd-${key}`;
       side.setAttribute("aria-hidden", "true");
-      side.innerHTML = SETS[key].slice().reverse().map((g, i) => glyphSvg(g, i)).join("");
+      side.innerHTML = (SIDE_SETS[key] || SETS[key].slice().reverse()).map((g, i) => glyphSvg(g, i)).join("");
       nav.insertBefore(side, action);
     }
     shownKey = key;

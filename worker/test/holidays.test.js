@@ -110,3 +110,14 @@ test('every holiday has its own look: no two sets are the same, and each uses at
     looks.set(signature, key);
   }
 });
+
+test('a sidebar set only uses drawings that exist', () => {
+  const source = read('../../docs/holidays.js');
+  const block = source.slice(source.indexOf('const SIDE_SETS = {') + 'const SIDE_SETS = '.length, source.indexOf('};', source.indexOf('const SIDE_SETS = {')) + 1);
+  const sides = new Function(`return ${block}`)();
+  const glyphs = new Function(`${source.slice(source.indexOf('const G = {'), source.indexOf('// Which little drawings'))}; return G;`)();
+  for (const [key, items] of Object.entries(sides)) {
+    assert.ok(h.KEYS.includes(key), `${key} is a holiday`);
+    for (const [name] of items) assert.ok(glyphs[name], `${key}'s sidebar uses a drawing called ${name} that does not exist`);
+  }
+});
