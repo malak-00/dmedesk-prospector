@@ -426,7 +426,7 @@
       if (d.key === "finale-newyear") countdown(stage.querySelector("[data-countdown]"));
     },
     game(stage, d) {
-      const blurb = { catch: "Steer your picture under the falling presents: 25 points in 30 seconds. Gold stars are worth 3, ice freezes you.", snowball: "Caro is hiding all over the snowy hill. Hit her 12 times in 30 seconds, and leave the snowmen alone.", tree: "Hang 10 ornaments on the tree and you go on top as the star.", findme: "Find your own face in a growing snowy crowd, 6 times in 45 seconds.", teammatch: "Match the pairs of team pictures in as few moves as you can.", slide: "Put your festive picture back together. Hold Peek to see it whole." }[d.key] || "";
+      const blurb = { catch: "Steer your stocking under the falling presents: 20 points in 30 seconds. Gold stars are worth 3, ice freezes you.", snowball: "Caro is hiding all over the snowy hill. Hit her 10 times in 35 seconds, and leave the snowmen alone.", tree: "Hang 10 ornaments on the tree and you go on top as the star.", findme: "Find your own face in a growing snowy crowd, 5 times in a minute.", teammatch: "Match the pairs of team pictures in as few moves as you can.", slide: "Put your festive picture back together. Hold Peek to see it whole." }[d.key] || "";
       const best = readJson(`dmeAdventBest:${d.key}`, 0);
       stage.innerHTML = `<div class="xm-look-big">${A.wearing(me(), month.worn || "", month.wornVariant, month.design, 120)}</div><p class="xm-muted">${esc(blurb)}</p>
         <div class="xm-actions"><button type="button" class="btn btn-primary" data-play="${esc(d.key)}">Play</button></div>${best ? `<div class="xm-muted">Your best: ${"★".repeat(best)}</div>` : ""}`;

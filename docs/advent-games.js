@@ -81,7 +81,7 @@
   const GAMES = {
     // Catch the presents: steer your picture under the falling presents. Gold stars are worth 3; avoid the ice.
     catch(stage, ctx, end, later) {
-      const goal = 25; const seconds = 30;
+      const goal = 20; const seconds = 30;
       stage.innerHTML = `<div class="xm-g-field xm-g-catchfield" tabindex="0" aria-label="Move with the mouse, your finger or the arrow keys">
           <div class="xm-g-catcher"><svg viewBox="0 0 240 376" aria-hidden="true">${A.face(A.person(ctx.me), 108, 52, 44)}<image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"/></svg></div></div>
         <div class="xm-g-hint">Presents are 1, gold stars are 3. Dodge the ice, it freezes you.</div>`;
@@ -95,7 +95,7 @@
       field.addEventListener("pointerdown", (e) => { const r = field.getBoundingClientRect(); target = e.clientX - r.left; });
       field.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") target -= 40; else if (e.key === "ArrowRight") target += 40; else return; e.preventDefault(); });
       field.focus();
-      const KINDS = [["../present", 1, 0.62], ["orn-red", 1, 0.12], ["orn-gold", 1, 0.08], ["orn-gingerbread", 1, 0.06], ["orn-star", 3, 0.06], ["sb-ice", -1, 0.06]];
+      const KINDS = [["../present", 1, 0.62], ["orn-red", 1, 0.12], ["orn-gold", 1, 0.08], ["orn-gingerbread", 1, 0.06], ["orn-star", 3, 0.07], ["sb-ice", -1, 0.05]];
       const spawn = (elapsed) => {
         let r = rand(); let k = KINDS[0];
         for (const kind of KINDS) { if ((r -= kind[2]) <= 0) { k = kind; break; } }
@@ -103,7 +103,7 @@
         el.className = `xm-g-gift${k[1] === 3 ? " is-gold" : ""}${k[1] < 0 ? " is-ice" : ""}`;
         el.innerHTML = kimg(k[0], "width:100%;height:100%;object-fit:contain");
         field.append(el);
-        items.push({ el, value: k[1], gx: 20 + rand() * (W() - 40), gy: -40, v: 0.11 + rand() * 0.06 + elapsed / 260000, spin: (rand() - 0.5) * 0.25, a: 0 });
+        items.push({ el, value: k[1], gx: 20 + rand() * (W() - 40), gy: -40, v: 0.10 + rand() * 0.05 + elapsed / 320000, spin: (rand() - 0.5) * 0.25, a: 0 });
       };
       const start = () => {
         let last = performance.now(); const startedAt = last; let spawnIn = 0;
@@ -115,12 +115,12 @@
           catcher.style.transform = `translateX(${x - 38}px) rotate(${Math.max(-8, Math.min(8, (target - x) / 12))}deg)`;
           catcher.classList.toggle("is-frozen", now < frozenUntil);
           spawnIn -= dt;
-          if (spawnIn <= 0) { spawn(elapsed); spawnIn = Math.max(280, 620 - elapsed / 60) + rand() * 260; }
+          if (spawnIn <= 0) { spawn(elapsed); spawnIn = Math.max(320, 600 - elapsed / 70) + rand() * 240; }
           for (let i = items.length - 1; i >= 0; i -= 1) {
             const g = items[i]; g.gy += g.v * dt; g.a += g.spin * dt;
             g.el.style.transform = `translate(${g.gx - 18}px, ${g.gy}px) rotate(${g.a}deg)`;
             const catchY = H() - 122; // the stocking's fur cuff
-            if (g.gy > catchY - 14 && g.gy < catchY + 24 && Math.abs(g.gx - (x - 4)) < 34) {
+            if (g.gy > catchY - 14 && g.gy < catchY + 24 && Math.abs(g.gx - (x - 4)) < 42) {
               if (g.value < 0) { frozenUntil = now + 900; combo = 0; score = Math.max(0, score - 1); popText(field, x, catchY, "Brrr! -1", "is-bad"); }
               else { combo += 1; const pts = g.value + (combo >= 5 ? 1 : 0); score += pts; popText(field, g.gx, catchY, combo >= 5 ? `+${pts} combo!` : `+${pts}`, g.value === 3 ? "is-gold" : ""); }
               h.score(score); g.el.remove(); items.splice(i, 1);
@@ -138,7 +138,7 @@
     // Snowball fight: Caro pops up from behind the snow forts and the trees all over the hill. Throw before she ducks.
     // Snowmen pop up too: don't hit them.
     snowball(stage, ctx, end, later) {
-      const goal = 12; const seconds = 30;
+      const goal = 10; const seconds = 35;
       // cover picture, left %, bottom %, width %, where Caro comes from (up: over the top, left/right: round the side)
       const SPOTS = [
         ["sb-mound", 2, 4, 34, "up"], ["sb-pile", 36, 2, 28, "up"], ["sb-mound", 64, 4, 34, "up"],
@@ -165,17 +165,17 @@
         const free = hides.filter((x) => !x.classList.contains("is-up") && !x.classList.contains("is-hit"));
         if (free.length) {
           const spot = pick(free);
-          const decoy = rand() < 0.22;
+          const decoy = rand() < 0.18;
           const img = spot.querySelector(".xm-g-caro");
           img.src = decoy ? pick(SNOWMEN) : "avatar/bd-christmas.webp";
           spot.dataset.who = decoy ? "snowman" : "caro";
           spot.classList.add("is-up");
           const elapsed = Date.now() - startedAt;
-          const stay = Math.max(1150, 1700 - elapsed / 55); // never less than about a second
+          const stay = Math.max(1500, 2000 - elapsed / 70); // never less than a second and a half
           later.wait(() => spot.classList.remove("is-up"), stay);
         }
         const elapsed = Date.now() - startedAt;
-        later.wait(popUp, Math.max(720, 1100 - elapsed / 80) + rand() * 250);
+        later.wait(popUp, Math.max(800, 1100 - elapsed / 90) + rand() * 250);
       };
 
       field.addEventListener("click", (e) => {
@@ -254,15 +254,15 @@
 
     // Find yourself in the snow: your face hides among snowmen and teammates. 6 rounds in 45 seconds; wrong taps cost 3s.
     findme(stage, ctx, end, later) {
-      const rounds = 6; const seconds = 45; const team = others(ctx);
+      const rounds = 5; const seconds = 60; const team = others(ctx);
       let found = 0; let penalty = 0; let startedAt = 0; let running = false;
       const snowmen = [1, 2, 3, 4, 5, 6, 7].map((n) => kimg(`snowman-${n}`, "width:46px;height:54px;object-fit:contain"));
-      stage.innerHTML = `<div class="xm-g-field xm-g-crowdfield"><div class="xm-g-crowd"></div></div><div class="xm-g-hint">Find your own face in the snowy crowd. Wrong taps cost 3 seconds.</div>`;
+      stage.innerHTML = `<div class="xm-g-field xm-g-crowdfield"><div class="xm-g-crowd"></div></div><div class="xm-g-hint">Find your own face in the snowy crowd. Wrong taps cost 2 seconds.</div>`;
       const h = hud(stage, { label: "found", goal: rounds, seconds });
       const field = stage.querySelector(".xm-g-crowdfield");
       const crowdEl = stage.querySelector(".xm-g-crowd");
       const round = () => {
-        const size = 24 + found * 2; // the crowd grows each round
+        const size = 20 + found * 2; // the crowd grows each round
         const crowd = Array.from({ length: size - 1 }, (_, i) => (team.length && i % 3 === 0 ? plainFace(team[(i / 3 + found * 3) % team.length], 46) : snowmen[(i * 5 + found) % snowmen.length]));
         crowd.splice(Math.floor(rand() * size), 0, "ME");
         crowdEl.style.gridTemplateColumns = `repeat(${size > 28 ? 8 : 6}, 50px)`;
@@ -271,7 +271,7 @@
       crowdEl.onclick = (e) => {
         const b = e.target.closest(".xm-g-person"); if (!b || !running) return;
         const r = field.getBoundingClientRect(); const s = b.getBoundingClientRect();
-        if (!b.classList.contains("is-me")) { penalty += 3000; b.classList.add("is-wrong"); popText(field, s.left - r.left + 25, s.top - r.top, "-3s", "is-bad"); later.wait(() => b.classList.remove("is-wrong"), 400); return; }
+        if (!b.classList.contains("is-me")) { penalty += 2000; b.classList.add("is-wrong"); popText(field, s.left - r.left + 25, s.top - r.top, "-2s", "is-bad"); later.wait(() => b.classList.remove("is-wrong"), 400); return; }
         found += 1; h.score(found); popText(field, s.left - r.left + 25, s.top - r.top, "That's you!", "is-gold");
         if (found >= rounds) { running = false; const used = Date.now() - startedAt + penalty; return end({ won: true, label: `Found yourself ${rounds} times in ${Math.round(used / 1000)} seconds`, stars: starsFor(seconds * 1000 - used, [0, 12000, 24000]) || 1, delay: 400 }); }
         b.classList.add("is-found");
@@ -308,7 +308,7 @@
         if (deck[a.dataset.i] === deck[b.dataset.i]) {
           matched += 1; h.score(matched);
           later.wait(() => { a.classList.add("is-matched"); b.classList.add("is-matched"); }, 300);
-          if (matched === 6) end({ won: true, label: `All pairs in ${moves} moves and ${Math.round((Date.now() - startedAt) / 1000)} seconds`, stars: starsFor(-moves, [-14, -11, -8]) || 1, delay: 800 });
+          if (matched === 6) end({ won: true, label: `All pairs in ${moves} moves and ${Math.round((Date.now() - startedAt) / 1000)} seconds`, stars: starsFor(-moves, [-18, -14, -10]) || 1, delay: 800 });
         } else {
           lock = true;
           later.wait(() => { a.classList.add("is-miss"); b.classList.add("is-miss"); }, 350);
