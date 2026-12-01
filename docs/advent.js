@@ -14,7 +14,7 @@
   const esc = (s) => escapeHtml(String(s == null ? "" : s));
   const APPLOOK_KEY = "dmeAdventAppLooks"; // the app looks switched on, e.g. ["snowfall","lights"]
   const DECOR_KEY = "dmeAdventDecor"; // "off" hides everyone's looks on pictures for this browser
-  const APPLOOKS = { snowfall: "Painted snowflakes drifting gently down the page", lights: "Twinkling coloured lights swagged along the top of the app", knit: "A cosy red-hearts knit on the sidebar, with a striped trim", frost: "Snowy mountains painted softly behind the header, with an icy glow along its edge", fireglow: "A little crackling fireplace glowing in the corner" };
+  const APPLOOKS = { snowfall: "Painted snowflakes drifting gently down the page", lights: "Twinkling coloured lights swagged along the top of the app", knit: "A cosy red-hearts knit on the sidebar, with a striped trim", frost: "Snowy mountains behind the header, with fresh snow and icicles along its edge", fireglow: "A little crackling fireplace glowing in the corner" };
 
   let month = null; // the server's answer for this person
   let teamWorn = new Map(); // userId -> { worn, variant, design }
@@ -96,10 +96,40 @@
       }
       return `<svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="${wire}" fill="none" stroke="#3b3326" stroke-width="2.200" vector-effect="non-scaling-stroke"/></svg>${bulbs.join("")}`;
     } },
-    // Caro's snowy hillside as the header itself, with a soft icy glow along its bottom edge.
-    frost: { id: "advFrost", parent: () => document.querySelector(".app-header"), cls: "adv-frostcap", html: () => `<span class="adv-frost-sky"></span><span class="adv-frost-edge"></span>` },
+    // Caro's snowy mountains behind the header, and a lip of shaded snow with icicles along its bottom edge.
+    frost: { id: "advFrost", parent: () => document.querySelector(".app-header"), cls: "adv-frostcap", html: () => {
+      const { tile, tips } = snowTile();
+      const drips = [];
+      for (let k = 0; k < 4; k += 1) tips.forEach(([x, y], i) => { if (i % 3 === 1) drips.push(`<i style="left:${x + k * 600}px;top:${y + 4}px;animation-delay:-${((i + k * 2) * 0.9).toFixed(1)}s"></i>`); });
+      return `<span class="adv-frost-sky"></span><span class="adv-frost-lip" style="background-image:url(&quot;data:image/svg+xml,${encodeURIComponent(tile)}&quot;)"></span><span class="adv-frost-drips">${drips.join("")}</span>`;
+    } },
     fireglow: { id: "advGlow", parent: () => document.body, cls: "adv-fireglow", html: () => `<span class="adv-fire-light"></span><img class="adv-fire-img" src="${KIT}hearth.webp" alt=""><span class="adv-fire-flicker"></span><span class="adv-embers">${Array.from({ length: 8 }, (_, i) => `<i style="left:${30 + (i * 11) % 40}%;animation-delay:-${(i * 0.45).toFixed(2)}s;--dx:${(i % 4) * 8 - 12}px"></i>`).join("")}</span>` },
   };
+
+  // One 600 x 40 tile of snow lip with icicles (repeats along the header without stretching). Shapes vary but are the
+  // same every time, so the header doesn't change between visits. Returns the svg and where the icicle tips are.
+  function snowTile() {
+    let seed = 7; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const W = 600; const pts = [];
+    for (let x = 0; x <= W; x += 20 + Math.round(rnd() * 14)) pts.push([Math.min(x, W), 7 + Math.round(rnd() * 7)]);
+    pts[pts.length - 1] = [W, pts[0][1]]; // the two ends meet, so tiles join without a seam
+    let edge = `M0 0 L0 ${pts[0][1]}`;
+    for (let i = 1; i < pts.length; i += 1) { const [x0, y0] = pts[i - 1]; const [x1, y1] = pts[i]; edge += ` Q${((x0 + x1) / 2).toFixed(1)} ${Math.max(y0, y1) + 4} ${x1} ${y1}`; }
+    edge += ` L${W} 0 Z`;
+    const tips = []; let ice = "";
+    for (let i = 1; i < pts.length - 1; i += 1) {
+      if (rnd() < 0.35) continue;
+      const [x, y] = pts[i]; const len = 6 + Math.round(rnd() * 18); const w = 3 + rnd() * 3;
+      ice += `<path d="M${(x - w).toFixed(1)} ${y + 1} Q${(x - w * 0.4).toFixed(1)} ${y + len * 0.55} ${x} ${y + len} Q${(x + w * 0.35).toFixed(1)} ${y + len * 0.5} ${(x + w).toFixed(1)} ${y + 1} Z" fill="url(#i)"/><path d="M${(x - w * 0.45).toFixed(1)} ${y + 3} Q${(x - w * 0.2).toFixed(1)} ${y + len * 0.5} ${x - 0.3} ${y + len - 3}" stroke="#fff" stroke-opacity=".75" stroke-width=".9" fill="none" stroke-linecap="round"/>`;
+      tips.push([x, y + len]);
+    }
+    const sparkle = Array.from({ length: 7 }, () => `<circle cx="${(rnd() * W).toFixed(0)}" cy="${(3 + rnd() * 5).toFixed(1)}" r="${(0.6 + rnd() * 0.7).toFixed(1)}" fill="#fff"/>`).join("");
+    const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="40" viewBox="0 0 ${W} 40"><defs>
+      <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#f1f7fd"/><stop offset="1" stop-color="#d6e6f5"/></linearGradient>
+      <linearGradient id="i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".6" stop-color="#d9ecff" stop-opacity=".8"/><stop offset="1" stop-color="#a9d2f5" stop-opacity=".55"/></linearGradient></defs>
+      ${ice}<path d="${edge}" fill="url(#s)"/><path d="${edge.replace(/^M0 0 L0 /, "M0 ").replace(/ L600 0 Z$/, "")}" fill="none" stroke="#9fc0de" stroke-opacity=".7" stroke-width="1.200"/>${sparkle}</svg>`;
+    return { tile, tips };
+  }
 
   function applyAppLooks() {
     const on = active() ? appLooksOn() : [];
@@ -569,18 +599,41 @@
         <p class="adv-muted">The whole team, hanging together on the tree, with you as the star on top.${people.length > spots.length ? ` (${spots.length} fit on the tree.)` : ""}</p>`;
     },
 
+    // Everyone's stocking hung from the mantel of Caro's painted fireplace, each with that person peeking out of the
+    // cuff (their painted gingerbread head if Caro drew them, otherwise their picture) and a name tag. Tap a stocking:
+    // it jiggles and a treat pops out. Yours glows.
     stockings(stage) {
-      const people = teamPeople();
       const mine = myPerson();
+      const people = teamPeople().slice(0, 8);
+      const n = Math.max(people.length, 1);
+      const span = Math.min(82, 14 * (n - 1)); const start = 50 - span / 2;
       const one = (p, i) => {
         const isMe = p.userId && p.userId === mine.userId;
-        const hue = [0, 125, 215, 265, 330][i % 5];
-        return `<figure class="adv-stocking${isMe ? " is-me" : ""}" style="--d:${(i % 4) * 0.3}s"><svg viewBox="0 0 240 376" aria-hidden="true">${A.face(A.person(p), 108, 52, 44)}
-          <image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"${hue && !isMe ? ` style="filter:hue-rotate(${hue}deg)"` : ""}/></svg><figcaption>${esc(String(p.name || "").split(" ")[0])}</figcaption></figure>`;
+        const hue = [0, 125, 215, 265, 330, 40, 170, 300][i % 8];
+        const ch = A.characterOf(p);
+        const id = `stk${i}`;
+        const faceArt = ch
+          ? `<clipPath id="${id}"><circle cx="108" cy="52" r="46"/></clipPath><circle cx="108" cy="52" r="48" fill="#f6e7c8"/><image href="${A.charImg(ch, "gingerbread-head")}" x="56" y="0" width="104" height="104" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`
+          : A.face(A.person(p), 108, 52, 44);
+        const left = n === 1 ? 50 : start + (span * i) / (n - 1);
+        return `<button type="button" class="adv-stk${isMe ? " is-me" : ""}" data-stk style="left:${left.toFixed(1)}%;--d:-${(i * 0.7).toFixed(1)}s" aria-label="${esc(p.name)}'s stocking">
+          <span class="adv-stk-hook"></span><svg viewBox="0 0 240 376" aria-hidden="true">${faceArt}<image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"${hue && !isMe ? ` style="filter:hue-rotate(${hue}deg)"` : ""}/></svg>
+          <span class="adv-stk-tag">${esc(String(p.name || "").split(" ")[0])}</span></button>`;
       };
       stage.innerHTML = people.length
-        ? `<div class="adv-mantel"><div class="adv-mantel-row">${people.map(one).join("")}</div></div><p class="adv-muted">The whole team's stockings, hung together. Yours is the red one that swings.</p>`
+        ? `<div class="adv-hearth"><img class="adv-hearth-img" src="${KIT}hearth.webp" alt="" draggable="false"><span class="adv-hearth-fire"></span>
+            ${kimg("garland-gold", "", "adv-hearth-garland")}${people.map(one).join("")}</div>
+           <p class="adv-muted">Everyone's stocking, hung by the fire. Tap one to see what's inside. Yours is the glowing one.</p>`
         : `<p class="adv-muted">The team's stockings show up here once pictures are added in Controls.</p>`;
+      const TREATS = ["top-candycane", "orn-star", "st-gift", "top-gingerbread", "orn-red", "top-peppermint", "st-bow-red", "orn-gold"];
+      stage.onclick = (e) => {
+        const b = e.target.closest("[data-stk]"); if (!b) return;
+        b.classList.remove("is-jiggle"); void b.offsetWidth; b.classList.add("is-jiggle");
+        if (reduced()) return;
+        const t = document.createElement("img");
+        t.className = "adv-stk-treat"; t.src = `${KIT}${TREATS[Math.floor(Math.random() * TREATS.length)]}.webp`; t.alt = "";
+        b.append(t); setTimeout(() => t.remove(), 1300);
+      };
     },
 
     photowall(stage) {
