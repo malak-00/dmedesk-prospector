@@ -504,17 +504,15 @@
 :root.adv-on-knit .view-tabs .tab.active { background: rgba(255, 244, 236, 0.92); color: #7a1c24; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
 :root.adv-on-knit .view-tabs .nav-action { background: rgba(48, 10, 16, 0.75); border-radius: 10px; }
 
-/* A frosted header: Caro's snowy mountains softly behind the header, a smooth lip of snow with icicles along the
-   bottom edge. The picture is washed with the header's own colour so the logo and buttons stay clear. */
-:root.adv-on-frost .app-header { overflow: visible; }
-.adv-frostcap { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
-.adv-frost-sky { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, transparent) 0%, color-mix(in srgb, var(--surface) 55%, transparent) 30%, color-mix(in srgb, var(--surface) 45%, transparent) 60%, color-mix(in srgb, var(--surface) 88%, transparent) 100%), url("avatar/advent/scene/hill.webp") center 28% / 100% auto no-repeat; }
+/* A frosted header: Caro's snowy hillside becomes the header, washed lightly at the ends where the logo and buttons
+   sit so they stay clear, with a soft icy glow along the bottom edge. */
+.adv-frostcap { position: absolute; inset: 0; pointer-events: none; z-index: 0; border-radius: inherit; }
+.adv-frost-sky { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 86%, transparent) 0%, color-mix(in srgb, var(--surface) 32%, transparent) 24%, color-mix(in srgb, var(--surface) 22%, transparent) 50%, color-mix(in srgb, var(--surface) 32%, transparent) 76%, color-mix(in srgb, var(--surface) 88%, transparent) 100%), url("avatar/advent/scene/hill.webp") center 20% / 100% auto no-repeat; }
+.adv-frost-edge { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, transparent, rgba(235, 246, 255, 0.95) 15%, rgba(235, 246, 255, 0.95) 85%, transparent); box-shadow: 0 0 10px 2px rgba(190, 225, 255, 0.45); }
+:root.adv-on-frost .app-header { border-bottom-color: transparent; }
 :root.adv-on-frost .app-header > .brand, :root.adv-on-frost .app-header > .header-right { position: relative; z-index: 1; }
+:root.adv-on-frost .app-header .user-chip, :root.adv-on-frost .app-header .status { background: color-mix(in srgb, var(--surface) 82%, transparent); border-radius: 999px; }
 :root.adv-on-frost .holiday-strip { z-index: 1; }
-.adv-frost-lip { position: absolute; left: 0; right: 0; bottom: -12px; width: 100%; height: 20px; overflow: visible; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.28)); }
-.adv-frost-snow { fill: #f7fbff; }
-.adv-frost-ice path { fill: #d8ecff; opacity: 0.9; }
-:root[data-theme="light"] .adv-frost-ice path { fill: #bcdcf7; }
 
 /* Fireplace glow: her painted fire in a soft vignette in the corner, firelight flickering, embers rising. */
 .adv-fireglow { position: fixed; left: calc(var(--sidebar-w, 216px) + 24px); bottom: 16px; width: 124px; height: 115px; pointer-events: none; z-index: 2; }

@@ -14,7 +14,7 @@
   const esc = (s) => escapeHtml(String(s == null ? "" : s));
   const APPLOOK_KEY = "dmeAdventAppLooks"; // the app looks switched on, e.g. ["snowfall","lights"]
   const DECOR_KEY = "dmeAdventDecor"; // "off" hides everyone's looks on pictures for this browser
-  const APPLOOKS = { snowfall: "Painted snowflakes drifting gently down the page", lights: "Twinkling coloured lights swagged along the top of the app", knit: "A cosy red-hearts knit on the sidebar, with a striped trim", frost: "Snowy mountains behind the header, with a lip of fresh snow and icicles", fireglow: "A little crackling fireplace glowing in the corner" };
+  const APPLOOKS = { snowfall: "Painted snowflakes drifting gently down the page", lights: "Twinkling coloured lights swagged along the top of the app", knit: "A cosy red-hearts knit on the sidebar, with a striped trim", frost: "Snowy mountains painted softly behind the header, with an icy glow along its edge", fireglow: "A little crackling fireplace glowing in the corner" };
 
   let month = null; // the server's answer for this person
   let teamWorn = new Map(); // userId -> { worn, variant, design }
@@ -96,13 +96,8 @@
       }
       return `<svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="${wire}" fill="none" stroke="#3b3326" stroke-width="2.200" vector-effect="non-scaling-stroke"/></svg>${bulbs.join("")}`;
     } },
-    // Caro's snowy mountains softly behind the header, a smooth lip of snow along its bottom edge, and icicles.
-    frost: { id: "advFrost", parent: () => document.querySelector(".app-header"), cls: "adv-frostcap", html: () => {
-      const icicles = Array.from({ length: 26 }, (_, i) => { const x = 20 + i * 38.5 + ((i * 17) % 11); const len = 6 + ((i * 7) % 5) * 3; return `<path d="M${x - 3} 12 Q${x} ${12 + len * 1.2} ${x + 0.5} ${12 + len} Q${x + 1.5} ${12 + len * 0.6} ${x + 3} 12 Z"/>`; }).join("");
-      return `<span class="adv-frost-sky"></span><svg class="adv-frost-lip" viewBox="0 0 1000 32" preserveAspectRatio="none" aria-hidden="true">
-        <path class="adv-frost-snow" d="M0 0 H1000 V8 Q975 15 950 10 T900 11 T850 9 T800 12 T750 10 T700 13 T650 9 T600 11 T550 10 T500 13 T450 9 T400 11 T350 10 T300 12 T250 9 T200 11 T150 10 T100 13 T50 9 T0 11 Z"/>
-        <g class="adv-frost-ice">${icicles}</g></svg>`;
-    } },
+    // Caro's snowy hillside as the header itself, with a soft icy glow along its bottom edge.
+    frost: { id: "advFrost", parent: () => document.querySelector(".app-header"), cls: "adv-frostcap", html: () => `<span class="adv-frost-sky"></span><span class="adv-frost-edge"></span>` },
     fireglow: { id: "advGlow", parent: () => document.body, cls: "adv-fireglow", html: () => `<span class="adv-fire-light"></span><img class="adv-fire-img" src="${KIT}hearth.webp" alt=""><span class="adv-fire-flicker"></span><span class="adv-embers">${Array.from({ length: 8 }, (_, i) => `<i style="left:${30 + (i * 11) % 40}%;animation-delay:-${(i * 0.45).toFixed(2)}s;--dx:${(i % 4) * 8 - 12}px"></i>`).join("")}</span>` },
   };
 
