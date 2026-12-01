@@ -504,16 +504,17 @@
 :root.adv-on-knit .view-tabs .tab.active { background: rgba(255, 244, 236, 0.92); color: #7a1c24; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
 :root.adv-on-knit .view-tabs .nav-action { background: rgba(48, 10, 16, 0.75); border-radius: 10px; }
 
-/* A frosted header: a lip of her painted snow along the bottom edge, frosty flakes in the corners, an icy tint. */
-:root.adv-on-frost .app-header { background-image: linear-gradient(180deg, rgba(200, 228, 255, 0.12), rgba(255, 255, 255, 0) 80%); }
-.adv-frostcap { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.adv-frost-snow { position: absolute; left: -30px; right: -30px; bottom: -11px; height: 30px; display: flex; align-items: flex-end; overflow: hidden; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
-.adv-frost-snow img { width: 110px; flex: none; margin-right: -46px; object-fit: fill; }
-.adv-frost-flake { position: absolute; width: 22px; opacity: 0.75; filter: drop-shadow(0 0 4px rgba(200, 230, 255, 0.8)); animation: adv-frostspin 14s linear infinite; }
-.adv-frost-flake.is-a { left: 34%; top: 8px; }
-.adv-frost-flake.is-b { left: 52%; top: 26px; width: 16px; animation-duration: 18s; }
-.adv-frost-flake.is-c { left: 64%; top: 6px; width: 18px; animation-direction: reverse; }
-@keyframes adv-frostspin { to { transform: rotate(360deg); } }
+/* A frosted header: Caro's snowy mountains softly behind the header, a smooth lip of snow with icicles along the
+   bottom edge. The picture is washed with the header's own colour so the logo and buttons stay clear. */
+:root.adv-on-frost .app-header { overflow: visible; }
+.adv-frostcap { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.adv-frost-sky { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, transparent) 0%, color-mix(in srgb, var(--surface) 55%, transparent) 30%, color-mix(in srgb, var(--surface) 45%, transparent) 60%, color-mix(in srgb, var(--surface) 88%, transparent) 100%), url("avatar/advent/scene/hill.webp") center 28% / 100% auto no-repeat; }
+:root.adv-on-frost .app-header > .brand, :root.adv-on-frost .app-header > .header-right { position: relative; z-index: 1; }
+:root.adv-on-frost .holiday-strip { z-index: 1; }
+.adv-frost-lip { position: absolute; left: 0; right: 0; bottom: -12px; width: 100%; height: 20px; overflow: visible; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.28)); }
+.adv-frost-snow { fill: #f7fbff; }
+.adv-frost-ice path { fill: #d8ecff; opacity: 0.9; }
+:root[data-theme="light"] .adv-frost-ice path { fill: #bcdcf7; }
 
 /* Fireplace glow: her painted fire in a soft vignette in the corner, firelight flickering, embers rising. */
 .adv-fireglow { position: fixed; left: calc(var(--sidebar-w, 216px) + 24px); bottom: 16px; width: 124px; height: 115px; pointer-events: none; z-index: 2; }
@@ -553,7 +554,7 @@
 @media (max-width: 640px) {
   .adv-row, .adv-row.is-last { grid-template-columns: repeat(4, 1fr); }
   .adv-extras { grid-template-columns: 1fr; }
-  .adv-lights, .adv-fireglow, .adv-frost-flake { display: none; }
+  .adv-lights, .adv-fireglow { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .adv-cs *, .adv-cs .adv-cs-stage, .adv-cs .adv-cs-art { animation: none !important; }
@@ -562,7 +563,7 @@
   .adv-cs-giftbox .adv-cs-closed { opacity: 0; }
   .adv-cs-snow, .adv-cs-confetti, .adv-cs-spray, .adv-cs-puff, .adv-cs-trail, .adv-cs-sparks, .adv-cs-steam { display: none; }
   .adv-card-gift, .adv-box.is-today .adv-hang-img, .adv-box.is-today::after, .adv-lights-top, .adv-reward, .adv-flake, .adv-twinkle, .adv-bob, .adv-swing, .adv-steam, .adv-glow, .adv-burst,
-  .adv-globe-flake, .adv-lights img, .adv-fire-light, .adv-fire-flicker, .adv-embers i, .adv-frost-flake, .adv-stocking, .adv-tt-bauble,   .adv-snowlayer { display: none; }
+  .adv-globe-flake, .adv-lights img, .adv-fire-light, .adv-fire-flicker, .adv-embers i, .adv-stocking, .adv-tt-bauble,   .adv-snowlayer { display: none; }
   .adv-sledride { transform: translate(420px, 360px) scale(0.8); }
   .adv-glide { transform: translate(90px, 18px); }
 }
