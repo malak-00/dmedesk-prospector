@@ -191,30 +191,43 @@
     sled: (p) => ({ w: 640, h: 640, body: `<image href="${SCN}hill.webp" width="640" height="640"/>
       <g class="xm-sledride"><g transform="translate(-75 -60)"><image href="${SCN}sled.webp" width="150" height="95"/>${face(p, 82, 18, 30)}
         <image href="${KIT}scarf-red.webp" x="58" y="38" width="48" height="40"/></g></g>${drift(8, 640, 640, 16)}` }),
-    // Christmas morning in the cosy room: sunshine through the window, the tree all decorated with you as the star,
-    // presents piled up, and you by the tree waving (your painted gingerbread self if Caro drew you, otherwise your
-    // picture in a Santa hat). A ribbon drops in with the greeting.
+    // Christmas morning, as a little story: the room is dark before dawn with only the tree lights glowing, then the sun
+    // comes up in the window and warm light fills the room. A big present in front wobbles, bursts open in confetti
+    // and you pop out of it (your painted gingerbread self if Caro drew you, otherwise your picture in a Santa hat),
+    // with you as the star on the tree too. The ribbon with the greeting drops in last. A still copy (the download)
+    // shows the end: you in front of the tree, the present opened.
     "finale-christmas": (p, v, name) => {
       const ch = characterOf(p);
       const first = esc(String(name || "").split(" ")[0]);
       const orns = [["orn-red", 168, 140], ["orn-gold", 236, 150], ["orn-blue", 140, 214], ["orn-candycane", 206, 196], ["orn-stripe", 262, 226], ["orn-star", 178, 262],
-        ["orn-snowman", 120, 290], ["orn-green", 238, 290], ["orn-reindeer", 286, 314], ["orn-gingerbread", 200, 330], ["orn-snowflake", 104, 340], ["orn-stocking", 150, 344]];
+        ["orn-snowman", 120, 290], ["orn-green", 238, 290], ["orn-reindeer", 286, 314], ["orn-snowflake", 104, 340]];
       const hang = orns.map(([o, x, y], i) => `<g class="xm-tg-swing" style="transform-origin:${x}px ${y - 4}px;animation-delay:-${(i * 0.7).toFixed(1)}s"><line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y + 3}" stroke="#a7843a" stroke-width="1.1"/><image href="${KIT}${o}.webp" x="${x - 13}" y="${y + 1}" width="26" height="32" preserveAspectRatio="xMidYMin meet"/></g>`).join("");
       const drapes = garlandOn({ x: 140, y: 182 }, { x: 262, y: 190 }, "gold").html + garlandOn({ x: 100, y: 276 }, { x: 300, y: 284 }, "red").html
         + lightsOn({ x: 152, y: 132 }, { x: 250, y: 138 }, true, 0).html + lightsOn({ x: 116, y: 236 }, { x: 286, y: 242 }, true, 2).html + lightsOn({ x: 86, y: 326 }, { x: 314, y: 330 }, true, 4).html;
       const gift = (src, x, y, w, hue = 0) => `<ellipse cx="${x}" cy="${y - 1}" rx="${w * 0.42}" ry="4" fill="#000" fill-opacity="0.22"/><image href="${src}" x="${x - w / 2}" y="${y - w}" width="${w}" height="${w}" preserveAspectRatio="xMidYMax meet"${hue ? ` filter="url(#cmHue${hue})"` : ""}/>`;
       const P = "avatar/advent/present.webp"; const G = `${KIT}st-gift.webp`;
-      const gifts = gift(P, 150, 418, 44, 250) + gift(G, 236, 420, 40, 140) + gift(P, 96, 456, 66) + gift(G, 168, 458, 46) + gift(P, 222, 462, 54, 140) + gift(G, 60, 432, 36, 250);
+      const pile = gift(G, 152, 412, 34) + gift(P, 252, 414, 38, 250) + gift(P, 62, 460, 58) + gift(G, 104, 452, 40, 250) + gift(P, 340, 462, 62, 140) + gift(G, 296, 446, 36);
+      // The confetti that bursts out of the big present.
+      const colours = ["#d62f3a", "#f6c945", "#2f8f5a", "#ffffff", "#7cc4ff", "#f4a6c8"];
+      const confetti = Array.from({ length: 28 }, (_, i) => {
+        const a = (i / 28) * Math.PI * 2; const dist = 70 + (i % 4) * 26;
+        return `<rect class="xm-cm-conf" x="197" y="392" width="${i % 3 ? 6 : 8}" height="${i % 3 ? 9 : 5}" rx="1.5" fill="${colours[i % colours.length]}" opacity="0" style="--dx:${Math.round(Math.cos(a) * dist)}px;--dy:${Math.round(Math.sin(a) * dist * 0.85 - 70)}px;--r:${(i * 67) % 360}deg;animation-delay:${(2.65 + (i % 5) * 0.03).toFixed(2)}s"/>`;
+      }).join("");
       const me = ch
-        ? `<g class="xm-cm-me"><g class="xm-bob" style="animation-duration:3.2s"><image href="${charImg(ch, "gingerbread")}" x="262" y="292" width="116" height="170" preserveAspectRatio="xMidYMax meet"/></g></g>`
-        : `<g class="xm-cm-me"><g class="xm-bob"><g transform="translate(258 336)">${wearing(p, "santa", v || 0, null, 124)}</g></g></g>`;
-      return { w: 400, h: 510, body: `${treeRoom('<filter id="cmHue140"><feColorMatrix type="hueRotate" values="140"/></filter><filter id="cmHue250"><feColorMatrix type="hueRotate" values="250"/></filter><linearGradient id="cmBeam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d8" stop-opacity="0.75"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></linearGradient><linearGradient id="cmRibbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d23a48"/><stop offset="1" stop-color="#9c1f2c"/></linearGradient>', { morning: true })}
-        <polygon class="xm-cm-beam" points="40,80 120,70 360,470 150,470" fill="url(#cmBeam)" opacity="0.5" pointer-events="none"/>
-        <polygon class="xm-cm-beam" style="animation-delay:-2.5s" points="60,110 118,100 250,470 120,470" fill="url(#cmBeam)" opacity="0.35" pointer-events="none"/>
-        ${drapes}${hang}
+        ? `<image href="${charImg(ch, "gingerbread")}" x="125" y="300" width="150" height="168" preserveAspectRatio="xMidYMax meet"/>`
+        : `<g transform="translate(130 320)">${wearing(p, "santa", v || 0, null, 140)}</g>`;
+      return { w: 400, h: 510, body: `${treeRoom('<filter id="cmHue140"><feColorMatrix type="hueRotate" values="140"/></filter><filter id="cmHue250"><feColorMatrix type="hueRotate" values="250"/></filter><linearGradient id="cmBeam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cf" stop-opacity="0.85"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></linearGradient><linearGradient id="cmRibbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d23a48"/><stop offset="1" stop-color="#9c1f2c"/></linearGradient><radialGradient id="cmSpot" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff1c2" stop-opacity="0.75"/><stop offset="1" stop-color="#fff1c2" stop-opacity="0"/></radialGradient>', { morning: true, dawn: true })}
+        <polygon class="xm-cm-beam" points="40,80 120,70 380,470 170,470" fill="url(#cmBeam)" opacity="0.5" pointer-events="none"/>
+        <polygon class="xm-cm-beam" style="animation-delay:-2.5s" points="60,110 118,100 270,470 140,470" fill="url(#cmBeam)" opacity="0.4" pointer-events="none"/>
+        <rect class="xm-cm-dark" width="400" height="470" fill="#0b1433" opacity="0" pointer-events="none"/>
+        ${drapes}${hang}${pile}
+        <ellipse cx="200" cy="410" rx="120" ry="80" fill="url(#cmSpot)" pointer-events="none"/>
+        <ellipse cx="200" cy="464" rx="62" ry="7" fill="#000" fill-opacity="0.22"/>
+        <g class="xm-cm-me">${me}</g>
+        <g class="xm-cm-box" opacity="0"><image href="${P}" x="130" y="334" width="140" height="132" preserveAspectRatio="xMidYMax meet"/></g>
+        ${confetti}
         <g class="xm-cm-star" style="transform-origin:200px 46px"><circle cx="200" cy="46" r="52" fill="url(#tgStarGlow)"/><image href="${KIT}star-top.webp" x="160" y="8" width="80" height="85"/><circle cx="200" cy="43" r="19" fill="#f6c945"/>${face(p, 200, 43, 17)}</g>
-        ${gifts}${me}
-        ${twinkles([[18, 180], [356, 170], [300, 40], [70, 20]], 22)}
+        ${twinkles([[18, 190], [360, 180]], 22)}
         <rect y="470" width="400" height="40" fill="#5b1820"/><rect y="470" width="400" height="3" fill="#f6c945" opacity="0.7"/>
         <g class="xm-cm-banner" style="transform-origin:200px 488px"><path d="M30 480 L62 472 L338 472 L370 480 L346 489 L370 498 L338 506 L62 506 L30 498 L54 489 Z" fill="url(#cmRibbon)"/>
           <path d="M62 475 L338 475 L338 503 L62 503 Z" fill="none" stroke="#f6c945" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.8"/>
@@ -312,8 +325,9 @@
   const TREE = { x: 60, y: 50, w: 280, h: 350 };
   const BULBS = { red: "#ff5a5a", yellow: "#ffe27a", blue: "#7cc4ff", green: "#7dff9a", amber: "#ffb347" };
   const BEADS = { gold: ["#d9a62e", "#fff1b8"], red: ["#c8303c", "#ffb0b6"], silver: ["#b9c3ce", "#ffffff"] };
-  // { morning: true } gives a sunny morning sky in the window instead of the night.
-  function treeRoom(extraDefs = "", { morning = false } = {}) {
+  // { morning: true } gives a sunny morning sky in the window instead of the night; { dawn: true } starts it at night and
+  // lets the sun come up (the night layer fades away; it is invisible in a still copy).
+  function treeRoom(extraDefs = "", { morning = false, dawn = false } = {}) {
     const snow = Array.from({ length: 16 }, (_, i) => `<circle class="xm-tg-flake" cx="${(i * 23) % 92 + 3}" cy="0" r="${(1 + (i % 3) * 0.6).toFixed(1)}" fill="#fff" style="animation-delay:-${(i * 0.71).toFixed(2)}s;animation-duration:${5 + (i % 4)}s"/>`).join("");
     const glows = Object.entries(BULBS).map(([k, c]) => `<radialGradient id="tgG-${k}"><stop offset="0" stop-color="${c}" stop-opacity="0.95"/><stop offset="0.4" stop-color="${c}" stop-opacity="0.45"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
     return `<defs>
@@ -330,7 +344,7 @@
           <rect y="400" width="400" height="70" fill="url(#tgFloor)"/>
           <path d="M0 420H400M0 442H400M0 461H400M90 400V420M250 420V442M150 442V461M330 461V470" stroke="#000" stroke-opacity="0.13" stroke-width="1.2"/>
           <rect y="391" width="400" height="10" fill="#fff6e8"/><rect y="400" width="400" height="2" fill="#000" fill-opacity="0.12"/>
-          <g transform="translate(24 66)"><rect width="96" height="84" fill="url(#tgSky)"/>${morning ? '<circle cx="74" cy="22" r="22" fill="#fff4c9" opacity="0.55"/><circle cx="74" cy="22" r="12" fill="#fff8de"/>' : ""}<g clip-path="url(#tgWin)">${snow}</g></g>
+          <g transform="translate(24 66)"><rect width="96" height="84" fill="url(#tgSky)"/>${morning ? '<circle cx="74" cy="22" r="22" fill="#fff4c9" opacity="0.55"/><circle cx="74" cy="22" r="12" fill="#fff8de"/>' : ""}${dawn ? '<rect class="xm-cm-night" width="96" height="84" fill="#1b2850" opacity="0"/>' : ""}<g clip-path="url(#tgWin)">${snow}</g></g>
           <image href="avatar/advent/window.webp" x="17" y="58" width="110" height="98"/>
           <image href="avatar/advent/wreath.webp" x="296" y="60" width="86" height="82"/>
           <ellipse cx="200" cy="437" rx="168" ry="25" fill="#a82d37"/><ellipse cx="200" cy="437" rx="150" ry="19" fill="none" stroke="#f6c945" stroke-width="2" stroke-dasharray="6 5"/>
