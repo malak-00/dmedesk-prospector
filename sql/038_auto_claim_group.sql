@@ -113,7 +113,7 @@ begin
       continue; -- someone claimed it a moment ago
     end;
 
-    if v_lead_id is null then continue; end if;
+    if v_lead_id is null then continue; end if;
 
     insert into public.lead_ownership_events
       (lead_id, npi, group_id, event_type, to_user_id, source, approved_by, metadata)

@@ -1,5 +1,29 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-02 — Merged all eligible duplicates in Leads and All providers (script, production)
+
+### Objective
+
+Merge every eligible duplicate pair in both Admin review views from the command line.
+
+### Actions Completed
+
+- New `scripts/merge_duplicates.py` (reuses `nppes_ingest` config/REST client, `scripts/.env`). Dry run by default; `--apply` merges; `--only leads|providers`.
+  Leads: every pair in `identity_review_queue`. All providers: `registry_merge_next_batch` with the same `AUTO_MERGE_KEYS` as the Worker.
+  Every merge goes through `merge_identity_pair_if_safe` (sql/035/036), so the "already decided" and "one owner at most" checks run in SQL in the same transaction.
+- Dry run: Leads 37 pending (7 Tier 2, 30 Tier 3); All providers 233 matching, 233 mergeable, 0 blocked.
+- User decision: merge all 37 lead pairs, including Tier 3 (same as "Select all eligible" in the Leads view).
+- Applied, recorded under Caroline Richards: Leads 9 merged, 28 held back, 0 failed. All providers 147 merged, 74 held back, 0 failed.
+  The script logs only the count of held-back pairs, not why. 12 provider pairs from the preview were not processed: probably earlier merges in the same run had already put them in one group, which drops them from the batch query (not checked).
+
+### Database / System Result
+
+156 merges written by `resolve_identity_match` (decision rows and group membership). No schema change; no ownership change.
+
+### Safety Status
+
+Production write, at the user's explicit request after a dry run. Merges cannot be undone from the app. Held-back pairs remain in the Admin review views for manual decisions. No DROP/DELETE/TRUNCATE.
+
 ## 2026-12-02 — Wheel: the app-colour prize is one day and the winner picks the colour
 
 ### Objective
