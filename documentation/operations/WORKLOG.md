@@ -44,6 +44,13 @@ If the database is still over 500 MB afterwards, the 2026-10-19 notes list VACUU
 
 **Safety Status.** Removes only staging rows of `applied` runs; Medicare data in `npi_cms_enrichment` is untouched.
 
+### Update 2026-12-02 — all run; database at 413 MB
+
+- The user ran sql/061 and `clear_applied_nppes_staging()`, the three `vacuum full analyze` commands (npi_records, npi_identity_keys, lead_group_members), and sql/059.
+  The user reports the database at 413 MB, under the 500 MB free limit.
+- Checked read-only through the API: `nppes_refresh_staging` and `medicare_refresh_staging` are empty; `lead_shown` holds 111,132 rows (the backfill); `lead_shown_among` answers.
+- The deployed Worker (631113a5) now uses `lead_shown` and `search_insights_for_user`: no repeats across any searches, and "left for you" is per rep. Not checked in a browser.
+
 ## 2026-12-02 — Prospect showed the same leads again after a filter change (Worker, not deployed)
 
 ### Objective
@@ -71,6 +78,8 @@ Read-only SELECTs only. No schema or data change.
 ### Safety Status
 
 Read path only; ownership and claim rules unchanged. Needs a Worker deploy and a manual browser check: run a search, change only the year or a keyword, search again, and confirm the first results are new.
+
+**Deployed 2026-12-02.** Worker `dmedesk-prospector-api` version 631113a5-2949-42cd-9a27-d461eb6aea6e, from main at afee8c3. `/health` answers. Until sql/059 is run, it uses the same-states-and-specialties fallback. Not checked in a browser.
 
 ### Update 2026-12-02 — one shown list per rep (sql/059, written, not run) and the "left for you" count
 
