@@ -251,13 +251,13 @@
 @keyframes xm-cm-conf { 0% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)); } }
 @keyframes xm-cm-me { from { opacity: 0; transform: translateY(40px) scale(0.3); } }
 /* Christmas morning with a pet (the six painted people) */
-.xm-pm-curious { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-pm-curious 3.6s linear both, xm-pm-lean 1.6s ease-in-out 0.9s both; }
+.xm-pm-curious { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-pm-curious 3.9s linear both, xm-pm-lean 1.6s ease-in-out 0.9s both; }
 .xm-pm-box { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-pm-box 3.2s ease-in-out both; }
 .xm-pm-lid { animation: xm-pm-lid 3.2s ease-in-out both; }
 .xm-pm-tissue { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-pm-tissue 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) 2.45s backwards; }
 .xm-pm-peek { animation: xm-pm-peek 3.7s ease-in-out both; }
-.xm-pm-hug { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-pm-hug 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 3.55s backwards, xm-pm-sway 2.6s ease-in-out 4.1s infinite; }
-.xm-pm-held { animation: xm-pm-held 0.55s cubic-bezier(0.3, 1.2, 0.5, 1) 3.5s backwards; }
+.xm-pm-hug { transform-box: fill-box; transform-origin: 50% 100%; animation: xm-pm-hug 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 3.82s backwards, xm-pm-sway 2.6s ease-in-out 4.4s infinite; }
+.xm-pm-held { transform-box: fill-box; transform-origin: center; animation: xm-pm-held 3.9s linear both; }
 .xm-pm-heart { transform-box: fill-box; transform-origin: center; animation: xm-pm-heart 2.4s ease-out infinite backwards; }
 @keyframes xm-pm-curious { 0%, 97% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes xm-pm-lean { 0%, 100% { transform: none; } 45%, 70% { transform: rotate(-4deg) translateX(-4px); } }
@@ -272,10 +272,10 @@
   100% { transform: none; }
 }
 @keyframes xm-pm-tissue { from { opacity: 0; transform: scale(0.2); } }
-@keyframes xm-pm-peek { 0%, 66% { opacity: 1; transform: translateY(80px); } 76% { transform: translateY(-12px); } 82%, 95% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(40px, -40px); } }
+@keyframes xm-pm-peek { 0%, 66% { opacity: 1; transform: translateY(80px); } 76% { transform: translateY(-12px); } 82%, 91.5% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; transform: none; } }
 @keyframes xm-pm-hug { from { opacity: 0; transform: scale(0.92); } }
 @keyframes xm-pm-sway { 0%, 100% { transform: none; } 50% { transform: rotate(-2deg); } }
-@keyframes xm-pm-held { from { opacity: 0; transform: translate(-134px, -24px) scale(0.85); } }
+@keyframes xm-pm-held { 0%, 87% { opacity: 0; transform: translate(-134px, -22px) scale(1.2); } 87.5% { opacity: 1; transform: translate(-134px, -22px) scale(1.2); animation-timing-function: ease-out; } 93% { transform: translate(-70px, -72px) scale(1.05); animation-timing-function: ease-in; } 98% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
 @keyframes xm-pm-heart { 0% { opacity: 0; transform: translateY(12px) scale(0.5); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-46px) scale(1.1); } }
 @keyframes xm-cm-banner { from { opacity: 0; transform: translateY(24px) scale(0.85); } to { opacity: 1; transform: none; } }
 
