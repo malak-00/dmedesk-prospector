@@ -40,6 +40,7 @@
     month = data || null;
     teamWorn = new Map(((month && month.team) || []).map((t) => [t.userId, t]));
     applyAppLooks();
+    applyPet();
     window.dmeAvatars?.repaint?.();
     window.dmeToday?.rerender?.();
     window.dmeSuperHome?.rerender?.();
@@ -159,6 +160,48 @@
         parent.append(el);
       } else if (!on.includes(key) && el) el.remove();
     }
+  }
+
+  /* ---------- your pet, next to Caro ---------- */
+
+  // Door 25 gives the six painted people a pet (Caro's painting). After opening it, the pet sits next to Caro in the
+  // bottom corner of the app: tap it for a hop and a heart. On by default; switch it off on door 25 or under
+  // "Your presents". The choice is kept in this browser.
+  const PET_KEY = "dmeAdventPet"; // true / false
+  const PET_NAMES = { jasmine: "kitten", caroline: "corgi", ben: "husky", jane: "bunny", nora: "puppy", selene: "kitten" };
+  const petCharacter = () => {
+    const ch = me() && A.characterOf(me());
+    return ch && PET_NAMES[ch] && active() && month.doors.some((d) => d.key === "finale-christmas" && d.opened) ? ch : null;
+  };
+  const petOn = () => Boolean(petCharacter()) && readJson(PET_KEY, true) !== false;
+  let petTries = 0;
+
+  function applyPet() {
+    const host = document.querySelector(".buddy");
+    let el = document.getElementById("advPet");
+    if (!petOn()) { if (el) el.remove(); return; }
+    if (!host) { if (petTries++ < 20) setTimeout(applyPet, 1500); return; }
+    if (el && el.parentElement === host) return;
+    if (el) el.remove();
+    const ch = petCharacter();
+    el = document.createElement("button");
+    el.type = "button"; el.id = "advPet"; el.className = "xm-pet";
+    el.setAttribute("aria-label", `Your ${PET_NAMES[ch]}`); el.title = `Your ${PET_NAMES[ch]}`;
+    el.innerHTML = `<img src="${A.charImg(ch, "pet")}?v=2" alt="" draggable="false">`;
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      el.classList.remove("is-hop"); void el.offsetWidth; el.classList.add("is-hop");
+      const heart = document.createElement("img");
+      heart.className = "xm-pet-heart"; heart.src = "avatar/advent/morning/heart.webp"; heart.alt = "";
+      heart.style.setProperty("--dx", `${Math.round(Math.random() * 24 - 12)}px`);
+      el.append(heart); setTimeout(() => heart.remove(), 1300);
+    });
+    host.append(el);
+  }
+
+  function setPet(on) {
+    writeJson(PET_KEY, Boolean(on));
+    applyPet();
   }
 
   function setAppLook(key, on) {
@@ -332,7 +375,8 @@
       }).join("")}${kind === "look" && month.worn ? `<button type="button" class="link-btn" data-wear="">Take my look off</button>` : ""}</div></div>`;
     }).join("");
     return `<div class="xm-shelf"><div class="xm-shelf-title">Your presents <span>${opened.length} unwrapped</span></div>${groups}
-      <label class="xm-switch xm-shelf-switch"><input type="checkbox" data-decor ${decorOff ? "" : "checked"}> Show the team's looks on their pictures</label></div>`;
+      <label class="xm-switch xm-shelf-switch"><input type="checkbox" data-decor ${decorOff ? "" : "checked"}> Show the team's looks on their pictures</label>
+      ${petCharacter() ? `<label class="xm-switch xm-shelf-switch"><input type="checkbox" data-pet ${petOn() ? "checked" : ""}> Keep my ${PET_NAMES[petCharacter()]} next to Caro</label>` : ""}</div>`;
   }
 
   function wallHtml() {
@@ -483,6 +527,8 @@
     scene(stage, d) {
       stage.innerHTML = `<div class="xm-scene-wrap" data-scene>${A.scene(me(), d.key, d.variant)}</div>
         <div class="xm-actions">${d.key === "globe" && !A.characterOf(me()) ? '<button type="button" class="btn btn-primary" data-adv="shake">Shake it</button>' : ""}<button type="button" class="btn btn-ghost" data-download="${esc(d.key)}">Download picture</button></div>
+        ${d.key === "finale-christmas" && petCharacter() ? `<p class="xm-muted">Your ${PET_NAMES[petCharacter()]} now keeps Caro company in the bottom corner of the app. Tap it for a hop.</p>
+          <div class="xm-actions"><button type="button" class="btn ${petOn() ? "btn-ghost" : "btn-primary"}" data-pet-btn>${petOn() ? `Send my ${PET_NAMES[petCharacter()]} home` : `Bring my ${PET_NAMES[petCharacter()]} to Caro`}</button></div>` : ""}
         ${d.key === "finale-newyear" ? `<div class="xm-countdown" data-countdown></div>${recapBlock("Your December")}` : ""}`;
       if (d.key === "finale-newyear") countdown(stage.querySelector("[data-countdown]"));
     },
@@ -938,6 +984,15 @@
     if (w) { wear(w.dataset.wear).then(() => { if (!overlay) return; if (currentDay) showDoor(door(currentDay), false); else showWall(); }); return; }
     const play = e.target.closest("[data-play]");
     if (play) { playGame(play.dataset.play, overlay.querySelector("[data-stage]")); return; }
+    const pb = e.target.closest("[data-pet-btn]");
+    if (pb) {
+      setPet(!petOn());
+      const name = PET_NAMES[petCharacter()] || "pet";
+      pb.textContent = petOn() ? `Send my ${name} home` : `Bring my ${name} to Caro`;
+      pb.classList.toggle("btn-ghost", petOn()); pb.classList.toggle("btn-primary", !petOn());
+      showToast(petOn() ? `Your ${name} is with Caro` : `Your ${name} went home`);
+      return;
+    }
     const al = e.target.closest("[data-applook-btn]");
     if (al) { const k = al.dataset.applookBtn; setAppLook(k, !appLooksOn().includes(k)); showDoor(door(currentDay), false); }
   }
@@ -1003,6 +1058,7 @@
   function onChange(e) {
     const al = e.target.closest("[data-applook]");
     if (al) { setAppLook(al.dataset.applook, al.checked); return; }
+    if (e.target.closest("[data-pet]")) { setPet(e.target.checked); return; }
     if (e.target.closest("[data-decor]")) {
       try { localStorage.setItem(DECOR_KEY, e.target.checked ? "on" : "off"); } catch { /* ignore */ }
       window.dmeAvatars?.repaint?.();
