@@ -31,6 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from .apply import clear_applied_staging
 from .config import ConfigError, load_supabase_config
 from .supabase_rest import SupabaseClient
 from .validate import is_valid_npi
@@ -322,6 +323,7 @@ def run_medicare_refresh(
             result.manifest_path = _write_manifest(options, result, "staged", str(err))
             raise
         log(f"Applied: {result.applied}")
+        clear_applied_staging(client, log=log)
     result.manifest_path = _write_manifest(options, result, "applied" if options.apply else "staged")
     return result
 
@@ -371,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
             client = SupabaseClient(load_supabase_config(args.env_file))
             if args.apply_run:
                 print(client.rpc("apply_medicare_refresh", {"p_run_id": args.apply_run}), flush=True)
+                clear_applied_staging(client, log=lambda message: print(message, flush=True))
             else:
                 print(client.rpc("abort_medicare_refresh",
                                  {"p_run_id": args.abort_run, "p_reason": args.reason}), flush=True)

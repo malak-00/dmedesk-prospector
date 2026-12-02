@@ -171,7 +171,7 @@ test('the first look at a search reads a small page, not 200 rows to show 20 lea
 
 // ---- saved bookmarks from before the paging fix --------------------------------
 
-import { readPositions } from '../src/repos/searchProgressRepo.js';
+import { readPositions, fingerprint } from '../src/repos/searchProgressRepo.js';
 
 test('an old bookmark loses its position but is otherwise left alone; a new one keeps it', () => {
   assert.deepEqual(readPositions({ '*|': 400 }), {}, 'no marker: the position may be past unseen rows');
@@ -225,4 +225,73 @@ test('Rescan starts from the top again and skips what was already seen, even whe
   assert.equal(result.companies.length, 20);
   assert.equal(result.companies[0].npi, table[100].npi, 'the first 100 were seen already, so the rescan starts at the 101st');
   assert.equal(result.exhaustedRegistry, false);
+});
+
+// ---- leads shown by another search over the same states and specialties ----------
+
+const MISSING = { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
+
+// shown: null = sql/059 not installed; otherwise the NPIs lead_shown already holds for the rep.
+function bookmarksDb(bookmarks, shown = null) {
+  const saved = [];
+  const recorded = [];
+  const db = {
+    saved,
+    recorded,
+    from(name) {
+      const q = new Proxy(function () {}, {
+        get(_, prop) {
+          if (prop === 'then') return (resolve) => resolve({ data: name === 'search_progress' ? bookmarks : [], error: null });
+          if (prop === 'maybeSingle') return () => Promise.resolve({ data: null, error: null });
+          if (prop === 'upsert') return (row) => { saved.push(row); return q; };
+          return () => q;
+        },
+      });
+      return q;
+    },
+    rpc: async (fn, args) => {
+      if (fn === 'lead_shown_among') return shown ? { data: args.p_npis.filter((n) => shown.includes(n)), error: null } : MISSING;
+      if (fn === 'record_leads_shown') {
+        if (!shown) return MISSING;
+        recorded.push(...args.p_npis);
+        return { data: args.p_npis.length, error: null };
+      }
+      return { data: table.slice(args.p_skip, args.p_skip + args.p_limit), error: null };
+    },
+  };
+  return db;
+}
+
+test('a lead shown by any earlier search (lead_shown) is skipped, and what is shown now is recorded', async () => {
+  const shown = table.slice(0, 30).map((r) => r.npi);
+  const db = bookmarksDb([], shown);
+  const result = await searchCompanies(dmedesk, db, { ...baseCriteria, states: ['GA'], limit: 20 }, { userId: 'user-1' });
+  assert.equal(result.companies[0].npi, table[30].npi, 'another state, but these were shown already');
+  assert.deepEqual(db.recorded, table.slice(30, 50).map((r) => r.npi));
+  assert.ok(!db.saved.find(Boolean).seen_npis.includes(table[0].npi), 'not copied into this bookmark');
+
+  const reset = await searchCompanies(dmedesk, bookmarksDb([], shown), { ...baseCriteria, limit: 20 }, { userId: 'user-1', resetProgress: true });
+  assert.equal(reset.companies[0].npi, table[0].npi, 'reset still shows everything again');
+});
+
+test('a different year or keyword list does not show the leads another search already showed', async () => {
+  const other = { ...baseCriteria, lastUpdatedYears: ['2024'], excludeKeywords: ['pharmacy'] };
+  const otherSeen = table.slice(0, 30).map((r) => r.npi);
+  const db = bookmarksDb([{ filter_fingerprint: fingerprint(other), seen_npis: otherSeen }]);
+  const result = await searchCompanies(dmedesk, db, { ...baseCriteria, limit: 20 }, { userId: 'user-1' });
+  assert.equal(result.companies[0].npi, table[30].npi, 'the 30 shown by the other search are skipped');
+  const savedSeen = db.saved.find(Boolean).seen_npis;
+  assert.ok(!savedSeen.includes(table[0].npi), "the other search's leads are not copied into this bookmark");
+  assert.ok(savedSeen.includes(table[30].npi));
+
+  const reset = await searchCompanies(dmedesk, bookmarksDb([{ filter_fingerprint: fingerprint(other), seen_npis: otherSeen }]),
+    { ...baseCriteria, limit: 20 }, { userId: 'user-1', resetProgress: true });
+  assert.equal(reset.companies[0].npi, table[0].npi, 'reset still shows everything again');
+});
+
+test('another state or specialty keeps its own seen list', async () => {
+  const otherState = { ...baseCriteria, states: ['GA'] };
+  const db = bookmarksDb([{ filter_fingerprint: fingerprint(otherState), seen_npis: table.slice(0, 30).map((r) => r.npi) }]);
+  const result = await searchCompanies(dmedesk, db, { ...baseCriteria, limit: 20 }, { userId: 'user-1' });
+  assert.equal(result.companies[0].npi, table[0].npi);
 });

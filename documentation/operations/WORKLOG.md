@@ -1,5 +1,90 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-02 — Database ~300 MB over the free limit: November NPPES staging never cleared (sql/060, written, not run)
+
+### Objective
+
+Supabase reports the database about 300 MB over the 500 MB free limit. Find the cause and fix it.
+
+### Actions Completed
+
+- The Supabase connector in this session is linked to a different project ("saleooperations"), so sizes could not be measured with SQL.
+  Measured estimated row counts read-only through the app's API (`scripts/.env`, project pcvyrkisvvtiteoiuplg) instead.
+- Big tables are about where they were on 2026-10-19 (npi_records 277,927; npi_identity_keys 266,318; provider_field_history 30,325; lead_group_members 64,157).
+  The exception is `nppes_refresh_staging`: about 628,000 rows. All of them belong to the two November runs, both `applied`:
+  6f5e816c "2026-11-02-full" (~271k) and 022e8c41 "2026-11-09-deactivation" (~357k).
+  In September this table held 223 MB of data plus 33 MB of index for 387k rows, so it is the likely cause of the overage (not measured in MB this time).
+  Only the loader reads the table, and an applied run never reads its staging rows again. The planned auto-purge from September was never built.
+- `sql/060_clear_applied_staging.sql`: `clear_applied_nppes_staging()` truncates the table when every row belongs to an applied run (gives the space back at once).
+  Otherwise it deletes only the applied runs' rows.
+- `scripts/nppes_ingest/apply.py`: `run_apply` calls it after the apply and the lead sync. Without sql/060 it logs and carries on.
+  Tests: 1 added, 2 updated; `python -m unittest discover -s scripts/tests -t scripts` 91 OK.
+- sql/059 (lead_shown, ~15 MB) should be run only after 060 has freed the space.
+
+### Database / System Result
+
+None yet: read-only counts only. sql/060 has not been run.
+
+### Safety Status
+
+Removes only staging rows of `applied` runs. npi_records, history, leads, claims and audit tables are untouched. Not reversible, but the rows are re-creatable from the November source files still on disk.
+If the database is still over 500 MB afterwards, the 2026-10-19 notes list VACUUM FULL on npi_records / npi_identity_keys / lead_group_members (~60 MB, exclusive lock) as the next step.
+
+### Update 2026-12-02 — sql/060 run; Medicare staging added (sql/061, written, not run)
+
+- The user ran sql/060 and `clear_applied_nppes_staging()`; NPPES staging is now empty (checked read-only).
+- The user reported 824 MB. Their table-size listing (top 15 tables, ~556 MB in all) suggests that figure was from before the cleanup, but this was not confirmed.
+  Largest remaining: npi_records 262 MB (119 data / 143 indexes), npi_identity_keys 75, lead_group_members 52, registry_match_candidates 41, identity_match_decisions 37, lead_groups 32.
+- Suggested next (user to run, one statement at a time): `vacuum full analyze` on npi_records, npi_identity_keys and lead_group_members. Search can't read npi_records while it runs.
+- `sql/061_clear_applied_medicare_staging.sql`: the same cleanup function also frees `medicare_refresh_staging` (~60k rows, 8.7 MB from the applied November run ffabc149).
+  `apply_medicare_refresh` reads only the staging rows of the run it applies, so an applied run's rows are not needed.
+  `scripts/nppes_ingest/medicare.py` calls it after `--apply` and `--apply-run`. Tests updated; 91 OK.
+
+**Database / System Result.** sql/060 run by the user. sql/061 not yet run.
+
+**Safety Status.** Removes only staging rows of `applied` runs; Medicare data in `npi_cms_enrichment` is untouched.
+
+## 2026-12-02 — Prospect showed the same leads again after a filter change (Worker, not deployed)
+
+### Objective
+
+Reps reported seeing the same leads over and over.
+
+### Actions Completed
+
+- Cause: each search bookmark (`search_progress`, one per exact filter fingerprint) keeps its own "already shown" list.
+  Changing years, exclude keywords, name text, sort, quality filters or source started an empty list, so the same unclaimed leads came back.
+- Read-only audit of 1,948 bookmarks: 38-53% of each active rep's distinct shown leads had been shown under two or more bookmarks
+  (Nora 26,001 of 56,998; Selene 9,629 of 21,964; Jasmine 3,001 of 5,697).
+  Biggest driver: the years filter (~89k repeated leads across same-state/specialty bookmark pairs), then exclude keywords (~17.5k when alone).
+  The 4,000-NPI cap was not hit anywhere.
+- Fix: `searchProgressRepo.getSeenElsewhere()` reads the rep's other bookmarks with the same states and specialties (one `like` query on the fingerprint, re-checked in JS).
+  `companyService.searchCompanies` skips those leads. They are not copied into the current bookmark. Reset still shows everything.
+  Different states or specialties still keep separate lists; covering those would need a per-rep seen table (migration).
+- Not changed: the search insights "left" count still uses only the current bookmark's seen list.
+- Tests: 2 added in `worker/test/searchFlow.test.js`; 447/447 pass.
+
+### Database / System Result
+
+Read-only SELECTs only. No schema or data change.
+
+### Safety Status
+
+Read path only; ownership and claim rules unchanged. Needs a Worker deploy and a manual browser check: run a search, change only the year or a keyword, search again, and confirm the first results are new.
+
+### Update 2026-12-02 — one shown list per rep (sql/059, written, not run) and the "left for you" count
+
+- `sql/059_lead_shown.sql`: table `lead_shown (user_id, npi, first_shown_at)`, backfilled from every `search_progress.seen_npis`.
+  Functions `lead_shown_among`, `record_leads_shown` and `search_insights_for_user` ("left" also leaves out `lead_shown`). The old `search_insights` is left as it was.
+- Worker: new `worker/src/repos/leadShownRepo.js`. Search skips any lead in `lead_shown` (any states, specialties or filters; one RPC per round) and records the leads it shows (one RPC per search).
+  Without sql/059 it falls back to the same-states-and-specialties bookmark lookup above. Reset still shows everything (and records it).
+  `searchInsights.getInsights` (and its loosening suggestions) calls `search_insights_for_user`, falling back to `search_insights` when it is missing.
+- Tests: 3 more (449/449 pass).
+
+**Database / System Result.** None yet: sql/059 has not been run. Expect about 110k rows (~15 MB) from the backfill.
+
+**Safety Status.** Additive table and functions; nothing dropped or rewritten; no lead, claim or audit data. Rollback: drop the three functions and the table, and the Worker falls back by itself.
+
 ## 2026-12-02 — Merged all eligible duplicates in Leads and All providers (script, production)
 
 ### Objective

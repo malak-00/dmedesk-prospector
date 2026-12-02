@@ -169,7 +169,8 @@ class MedicareRunTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             client = FakeClient()
             run_medicare_refresh(self._options(tmp, apply=True), client, fetch_json=FakeCms(make_rows()), log=quiet)
-            self.assertEqual(client.rpcs, [("apply_medicare_refresh", {"p_run_id": "run-1"})])
+            # The applied run's staging rows are freed afterwards (sql/060-061).
+            self.assertEqual(client.rpcs, [("apply_medicare_refresh", {"p_run_id": "run-1"}), ("clear_applied_nppes_staging", {})])
 
     def test_same_content_gives_same_checksum(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -258,7 +259,7 @@ class MedicareRunCommandTests(unittest.TestCase):
     def test_apply_run_applies_without_downloading(self):
         client = FakeClient()
         self.assertEqual(self._run(["--apply-run", "run-9"], client), 0)
-        self.assertEqual(client.rpcs, [("apply_medicare_refresh", {"p_run_id": "run-9"})])
+        self.assertEqual(client.rpcs, [("apply_medicare_refresh", {"p_run_id": "run-9"}), ("clear_applied_nppes_staging", {})])
         self.assertEqual(client.staged, [])
 
     def test_abort_run_needs_a_reason(self):

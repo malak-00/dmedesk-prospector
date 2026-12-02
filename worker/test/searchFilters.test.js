@@ -189,6 +189,17 @@ test('insights: counts, and suggestions only when nothing is left', async () => 
   assert.equal(calls.filter((c) => c.name === 'search_insights').length, 1); // no extra work when there is something left
 });
 
+test('insights: "left for you" is counted per rep once sql/059 is installed', async () => {
+  const calls = [];
+  const installed = fakeSupabase({
+    search_insights_for_user: async () => ({ data: { matched: 412, unclaimed: 137, left: 40, cap: 5000 }, error: null }),
+  }, calls);
+  const result = await getInsights(installed, 'user-059', { states: ['FL'], city: 'Tampa' });
+  assert.equal(result.left, 40);
+  assert.equal(calls[0].args.p_user, 'user-059');
+  assert.equal(calls.filter((c) => c.name === 'search_insights').length, 0, 'the old count is not needed');
+});
+
 test('insights: an empty search gets the best ways to loosen it', async () => {
   const empty = fakeSupabase({
     search_insights: async ({ p_criteria }) => {

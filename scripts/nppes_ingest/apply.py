@@ -183,4 +183,25 @@ def run_apply(
 
     if sync_leads:
         result.lead_sync = run_lead_sync(client, run_id, log=log)
+    clear_applied_staging(client, log=log)
     return result
+
+
+def clear_applied_staging(client: Any, *, log: Callable[[str], None] = print) -> dict[str, Any] | None:
+    """Free the staging rows of applied runs (sql/060); an applied run never reads them again.
+
+    Left out of the database, they kept the project hundreds of MB over its size limit.
+    Never fails the apply: a database without sql/060, or an error, is reported and skipped.
+    """
+    try:
+        cleared = client.rpc("clear_applied_nppes_staging", {})
+    except Exception as err:
+        if _is_missing_function(err):
+            log("Staging rows were left in place: run sql/060_clear_applied_staging.sql to free that space.")
+        else:
+            log(f"Could not clear applied staging rows (the apply itself is done): {err}")
+        return None
+    if isinstance(cleared, dict):
+        log(f"Freed staging: {int(cleared.get('removed') or 0):,} rows of applied runs removed ({cleared.get('mode')}).")
+        return cleared
+    return None

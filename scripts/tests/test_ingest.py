@@ -506,6 +506,8 @@ class FakeApplyClient:
             return {"shard": params["p_shard"], "pairs": 0, "big_buckets": 0}
         if function == "finish_registry_match_build":
             return {"pairs": 0, "new_pairs": 0, "removed_pairs": 0, "big_buckets": 0}
+        if function == "clear_applied_nppes_staging":
+            return {"mode": "truncate", "removed": 3, "kept": 0}
         raise AssertionError(function)
 
 
@@ -601,7 +603,26 @@ class ApplyRunTests(unittest.TestCase):
         self.assertEqual([call[0] for call in client.calls], [
             "apply_nppes_refresh_batch", "apply_nppes_refresh_batch",
             "finish_nppes_apply", "apply_provider_changes_to_leads",
+            "clear_applied_nppes_staging",
         ])
+
+    def test_staging_is_freed_after_apply_and_a_missing_sql_060_does_not_fail_it(self) -> None:
+        from nppes_ingest.apply import run_apply
+
+        class NoSql060(FakeApplyClient):
+            def rpc(self, function: str, params=None):
+                if function == "clear_applied_nppes_staging":
+                    raise RuntimeError("PGRST202: Could not find the function public.clear_applied_nppes_staging")
+                return super().rpc(function, params)
+
+        messages: list[str] = []
+        result = run_apply(NoSql060([{"processed": 1, "remaining": 0}]), "run-1", log=messages.append)
+        self.assertEqual(result.finish, {"status": "applied"})
+        self.assertTrue(any("sql/060" in m for m in messages), messages)
+
+        messages.clear()
+        run_apply(FakeApplyClient([{"processed": 1, "remaining": 0}]), "run-1", log=messages.append)
+        self.assertTrue(any("Freed staging: 3 rows" in m for m in messages), messages)
 
     def test_unexpected_response_and_batch_cap(self) -> None:
         from nppes_ingest.apply import run_apply
@@ -653,8 +674,10 @@ class LeadSyncTests(unittest.TestCase):
         result = run_apply(client, "run-1", batch_size=10, log=quiet)
         self.assertEqual(result.lead_sync, {"processed": 3, "leads_updated": 3, "alerts": 1})
         # The sync runs only once npi_records is up to date.
-        self.assertEqual(client.calls[-3][0], "finish_nppes_apply")
-        self.assertEqual(client.calls[-1][0], "apply_provider_changes_to_leads")
+        self.assertEqual(client.calls[-4][0], "finish_nppes_apply")
+        self.assertEqual(client.calls[-2][0], "apply_provider_changes_to_leads")
+        # Staging is freed only after everything that could still need it.
+        self.assertEqual(client.calls[-1][0], "clear_applied_nppes_staging")
 
     def test_sync_can_be_skipped(self) -> None:
         from nppes_ingest.apply import run_apply

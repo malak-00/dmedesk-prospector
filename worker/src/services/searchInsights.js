@@ -101,17 +101,29 @@ export async function getInsights(supabase, userId, criteria) {
   const cacheKey = `${userId}|${seen.length}|${JSON.stringify(toFilterPayload(criteria, { collapsed: true }))}`;
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < INSIGHTS_CACHE_MS) return hit.value;
-  const value = await computeInsights(supabase, criteria, seen);
+  const value = await computeInsights(supabase, criteria, seen, userId);
   if (cache.size >= INSIGHTS_CACHE_MAX) cache.delete(cache.keys().next().value);
   cache.set(cacheKey, { at: Date.now(), value });
   return value;
 }
 
-async function computeInsights(supabase, criteria, seen) {
-  const base = shapeInsights(await callRpc(supabase, "search_insights", {
-    p_criteria: toFilterPayload(criteria, { collapsed: true }),
-    p_seen: seen,
-  }));
+// "Left for you" leaves out every lead this rep has been shown by any search
+// (sql/059), not just this bookmark's list. Without sql/059 it counts as before.
+async function countInsights(supabase, criteria, seen, userId) {
+  const p_criteria = toFilterPayload(criteria, { collapsed: true });
+  if (userId) {
+    const { data, error } = await supabase.rpc("search_insights_for_user", { p_criteria, p_user: userId, p_seen: seen });
+    if (!error) return shapeInsights(data);
+    if (!isMissingFunction(error)) {
+      if (isTimeout(error)) throw httpError(503, "Counting this search took too long. Narrow it down or try again in a moment.");
+      throw httpError(502, `search_insights_for_user failed: ${error.message}`);
+    }
+  }
+  return shapeInsights(await callRpc(supabase, "search_insights", { p_criteria, p_seen: seen }));
+}
+
+async function computeInsights(supabase, criteria, seen, userId) {
+  const base = await countInsights(supabase, criteria, seen, userId);
 
   // Nothing here (or nothing left for you): work out what would help.
   let suggestions = [];
@@ -123,10 +135,7 @@ async function computeInsights(supabase, criteria, seen) {
     for (const variant of relaxedVariants(criteria).slice(0, MAX_RELAXATIONS_TRIED)) {
       if (found.length >= SUGGESTIONS_SHOWN) break;
       try {
-        const raw = shapeInsights(await callRpc(supabase, "search_insights", {
-          p_criteria: toFilterPayload(variant.criteria, { collapsed: true }),
-          p_seen: seen,
-        }));
+        const raw = await countInsights(supabase, variant.criteria, seen, userId);
         if (raw.left > 0) found.push({ key: variant.key, label: variant.label, matched: raw.matched, unclaimed: raw.unclaimed, left: raw.left, capped: raw.capped.left });
       } catch {
         // a suggestion that fails to count is simply not offered

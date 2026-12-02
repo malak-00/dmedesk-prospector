@@ -50,6 +50,9 @@ Required manual sequence:
 055_suggestion_done.sql           (done_at / done_by on suggestions, so an admin can mark a suggestion done)
 057_claim_others_set_based.sql  (claim_leads: other reps' leads keyed in one pass; ONLY after sql/audit_claim_cost.sql shows 0 differences)
 058_advent_calendar.sql          (December advent calendar: opened doors and the look each person wears; two new tables, nothing existing touched)
+059_lead_shown.sql               (one "already shown" list per rep: lead_shown table, backfilled from search_progress; per-rep "left for you")
+060_clear_applied_staging.sql    (frees NPPES staging rows of applied runs; then run: select public.clear_applied_nppes_staging();)
+061_clear_applied_medicare_staging.sql (same cleanup also frees medicare_refresh_staging; run after 060, then the same select)
 ```
 
 **Outstanding: `017` and `018`.** The bundle described next always holds
@@ -126,6 +129,9 @@ in `003`); save their output with the run.
 | `055_suggestion_done.sql` | Adds nullable `done_at` and `done_by` to `suggestions`. Existing rows stay open; nothing dropped; rerun-safe | **Not yet run. Admin still lists suggestions, but "Mark done" says this file is needed** |
 | `057_claim_others_set_based.sql` | Patches the LIVE `claim_leads()` in place: step 3's per-lead `identity_candidate_keys()` call becomes one set-based pass with the same inputs and key functions. Stops with an error and changes nothing if the live text is not the sql/014 text. **Run `sql/audit_claim_cost.sql` first; query 4 must show 0 and 0** | **Not yet run. Claims keep timing out roughly half the time** |
 | `058_advent_calendar.sql` | Creates `advent_doors` (one row per person per opened door) and `advent_people` (worn look and small jumper/cocoa design per person per year), RLS on, no grants to anon/authenticated. Nothing existing changed; rerun-safe | **Not yet run. The calendar shows on Today, but opening a door says this file is needed** |
+| `059_lead_shown.sql` | Creates `lead_shown (user_id, npi, first_shown_at)`, RLS on, backfilled from every `search_progress.seen_npis` (~110k rows, ~15 MB); adds `lead_shown_among`, `record_leads_shown`, `search_insights_for_user`. Nothing existing changed; rerun-safe | **Not yet run. Search skips only same-states-and-specialties repeats until it is. Run after 060 (database is over its size limit)** |
+| `060_clear_applied_staging.sql` | Adds `clear_applied_nppes_staging()`: TRUNCATEs `nppes_refresh_staging` when every row belongs to an `applied` run, otherwise deletes only applied runs' rows. The loader calls it after each apply. Then run `select public.clear_applied_nppes_staging();` once | **Run 2026-12-02 by the user; NPPES staging now empty** |
+| `061_clear_applied_medicare_staging.sql` | Replaces `clear_applied_nppes_staging()` so it applies the same rule to `medicare_refresh_staging` (truncate when every row belongs to an applied run, else delete only applied runs' rows). Same name and grants; the Medicare loader now calls it too. Then run `select public.clear_applied_nppes_staging();` once | **Not yet run. ~60k rows (8.7 MB) of the applied November Medicare run are still held** |
 
 ## Notes on individual files
 

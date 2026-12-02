@@ -98,6 +98,46 @@ export async function getProgress(supabase, userId, criteria) {
   }
 }
 
+// Leads this rep was already shown by their OTHER bookmarks for the same states
+// and specialties (a different year, keyword list, name text, sort, quality
+// filter or source). Each fingerprint keeps its own "seen" list, so without this
+// changing any one of those filters showed the same unclaimed leads again
+// (2026-12-02: about 40-50% of each rep's shown leads had been shown twice).
+// Only skipped, never saved into this bookmark. Never throws.
+export async function getSeenElsewhere(supabase, userId, criteria) {
+  if (!userId) return [];
+  try {
+    const ownFp = fingerprint(criteria);
+    const own = JSON.parse(ownFp);
+    const scope = (fp) => JSON.stringify([fp.states, fp.taxonomies]);
+    // states and taxonomies sit next to each other in every fingerprint.
+    const fragment = `"states":${JSON.stringify(own.states)},"taxonomies":${JSON.stringify(own.taxonomies)}`;
+    const pattern = "%" + fragment.replace(/[\\%_*]/g, (c) => "\\" + c) + "%";
+    const { data, error } = await supabase
+      .from("search_progress")
+      .select("filter_fingerprint, seen_npis")
+      .eq("user_id", userId)
+      .like("filter_fingerprint", pattern);
+    if (error || !Array.isArray(data)) return [];
+    const seen = new Set();
+    for (const row of data) {
+      if (row.filter_fingerprint === ownFp) continue;
+      let fp;
+      try {
+        fp = JSON.parse(row.filter_fingerprint);
+      } catch {
+        continue;
+      }
+      if (scope(fp) !== scope(own)) continue;
+      for (const npi of row.seen_npis || []) seen.add(String(npi));
+    }
+    return [...seen];
+  } catch (err) {
+    console.log("[searchProgressRepo] getSeenElsewhere failed: " + err.message);
+    return [];
+  }
+}
+
 export async function saveProgress(supabase, userId, criteria, variantSkips, seenNpis) {
   if (!userId) return;
   try {

@@ -29,6 +29,7 @@ import { enumerationDatesFor } from "../repos/enumerationRepo.js";
 import { attachCallRecords } from "../repos/callLogRepo.js";
 import * as leadsRepo from "../repos/leadsRepo.js";
 import * as searchProgressRepo from "../repos/searchProgressRepo.js";
+import * as leadShownRepo from "../repos/leadShownRepo.js";
 import * as ProviderSource from "./providerSource.js";
 import * as taxonomiesRepo from "../repos/taxonomiesRepo.js";
 import { isLookup, usesAdvancedSearch } from "../lib/searchFilters.js";
@@ -356,6 +357,29 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
   let excludedAsClaimed = 0;
   const seenNpis = {};
   (criteria.excludeNpis || []).forEach((npi) => (seenNpis[String(npi)] = true));
+  // Shown to this rep by any other search (sql/059 lead_shown): skipped, but not
+  // saved into this bookmark. Without sql/059, the rep's other bookmarks for the
+  // same states and specialties stand in for it.
+  const seenElsewhere = new Set();
+  const alreadySeen = (npi) => Object.prototype.hasOwnProperty.call(seenNpis, String(npi)) || seenElsewhere.has(String(npi));
+  const skipShown = Boolean(criteria.skipShown && userId);
+  let shownTable = skipShown;
+  let fallbackLoaded = false;
+  const loadShownAmong = async (npis) => {
+    if (!skipShown) return;
+    if (shownTable) {
+      const shown = await leadShownRepo.shownAmong(supabase, userId, npis);
+      if (shown) {
+        shown.forEach((npi) => seenElsewhere.add(npi));
+        return;
+      }
+      shownTable = false;
+    }
+    if (!fallbackLoaded) {
+      fallbackLoaded = true;
+      (await searchProgressRepo.getSeenElsewhere(supabase, userId, criteria)).forEach((npi) => seenElsewhere.add(String(npi)));
+    }
+  };
 
   let variantSkips = Object.assign({}, criteria.variantSkips || {});
   let fetchesUsed = 0;
@@ -426,18 +450,19 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
     for (const pr of pageResults) {
       if (!pr.ok) continue;
       for (const provider of pr.result.results) {
-        if (provider.npi && !Object.prototype.hasOwnProperty.call(seenNpis, String(provider.npi))) {
+        if (provider.npi && !alreadySeen(provider.npi)) {
           candidateNpis.push(provider.npi);
         }
       }
     }
-    const claimedThisRound = await getClaimedNpisAmongSafe(supabase, candidateNpis);
+    await loadShownAmong(candidateNpis);
+    const claimedThisRound = await getClaimedNpisAmongSafe(supabase, candidateNpis.filter((npi) => !seenElsewhere.has(String(npi))));
     const unclaimedProviders = [];
     for (const pr of pageResults) {
       if (!pr.ok) continue;
       for (const provider of pr.result.results) {
         const npi = provider.npi && String(provider.npi);
-        if (npi && !claimedThisRound.has(npi) && !Object.prototype.hasOwnProperty.call(seenNpis, npi)) unclaimedProviders.push(provider);
+        if (npi && !claimedThisRound.has(npi) && !alreadySeen(npi)) unclaimedProviders.push(provider);
       }
     }
     const ownedThisRound = await getOwnedGroupNpisAmongSafe(supabase, userId, unclaimedProviders);
@@ -475,7 +500,7 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
           if (acceptedCount() >= desiredLimit) break;
           if (acceptedCount() - acceptedBeforeThisTurn >= roundQuota) break;
           const provider = results[consumed];
-          if (provider.npi && Object.prototype.hasOwnProperty.call(seenNpis, String(provider.npi))) continue;
+          if (provider.npi && alreadySeen(provider.npi)) continue;
 
           const isClaimed = provider.npi && (claimedThisRound.has(String(provider.npi)) || ownedThisRound.has(String(provider.npi)));
           if (isClaimed) {
@@ -514,6 +539,7 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
     allVariantsExhausted: variantExhausted.every(Boolean),
     searchErrors,
     allSeenNpis: Object.keys(seenNpis),
+    shownNpis: fresh.map((provider) => String(provider.npi)).filter(Boolean),
     rejectedVariants,
   };
 }
@@ -561,7 +587,12 @@ export async function searchCompanies(config, supabase, criteria = {}, options =
     }
   }
 
+  // Leads this rep was already shown by any other search are skipped too (not
+  // after a reset, which shows everything again).
+  if (trackProgress && !resetProgress) effectiveCriteria = Object.assign({}, effectiveCriteria, { skipShown: true });
+
   const fetchResult = await fetchFreshProviders(config, supabase, effectiveCriteria, desiredLimit, options.userId);
+  if (trackProgress) await leadShownRepo.recordShown(supabase, options.userId, fetchResult.shownNpis);
   const totalScanned = fetchResult.totalScanned;
   const excludedAsClaimed = fetchResult.excludedAsClaimed;
   let companies = fetchResult.companies;
