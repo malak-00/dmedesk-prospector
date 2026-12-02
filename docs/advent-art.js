@@ -229,14 +229,14 @@
         const hearts = [[290, 300, 16, 0], [320, 284, 12, 0.7], [264, 286, 11, 1.3]].map(([x, y, s, d]) => `<image class="xm-pm-heart" style="animation-delay:${(3.9 + d).toFixed(1)}s" href="${M}heart.webp" x="${x}" y="${y}" width="${s}" height="${s}"/>`).join("");
         return `<clipPath id="pmBox"><rect x="46" y="200" width="160" height="190"/></clipPath>
           <ellipse cx="257" cy="464" rx="58" ry="6" fill="#000" fill-opacity="0.22"/><ellipse cx="123" cy="465" rx="56" ry="6" fill="#000" fill-opacity="0.25"/>
-          <g class="xm-pm-curious" opacity="0"><image href="${charImg(ch, "morning-curious")}" x="192" y="290" width="130" height="175" preserveAspectRatio="xMidYMax meet"/></g>
+          <g class="xm-pm-curious" opacity="0"><image href="${charImg(ch, "morning-curious")}?v=2" x="192" y="290" width="130" height="175" preserveAspectRatio="xMidYMax meet"/></g>
           <g class="xm-pm-box"><image href="${M}box.webp" x="68" y="371" width="110" height="94" preserveAspectRatio="xMidYMax meet"/></g>
           <g clip-path="url(#pmBox)"><g class="xm-pm-tissue"><image href="${M}tissue.webp" x="80" y="342" width="86" height="62"/></g>
-            <g class="xm-pm-peek" opacity="0"><image href="${charImg(ch, "pet")}" x="87" y="314" width="72" height="86" preserveAspectRatio="xMidYMax meet"/></g></g>
+            <g class="xm-pm-peek" opacity="0"><image href="${charImg(ch, "pet")}?v=2" x="87" y="314" width="72" height="86" preserveAspectRatio="xMidYMax meet"/></g></g>
           <g transform="translate(66 450)"><g class="xm-pm-lid"><g transform="rotate(-14) scale(0.8)"><image href="${M}lid.webp" x="-55" y="-40" width="110" height="81"/></g></g></g>
           ${pop}
-          <g class="xm-pm-hug"><image href="${charImg(ch, "morning-hug")}" x="192" y="290" width="130" height="175" preserveAspectRatio="xMidYMax meet"/>
-            <g class="xm-pm-held"><image href="${charImg(ch, "pet")}" x="227" y="346" width="60" height="66" preserveAspectRatio="xMidYMax meet"/></g></g>
+          <g class="xm-pm-hug"><image href="${charImg(ch, "morning-hug")}?v=2" x="192" y="290" width="130" height="175" preserveAspectRatio="xMidYMax meet"/>
+            <g class="xm-pm-held"><image href="${charImg(ch, "pet")}?v=2" x="227" y="346" width="60" height="66" preserveAspectRatio="xMidYMax meet"/></g></g>
           ${hearts}`;
       })() : "";
       const morningPile = gift(G, 152, 412, 34) + gift(P, 252, 414, 38, 250) + gift(P, 364, 462, 44) + gift(G, 330, 466, 26, 250);
