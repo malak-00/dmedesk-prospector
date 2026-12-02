@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POOL, FINALES, calendarDay, presentFor, monthFor, teamPlace, unlockedLooks, cleanDesign } from '../src/lib/advent.js';
-import { getMonth, openDoor, wear, saveDesign } from '../src/repos/adventRepo.js';
+import { getMonth, openDoor, wear, saveDesign, saveScore } from '../src/repos/adventRepo.js';
 import { variantFor } from '../src/lib/advent.js';
 const presentForVariant = (id) => variantFor(id, 2026, 'santa');
 
@@ -179,4 +179,17 @@ test('the special edition gingerbread is a present: once opened it can be worn',
   const days = Array.from({ length: 31 }, (_, i) => presentFor('x', 0, 2026, i + 1).key);
   assert.ok(POOL.some((p) => p.key === 'gingerbread-me' && p.kind === 'special'));
   assert.equal(new Set(days).size, 31);
+});
+
+test('game scores: only for an opened game, 1 to 3 stars, only the best is kept, and the team sees them', async () => {
+  const db = fakeDb({ doors: [{ user_id: 'a', year: 2026, day: 1, item_key: 'catch', variant: 0, opened_at: 'x' }] });
+  await assert.rejects(saveScore(db, { id: 'a' }, { key: 'snowball', stars: 2, today: '2026-12-03' }, DEC3), /Open that present first/);
+  await assert.rejects(saveScore(db, { id: 'a' }, { key: 'santa', stars: 2, today: '2026-12-03' }, DEC3), /isn't a game/);
+  await assert.rejects(saveScore(db, { id: 'a' }, { key: 'catch', stars: 4, today: '2026-12-03' }, DEC3), /1 to 3/);
+  await saveScore(db, { id: 'a' }, { key: 'catch', stars: 2, today: '2026-12-03' }, DEC3);
+  await saveScore(db, { id: 'a' }, { key: 'catch', stars: 1, today: '2026-12-03' }, new Date('2026-12-03T13:00:00Z'));
+  await saveDesign(db, { id: 'a' }, { cocoa: { mug: 'red' }, today: '2026-12-03' }, DEC3);
+  const seen = await getMonth(db, { id: 'b' }, { day: '2026-12-03' }, DEC3);
+  assert.deepEqual(seen.team[0].design.scores, { catch: { s: 2, at: DEC3.toISOString() } });
+  assert.equal(seen.team[0].design.cocoa.mug, 'red');
 });

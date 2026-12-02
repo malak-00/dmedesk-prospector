@@ -165,4 +165,14 @@ export function cleanDesign(input = {}) {
   return out;
 }
 
+// The games' best scores for the team leaderboard: stars out of 3 for a game behind a door the person opened.
+export const GAME_KEYS = new Set(POOL.filter((p) => p.kind === "game").map((p) => p.key));
+export function cleanScore(input = {}) {
+  const key = String(input.key || "");
+  const stars = Number(input.stars);
+  if (!GAME_KEYS.has(key)) throw Object.assign(new Error("That isn't a game"), { status: 400 });
+  if (!Number.isInteger(stars) || stars < 1 || stars > 3) throw Object.assign(new Error("Stars are 1 to 3"), { status: 400 });
+  return { key, stars };
+}
+
 export const LIMITS = { SWEATERS, MUGS, TOPPINGS, MAX_TOPPINGS };

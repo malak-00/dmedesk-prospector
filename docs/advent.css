@@ -289,6 +289,24 @@
 @keyframes xm-pet-hop { 0% { transform: none; } 30% { transform: translateY(-18px) scale(0.96, 1.05); } 55% { transform: none; } 70% { transform: scale(1.08, 0.9); } 100% { transform: none; } }
 @keyframes xm-pet-heart { 0% { opacity: 0; transform: translateY(0) scale(0.5); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -46px) scale(1.1); } }
 @media (max-width: 520px) { .xm-pet { right: 76px; width: 54px; height: 60px; } }
+/* The pet naps when Caro naps, spins when she cheers, and has a treat to eat once a day. */
+.xm-pet.is-spin img:first-child { animation: xm-pet-spin 0.9s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.xm-pet.is-eat img:first-child { animation: xm-pet-eat 0.7s ease-in-out; }
+.xm-pet.is-asleep img:first-child { animation: xm-pet-sleep 4.5s ease-in-out infinite; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25)) saturate(0.85) brightness(0.92); }
+.xm-pet-zz { position: absolute; right: -4px; top: -10px; display: none; font: 700 13px/1 Georgia, serif; color: #4a5c8a; pointer-events: none; }
+.xm-pet-zz b, .xm-pet-zz i { font-style: normal; font-weight: 700; }
+.xm-pet.is-asleep .xm-pet-zz { display: block; }
+.xm-pet-zz, .xm-pet-zz b, .xm-pet-zz i { animation: xm-pet-zz 2.4s ease-out infinite; }
+.xm-pet-zz b { display: inline-block; font-size: 11px; animation-delay: 0.6s; }
+.xm-pet-zz i { display: inline-block; font-size: 9px; animation-delay: 1.2s; }
+.xm-pet-treat { position: absolute; left: 50%; top: -24px; width: 26px; height: 26px; margin-left: -13px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); animation: xm-pet-treat 1.6s ease-in-out infinite; }
+.xm-pet-treat.is-eaten { animation: xm-pet-eaten 0.45s ease-in forwards; }
+@keyframes xm-pet-spin { 0% { transform: none; } 35% { transform: translateY(-22px) rotate(-180deg) scale(1.05); } 70% { transform: translateY(-4px) rotate(-360deg); } 85% { transform: scale(1.08, 0.9); } 100% { transform: none; } }
+@keyframes xm-pet-eat { 0%, 100% { transform: none; } 25%, 75% { transform: rotate(-5deg) scale(1.03, 0.97); } 50% { transform: rotate(4deg) scale(0.98, 1.03); } }
+@keyframes xm-pet-sleep { 0%, 100% { transform: scale(1, 0.95); } 50% { transform: scale(1.02, 0.92); } }
+@keyframes xm-pet-zz { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
+@keyframes xm-pet-treat { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-5px) rotate(6deg); } }
+@keyframes xm-pet-eaten { to { opacity: 0; transform: translateY(26px) scale(0.3); } }
 @keyframes xm-cm-banner { from { opacity: 0; transform: translateY(24px) scale(0.85); } to { opacity: 1; transform: none; } }
 
 /* the team tree: the cosy room lit up, everyone hanging on the tree as a bauble */
@@ -297,6 +315,9 @@
 .xm-tt2-b { cursor: pointer; animation: xm-tg-swing 3.4s ease-in-out infinite; outline: none; }
 .xm-tt2-b:focus-visible { filter: drop-shadow(0 0 4px #fff); }
 .xm-tt2-b.is-tap { animation: xm-tt2-tap 1.7s ease-out; }
+.xm-tt2-pet { animation: xm-tt2-pet 3.6s ease-in-out infinite; }
+.xm-tt2-pet.is-tap { animation: xm-pet-hop 0.6s ease-out; }
+@keyframes xm-tt2-pet { 0%, 100% { transform: none; } 50% { transform: scale(1.03, 0.96); } }
 .xm-tt2-name { animation: xm-tg-pop 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both; transform-box: fill-box; transform-origin: 50% 0; }
 @keyframes xm-tt2-tap { 0% { transform: rotate(0); } 15% { transform: rotate(18deg); } 35% { transform: rotate(-14deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } 100% { transform: rotate(0); } }
 .xm-mugs { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
@@ -336,6 +357,7 @@
 .xm-pw2-pic:hover, .xm-pw2-pic:focus-visible { box-shadow: 0 10px 18px rgba(60, 30, 10, 0.4); z-index: 3; }
 .xm-pw2-pic.is-tap { animation: xm-pw2-wiggle 0.9s ease-out; }
 .xm-pw2-peg { position: absolute; left: 50%; top: -9px; width: 9px; height: 20px; margin-left: -4.5px; border-radius: 2px; background: linear-gradient(90deg, #c99a62, #e7c38f 50%, #b58650); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.xm-pw2-pet { position: absolute; right: -14px; bottom: 6px; width: 40%; max-width: 46px; z-index: 2; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); pointer-events: none; }
 .xm-pw2-photo { aspect-ratio: 1 / 1.05; display: grid; place-items: end center; overflow: hidden; border-radius: 2px; line-height: 0; }
 .xm-pw2-photo img { width: 92%; height: 92%; object-fit: contain; object-position: 50% 100%; }
 .xm-pw2-photo .xm-wearing { width: 86%; height: auto; align-self: center; }
@@ -732,10 +754,75 @@
   .xm-cs-giftbox .xm-cs-closed { opacity: 0; }
   .xm-cs-snow, .xm-cs-confetti, .xm-cs-spray, .xm-cs-puff, .xm-cs-trail, .xm-cs-sparks, .xm-cs-steam { display: none; }
   .xm-card-gift, .xm-box.is-today .xm-hang-img, .xm-box.is-today::after, .xm-lights-top, .xm-reward, .xm-flake, .xm-twinkle, .xm-bob, .xm-swing, .xm-steam, .xm-glow, .xm-burst,
-  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt2-b, .xm-pw2-pic, .xm-pw2-bulb, .xm-cm-beam, .xm-cm-star, .xm-cm-me, .xm-cm-banner, .xm-cm-dark, .xm-cm-night, .xm-cm-box, .xm-cm-conf, .xm-pm-curious, .xm-pm-box, .xm-pm-lid, .xm-pm-tissue, .xm-pm-peek, .xm-pm-hug, .xm-pm-held, .xm-pm-heart, .xm-g-sparkle i, .xm-pet img, .xm-pet-heart,.xm-recap-svg, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
+  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt2-b, .xm-pw2-pic, .xm-pw2-bulb, .xm-cm-beam, .xm-cm-star, .xm-cm-me, .xm-cm-banner, .xm-cm-dark, .xm-cm-night, .xm-cm-box, .xm-cm-conf, .xm-pm-curious, .xm-pm-box, .xm-pm-lid, .xm-pm-tissue, .xm-pm-peek, .xm-pm-hug, .xm-pm-held, .xm-pm-heart, .xm-g-sparkle i, .xm-pet img, .xm-pet-heart, .xm-pet-zz, .xm-pet-zz b, .xm-pet-zz i, .xm-pet-treat, .xm-tt2-pet,.xm-recap-svg, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
   .xm-breathe, .xm-peek2, .xm-fireglow2, .xm-glide, .xm-sledride, .xm-c2-full, .xm-c2-still, .xm-look-big, .xm-scene-wrap, .xm-today-img,
   .xm-prev-snowfall::after, .xm-prev-fireglow::after { animation: none !important; }
   .xm-snowlayer, .xm-frost-drips { display: none; }
   .xm-sledride { transform: translate(420px, 360px) scale(0.8); }
   .xm-glide { transform: translate(90px, 18px); }
 }
+
+/* Team stars: the top five on a game, on its intro and result screens. */
+.xm-board { margin: 14px auto 0; width: min(300px, 100%); box-sizing: border-box; padding: 10px 12px 8px; border-radius: 14px; background: linear-gradient(180deg, #fff8ec, #fdeedd); border: 1px solid #ecd3b0; box-shadow: 0 2px 6px rgba(120, 60, 20, 0.12); text-align: left; }
+.xm-board-title { font-weight: 800; font-size: 13px; color: #8a2b2f; letter-spacing: 0.02em; margin-bottom: 6px; text-align: center; }
+.xm-board ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.xm-board li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 10px; font-size: 13px; color: #4a2a1a; animation: xm-board-in 0.4s ease-out backwards; }
+.xm-board li:nth-child(2) { animation-delay: 0.06s; } .xm-board li:nth-child(3) { animation-delay: 0.12s; } .xm-board li:nth-child(4) { animation-delay: 0.18s; } .xm-board li:nth-child(5) { animation-delay: 0.24s; }
+.xm-board li.is-me { background: rgba(214, 47, 58, 0.1); font-weight: 700; }
+.xm-board-n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: #eadccb; color: #5a3a20; }
+.xm-board-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xm-board-stars { flex: none; color: #e0a91a; letter-spacing: 1px; }
+.xm-board-stars i { font-style: normal; color: #e6d8c4; }
+.xm-board .xm-muted { text-align: center; margin: 2px 0 4px; }
+@keyframes xm-board-in { from { opacity: 0; transform: translateX(-8px); } }
+@media (prefers-reduced-motion: reduce) { .xm-board li { animation: none; } }
+
+/* Snowball fight boss round: a giant Caro rises with a giant snowball, sways side to side; two hits beat her. */
+.xm-g-banner { position: absolute; inset: 0; z-index: 22; display: grid; place-content: center; gap: 4px; text-align: center; color: #fff; background: rgba(20, 40, 80, 0.45); pointer-events: none; animation: xm-g-banner 1.4s ease-out both; }
+.xm-g-banner b { font: 900 32px/1 Inter, system-ui, sans-serif; letter-spacing: 0.02em; text-shadow: 0 3px 0 #b02a32, 0 6px 14px rgba(0, 0, 0, 0.5); }
+.xm-g-banner span { font: 700 14px/1.2 Inter, system-ui, sans-serif; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.xm-g-boss { position: absolute; left: 0; right: 0; bottom: 0; height: 78%; z-index: 15; pointer-events: none; animation: xm-g-boss-rise 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.xm-g-boss-body { position: absolute; left: 50%; bottom: -6%; width: 46%; margin-left: -23%; pointer-events: auto; animation: xm-g-boss-sway 1.7s ease-in-out 0.6s infinite alternate; }
+.xm-g-boss-caro { width: 100%; display: block; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
+.xm-g-boss-ball { position: absolute; right: -24%; top: 8%; width: 52%; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3)); animation: xm-g-boss-wind 0.8s ease-in-out infinite alternate; }
+.xm-g-boss.is-hit .xm-g-boss-caro { animation: xm-g-boss-hit 0.4s ease-out; }
+.xm-g-boss.is-down .xm-g-boss-body { animation: xm-g-boss-down 0.9s ease-in forwards; }
+.xm-g-boss.is-throw .xm-g-boss-ball { animation: xm-g-boss-throw 0.45s ease-in forwards; }
+.xm-g-whiteout { position: absolute; inset: 0; z-index: 30; pointer-events: none; background: radial-gradient(circle at 50% 55%, #fff 40%, #e8f2fb); animation: xm-g-whiteout 1.2s ease-out both; }
+@keyframes xm-g-banner { 0% { opacity: 0; transform: scale(1.4); } 15% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes xm-g-boss-rise { from { transform: translateY(100%); } }
+@keyframes xm-g-boss-sway { from { transform: translateX(-38%) rotate(-3deg); } to { transform: translateX(38%) rotate(3deg); } }
+@keyframes xm-g-boss-wind { from { transform: rotate(-8deg); } to { transform: rotate(10deg) translateY(-6px); } }
+@keyframes xm-g-boss-hit { 0% { filter: brightness(2) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); transform: scale(0.95) rotate(-4deg); } 100% { transform: none; } }
+@keyframes xm-g-boss-down { 0% { transform: none; } 30% { transform: rotate(-10deg); } 100% { transform: translateY(110%) rotate(18deg); } }
+@keyframes xm-g-boss-throw { 0% { transform: none; } 100% { transform: translate(-60%, 60%) scale(5); opacity: 0.9; } }
+@keyframes xm-g-whiteout { from { opacity: 0; } 25% { opacity: 1; } to { opacity: 0.92; } }
+@media (prefers-reduced-motion: reduce) { .xm-g-boss, .xm-g-boss-body, .xm-g-boss-ball, .xm-g-banner { animation: none; } }
+
+/* A freshly opened door arrives wrapped: the paper tears down the middle and the halves fall away. */
+.xm-wrap { position: absolute; inset: 0; z-index: 8; border-radius: 20px; overflow: hidden; pointer-events: none; }
+.xm-wrap { --p1: #c8323a; --p2: #b52a32; --rb: #f6c945; --rb2: #ffe08a; }
+.xm-wrap.is-p1 { --p1: #2f7a4f; --p2: #276a43; --rb: #d62f3a; --rb2: #f0646c; }
+.xm-wrap.is-p2 { --p1: #2f5fa6; --p2: #284f8c; --rb: #e9eef5; --rb2: #ffffff; }
+.xm-wrap.is-p3 { --p1: #7a3c8f; --p2: #69327c; --rb: #f6c945; --rb2: #ffe08a; }
+.xm-wrap-l, .xm-wrap-r { position: absolute; inset: 0; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.25));
+  background:
+    linear-gradient(180deg, transparent calc(50% - 14px), var(--rb) calc(50% - 14px), var(--rb2) 50%, var(--rb) calc(50% + 14px), transparent calc(50% + 14px)),
+    radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 4px, transparent 5px) 0 0 / 44px 44px,
+    radial-gradient(circle, rgba(255, 255, 255, 0.45) 0 2.5px, transparent 3.5px) 22px 22px / 44px 44px,
+    repeating-linear-gradient(45deg, var(--p1) 0 22px, var(--p2) 22px 44px);
+  transition: transform 0.9s cubic-bezier(0.5, 0, 0.75, 0.4), opacity 0.9s ease-in; }
+.xm-wrap-l { clip-path: polygon(0 0, 52% 0, 47% 9%, 53% 18%, 46% 27%, 52% 36%, 47% 45%, 54% 54%, 46% 63%, 52% 72%, 47% 81%, 53% 90%, 49% 100%, 0 100%); }
+.xm-wrap-r { clip-path: polygon(52% 0, 100% 0, 100% 100%, 49% 100%, 53% 90%, 47% 81%, 52% 72%, 46% 63%, 54% 54%, 47% 45%, 52% 36%, 46% 27%, 53% 18%, 47% 9%); }
+.xm-wrap-bow { position: absolute; left: 50%; top: 50%; width: 92px; margin: -52px 0 0 -46px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3)); transition: transform 0.6s cubic-bezier(0.3, -0.4, 0.7, 1), opacity 0.6s ease-in; animation: xm-wrap-wiggle 0.38s ease-in-out; }
+.xm-wrap.is-torn .xm-wrap-l { transform: translate(-75%, 30px) rotate(-14deg); opacity: 0; }
+.xm-wrap.is-torn .xm-wrap-r { transform: translate(75%, 30px) rotate(14deg); opacity: 0; }
+.xm-wrap.is-torn .xm-wrap-bow { transform: translateY(-160px) rotate(-30deg) scale(0.8); opacity: 0; }
+@keyframes xm-wrap-wiggle { 0%, 100% { transform: none; } 30% { transform: rotate(-8deg) scale(1.08); } 65% { transform: rotate(7deg) scale(1.04); } }
+
+/* "Your December" sent as a card: the little front, who it's for and a few words. */
+.xm-card-front.is-recap svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 6px 12px rgba(60, 30, 10, 0.25)); }
+.xm-recap-send { width: min(100%, 400px); }
+.xm-recap-send-in { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: var(--surface, #fff); border: 1px solid var(--hairline); animation: xm-board-in 0.35s ease-out; }
+.xm-recap-send-in .xm-card-people { justify-content: center; }
+.xm-recap-send-in textarea { width: 100%; box-sizing: border-box; }

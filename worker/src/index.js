@@ -795,6 +795,10 @@ app.post("/buddy/advent/design", async (c) => {
   const body = await c.req.json().catch(() => ({}));
   return c.json(ok(await adventRepo.saveDesign(supabaseFor(c), c.get("session"), body)));
 });
+app.post("/buddy/advent/score", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await adventRepo.saveScore(supabaseFor(c), c.get("session"), body)));
+});
 
 // A reaction (emoji) and/or a one-line reply to a note.
 app.post("/buddy/react", async (c) => {

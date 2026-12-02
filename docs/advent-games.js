@@ -168,6 +168,43 @@
       const hides = [...stage.querySelectorAll(".xm-g-hide")];
       const SNOWMEN = [1, 2, 3, 4, 5, 6, 7].map((n) => `${KIT}snowman-${n}.webp`);
       let hits = 0; let throws = 0; let combo = 0; let startedAt = 0; let running = false;
+      // Boss round: once you reach the goal, a giant Caro rises with a giant snowball. Hit her twice before she
+      // throws it for a bonus star; if she throws first the screen goes white and you keep the stars you had.
+      let boss = null; // { el, hits, base, label, done }
+      const startBoss = (base, label) => {
+        hides.forEach((x) => x.classList.remove("is-up"));
+        const hint = stage.querySelector(".xm-g-hint"); if (hint) hint.textContent = "Boss round! Hit Big Caro twice before she throws the big one.";
+        const banner = document.createElement("div");
+        banner.className = "xm-g-banner"; banner.innerHTML = "<b>Boss round!</b><span>Hit Big Caro twice before she throws</span>";
+        field.append(banner);
+        boss = { el: null, hits: 0, base, label, done: false };
+        later.wait(() => {
+          banner.remove();
+          const el = document.createElement("div");
+          el.className = "xm-g-boss";
+          el.innerHTML = `<div class="xm-g-boss-body"><img class="xm-g-boss-caro" src="avatar/bd-christmas.webp" alt="" draggable="false">${kimg("sb-ball", "", "xm-g-boss-ball")}</div>`;
+          field.append(el); boss.el = el;
+          later.wait(() => bossThrows(), 3600); // 0.6s to rise, then about 3 seconds to land two hits
+        }, 1400);
+      };
+      const bossThrows = () => {
+        if (!boss || boss.done) return;
+        boss.done = true;
+        boss.el.classList.add("is-throw");
+        later.wait(() => {
+          const white = document.createElement("div"); white.className = "xm-g-whiteout"; field.append(white);
+          end({ won: true, label: `${boss.label}, but Boss Caro got you with the big one`, stars: boss.base, delay: 1300 });
+        }, 450);
+      };
+      const hitBoss = (tx, ty) => {
+        boss.hits += 1;
+        boss.el.classList.remove("is-hit"); void boss.el.offsetWidth; boss.el.classList.add("is-hit");
+        popText(field, tx, ty, boss.hits >= 2 ? "Boss down!" : "Boss hit! One more", "is-gold");
+        if (boss.hits < 2) return;
+        boss.done = true;
+        boss.el.classList.add("is-down");
+        end({ won: true, label: `${boss.label}, and you beat Boss Caro!`, stars: Math.min(3, boss.base + 1), delay: 1100 });
+      };
       field.addEventListener("pointermove", (e) => { const r = field.getBoundingClientRect(); aim.style.transform = `translate(${e.clientX - r.left - 30}px, ${e.clientY - r.top - 30}px)`; aim.style.opacity = "1"; });
       field.addEventListener("pointerleave", () => { aim.style.opacity = "0"; });
 
@@ -190,8 +227,9 @@
         later.wait(popUp, Math.max(800, 1100 - elapsed / 90) + rand() * 250);
       };
 
+      const live = () => running || (boss && boss.el && !boss.done);
       field.addEventListener("click", (e) => {
-        if (!running) return;
+        if (!live()) return;
         const r = field.getBoundingClientRect();
         const tx = e.clientX - r.left; const ty = e.clientY - r.top;
         throws += 1;
@@ -206,8 +244,15 @@
         ], { duration: 300, easing: "ease-out" });
         anim.onfinish = () => {
           ball.remove();
-          if (!running) return;
+          if (!live()) return;
           const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+          if (boss) {
+            const puffB = document.createElement("span");
+            puffB.className = "xm-g-puff"; puffB.style.left = `${tx}px`; puffB.style.top = `${ty}px`;
+            field.append(puffB); setTimeout(() => puffB.remove(), 600);
+            if (hitEl && hitEl.closest(".xm-g-boss-body")) hitBoss(tx, ty);
+            return;
+          }
           const spot = hitEl && hitEl.closest(".xm-g-caro") ? hitEl.closest(".xm-g-hide") : null;
           const puff = document.createElement("span");
           puff.className = "xm-g-puff"; puff.style.left = `${tx}px`; puff.style.top = `${ty}px`;
@@ -218,7 +263,7 @@
           if (spot.dataset.who === "snowman") { combo = 0; hits = Math.max(0, hits - 1); h.score(hits); popText(field, tx, ty, "Not the snowman! -1", "is-bad"); return; }
           combo += 1; hits += 1; h.score(hits);
           popText(field, tx, ty, combo >= 3 ? `Hit! x${combo}` : "Hit!", combo >= 3 ? "is-gold" : "");
-          if (hits >= goal) { running = false; const left = seconds * 1000 - (Date.now() - startedAt); end({ won: true, label: `${hits} hits from ${throws} snowballs. Caro is covered in snow`, stars: starsFor(hits / throws, [0, 0.55, 0.8]) || 1, delay: 500 }); }
+          if (hits >= goal) { running = false; startBoss(starsFor(hits / throws, [0, 0.55, 0.8]) || 1, `${hits} hits from ${throws} snowballs`); }
         };
       });
       const tick = () => {

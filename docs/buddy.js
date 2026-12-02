@@ -294,7 +294,11 @@
     el.hidden = !name;
   }
 
+  // Tells the rest of the app what Caro is doing (the advent pet naps when she naps and cheers when she cheers).
+  const announce = (detail) => { try { document.dispatchEvent(new CustomEvent("dme-buddy", { detail })); } catch { /* old browser */ } };
+
   function setLaunchPose(pose) {
+    announce({ rest: pose });
     const img = host && host.querySelector(".buddy-launch img");
     if (img) img.src = IMG + (POSES[pose] || POSES.neutral);
     const launch = host && host.querySelector(".buddy-launch");
@@ -367,6 +371,7 @@
     write(SHOWN_KEY, s);
     wake();
     renderBubble(item);
+    announce({ pose: item.pose, kind: item.kind, confetti: Boolean(item.confetti) });
     host.hidden = false;
     clearTimeout(hideTimer);
     if (item.kind !== "note") hideTimer = setTimeout(dismiss, item.react || item.choices ? 30000 : item.kind === "line" ? 7000 : 14000);

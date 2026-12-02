@@ -165,39 +165,84 @@
   /* ---------- your pet, next to Caro ---------- */
 
   // Door 25 gives the six painted people a pet (Caro's painting). After opening it, the pet sits next to Caro in the
-  // bottom corner of the app: tap it for a hop and a heart. On by default; switch it off on door 25 or under
-  // "Your presents". The choice is kept in this browser.
+  // bottom corner of the app. It naps when Caro naps, does a happy spin when she cheers a win (a booked meeting, the
+  // daily goal...), and once a day there's a treat to give it: tap it to feed your pet and keep a streak going.
+  // Tap it any other time for a hop and a heart. On by default; switch it off on door 25 or under "Your presents".
+  // The choice and the treat streak are kept in this browser.
   const PET_KEY = "dmeAdventPet"; // true / false
+  const PET_FED_KEY = "dmeAdventPetFed"; // { day, streak }
   const PET_NAMES = { jasmine: "kitten", caroline: "corgi", ben: "husky", jane: "bunny", nora: "puppy", selene: "kitten" };
+  const petOf = (who) => { const ch = who && A.characterOf(who); return ch && PET_NAMES[ch] ? ch : null; };
   const petCharacter = () => {
-    const ch = me() && A.characterOf(me());
-    return ch && PET_NAMES[ch] && active() && month.doors.some((d) => d.key === "finale-christmas" && d.opened) ? ch : null;
+    const ch = petOf(me());
+    return ch && active() && month.doors.some((d) => d.key === "finale-christmas" && d.opened) ? ch : null;
   };
   const petOn = () => Boolean(petCharacter()) && readJson(PET_KEY, true) !== false;
+  const petsOut = () => active() && month.today >= 25; // the team's pets show on the tree and the photo wall from Christmas Day
   let petTries = 0;
+
+  const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const fedToday = () => readJson(PET_FED_KEY, {}).day === localDay();
+
+  function petHeart(el, src = "avatar/advent/morning/heart.webp") {
+    const heart = document.createElement("img");
+    heart.className = "xm-pet-heart"; heart.src = src; heart.alt = "";
+    heart.style.setProperty("--dx", `${Math.round(Math.random() * 24 - 12)}px`);
+    el.append(heart); setTimeout(() => heart.remove(), 1300);
+  }
+  function petDo(el, cls) { el.classList.remove("is-hop", "is-spin", "is-eat"); void el.offsetWidth; el.classList.add(cls); }
+
+  function feedPet(el) {
+    const was = readJson(PET_FED_KEY, {});
+    const streak = was.day === yesterday() ? (Number(was.streak) || 0) + 1 : 1;
+    writeJson(PET_FED_KEY, { day: localDay(), streak });
+    const treat = el.querySelector(".xm-pet-treat");
+    if (treat) { treat.classList.add("is-eaten"); setTimeout(() => treat.remove(), 500); }
+    petDo(el, "is-eat");
+    setTimeout(() => { petHeart(el); petHeart(el); }, 350);
+    const name = PET_NAMES[petCharacter()] || "pet";
+    showToast(streak > 1 ? `Yum! Your ${name} has had a treat ${streak} days in a row` : `Yum! Your ${name} loved that. Come back tomorrow for another`);
+  }
 
   function applyPet() {
     const host = document.querySelector(".buddy");
     let el = document.getElementById("advPet");
     if (!petOn()) { if (el) el.remove(); return; }
     if (!host) { if (petTries++ < 20) setTimeout(applyPet, 1500); return; }
-    if (el && el.parentElement === host) return;
+    if (el && el.parentElement === host) { syncTreat(el); return; }
     if (el) el.remove();
     const ch = petCharacter();
     el = document.createElement("button");
     el.type = "button"; el.id = "advPet"; el.className = "xm-pet";
     el.setAttribute("aria-label", `Your ${PET_NAMES[ch]}`); el.title = `Your ${PET_NAMES[ch]}`;
-    el.innerHTML = `<img src="${A.charImg(ch, "pet")}?v=2" alt="" draggable="false">`;
+    el.innerHTML = `<img class="xm-pet-img" src="${A.charImg(ch, "pet")}?v=2" alt="" draggable="false"><span class="xm-pet-zz" aria-hidden="true">z<b>z</b><i>z</i></span>`;
     el.addEventListener("click", (e) => {
       e.stopPropagation();
-      el.classList.remove("is-hop"); void el.offsetWidth; el.classList.add("is-hop");
-      const heart = document.createElement("img");
-      heart.className = "xm-pet-heart"; heart.src = "avatar/advent/morning/heart.webp"; heart.alt = "";
-      heart.style.setProperty("--dx", `${Math.round(Math.random() * 24 - 12)}px`);
-      el.append(heart); setTimeout(() => heart.remove(), 1300);
+      el.classList.remove("is-asleep");
+      if (el.querySelector(".xm-pet-treat")) { feedPet(el); return; }
+      petDo(el, "is-hop"); petHeart(el);
     });
     host.append(el);
+    syncTreat(el);
   }
+  // Once a day a treat floats above the pet until it's given.
+  function syncTreat(el) {
+    const has = el.querySelector(".xm-pet-treat");
+    if (!fedToday() && !has) el.insertAdjacentHTML("beforeend", `<img class="xm-pet-treat" src="${KIT}st-gingerbread.webp" alt="" title="Give a treat">`);
+    else if (fedToday() && has) has.remove();
+    el.title = `Your ${PET_NAMES[petCharacter()] || "pet"}${fedToday() ? "" : ": tap to give a treat"}`;
+  }
+  document.addEventListener("dme-buddy", (e) => {
+    const el = document.getElementById("advPet");
+    const d = (e && e.detail) || {};
+    if (!el) return;
+    if (d.rest) el.classList.toggle("is-asleep", d.rest === "sleepy");
+    if ((d.kind === "big" || d.kind === "event") && (d.confetti || d.pose === "party" || d.pose === "thumbs")) {
+      el.classList.remove("is-asleep");
+      petDo(el, "is-spin"); setTimeout(() => petHeart(el, `${KIT}st-sparkles.webp`), 250);
+    }
+  });
+  setInterval(() => { const el = document.getElementById("advPet"); if (el) syncTreat(el); }, 10 * 60 * 1000); // a new treat after midnight
 
   function setPet(on) {
     writeJson(PET_KEY, Boolean(on));
@@ -282,52 +327,137 @@
   /* ---------- "Your December": a recap picture (door 31, and "so far" from the calendar page) ---------- */
   const LOOK_ART = new Set(["santa", "elf", "beanie", "earmuffs", "antlers", "crown", "scarf", "jumper", "wreath", "gingerbread", "window", "partyhat"]);
   const SENT_KEY = "dmeAdventSent"; // how many Christmas cards this browser has sent this month
-  function recapSvg() {
-    const p = me(); const first = esc(String(p.name || "").split(" ")[0] || "My");
-    const ch = A.characterOf(p);
+  // A Christmas card of the month: fairy lights along the top, you in Caro's painted wreath, your numbers as baubles
+  // on a gold garland, a little advent calendar of what you unwrapped (doors still to come show their number) and the
+  // things you made. Everything is drawn in the SVG so "Download my December" saves exactly this.
+  function recapStats() {
     const opened = month.doors.filter((d) => d.opened);
     const games = opened.filter((d) => d.kind === "game");
     const stars = games.reduce((n, d) => n + Math.min(3, Number(readJson(`dmeAdventBest:${d.key}`, 0)) || 0), 0);
     const sent = Number(readJson(SENT_KEY, 0)) || 0; const got = keptCards().length;
-    const looks = (month.unlocked || []).length;
-    const tiles = [[`${opened.length}`, "doors", "opened"], [`${stars}★`, `from ${games.length} game${games.length === 1 ? "" : "s"}`, ""], [`${looks}`, "looks", "unlocked"], [`${sent + got}`, "Christmas", `cards (${sent} sent)`]];
-    const portrait = ch
-      ? `<image href="${A.charImg(ch, "gingerbread")}" x="135" y="74" width="130" height="150" preserveAspectRatio="xMidYMax meet"/>`
-      : `<g transform="translate(135 70)">${A.wearing(p, month.worn && month.worn !== "gingerbread-me" ? month.worn : "santa", month.wornVariant, month.design, 130)}</g>`;
+    return { opened, games, stars, sent, got, looks: (month.unlocked || []).length };
+  }
+  function recapSvg() {
+    const p = me(); const first = esc(String(p.name || "").split(" ")[0] || "My");
+    const ch = A.characterOf(p);
+    const { opened, games, stars, sent, got, looks } = recapStats();
+    const serif = "Georgia, 'Times New Roman', serif";
     const icon = (d) => {
       if (d.kind === "special") return ch ? A.charImg(ch, "gingerbread-head") : `${ART}gingerbread.webp`;
       if (d.kind === "look" && LOOK_ART.has(d.key)) return `${ART}${d.key}.webp`;
       return `${ART}${REWARD[d.key] || "present"}.webp`;
     };
-    const per = 10; const top = 352;
-    const stickers = opened.map((d, i) => `<image href="${icon(d)}" x="${22 + (i % per) * 36}" y="${top + Math.floor(i / per) * 36}" width="30" height="30" preserveAspectRatio="xMidYMid meet"/>`).join("");
-    const rowsUsed = Math.max(1, Math.ceil(opened.length / per)); const y2 = top + rowsUsed * 36 + 22;
+    // you, inside the wreath
+    const portrait = ch
+      ? `<image href="${A.charImg(ch, "gingerbread")}" x="148" y="150" width="104" height="122" preserveAspectRatio="xMidYMid meet" clip-path="url(#rcRing)"/>`
+      : `<g clip-path="url(#rcRing)"><g transform="translate(150 152)">${A.wearing(p, month.worn && month.worn !== "gingerbread-me" ? month.worn : "santa", month.wornVariant, month.design, 100)}</g></g>`;
+    // the numbers, as baubles hanging from a garland
+    const baubles = [["orn-red", opened.length, "doors opened"], ["orn-gold", `${stars}★`, `from ${games.length} game${games.length === 1 ? "" : "s"}`],
+      ["orn-green", looks, "looks unlocked"], ["orn-blue", sent + got, sent ? `cards (${sent} sent)` : "Christmas cards"]];
+    const bx = (i) => 62 + i * 92;
+    const bauble = ([orn, big, label], i) => {
+      const x = bx(i); const drop = i % 2 ? 26 : 14;
+      return `<line x1="${x}" y1="${330 + (i % 2 ? 6 : 2)}" x2="${x}" y2="${330 + drop}" stroke="#b08a3a" stroke-width="1.2"/>
+        <image href="${KIT}${orn}.webp" x="${x - 30}" y="${328 + drop}" width="60" height="66" preserveAspectRatio="xMidYMid meet"/>
+        <text x="${x}" y="${428 + drop / 2}" text-anchor="middle" font-size="22" font-weight="800" fill="#a3242c" font-family="${serif}">${big}</text>
+        <text x="${x}" y="${444 + drop / 2}" text-anchor="middle" font-size="10.5" fill="#6b4a2e" font-family="Inter, system-ui, sans-serif">${esc(label)}</text>`;
+    };
+    // a little advent calendar: what you unwrapped, and the doors still to come
+    const gTop = 500; const cell = 42; const cols = 8; const gx = (400 - cols * cell) / 2;
+    const grid = Array.from({ length: 31 }, (_, k) => {
+      const day = k + 1; const d = month.doors.find((x) => x.day === day);
+      const x = gx + (k % cols) * cell; const y = gTop + Math.floor(k / cols) * cell;
+      if (d && d.opened) return `<rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="8" fill="${k % 2 ? "#2f6b4a" : "#a3242c"}"/><rect x="${x + 4}" y="${y + 4}" width="${cell - 8}" height="${cell - 8}" rx="6" fill="#fffaf0"/>
+        <image href="${icon(d)}" x="${x + 6}" y="${y + 6}" width="${cell - 12}" height="${cell - 12}" preserveAspectRatio="xMidYMid meet"/>`;
+      return `<rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="8" fill="#f3e7d2" stroke="#d9c3a0" stroke-dasharray="3 3"/>
+        <text x="${x + cell / 2}" y="${y + cell / 2 + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#c4a983" font-family="${serif}">${day}</text>`;
+    }).join("");
+    const gEnd = gTop + 4 * cell;
+    // what you made
     const extras = [];
     const cocoa = month.design && month.design.cocoa; const jumper = month.design && month.design.jumper;
-    if (cocoa && cocoa.mug) extras.push(["Your cocoa", `<image href="${ART}kit/mug-${esc(cocoa.mug)}.webp" x="-28" y="-30" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>`]);
-    if (jumper && jumper.sweater) extras.push(["Your jumper", `<image href="${ART}kit/sweater-${Number(jumper.sweater)}.webp" x="-30" y="-30" width="60" height="56" preserveAspectRatio="xMidYMid meet"/>`]);
-    if (month.worn && month.worn !== "gingerbread-me") extras.push(["Your look", `<g transform="translate(-26 -34)">${A.wearing(p, month.worn, month.wornVariant, month.design, 52)}</g>`]);
-    const ex = extras.map(([label, art], i) => { const x = 200 + (i - (extras.length - 1) / 2) * 120; return `<g transform="translate(${x} ${y2 + 40})">${art}<text y="46" text-anchor="middle" font-size="11.5" fill="#f3e6c8" font-family="inherit">${label}</text></g>`; }).join("");
-    const h = y2 + (extras.length ? 118 : 30) + 30;
-    const dots = Array.from({ length: 26 }, (_, i) => `<circle cx="${(i * 97) % 400}" cy="${(i * 53) % h}" r="${i % 3 ? 1 : 1.6}" fill="#fff" opacity="${i % 2 ? 0.25 : 0.45}"/>`).join("");
+    if (cocoa && cocoa.mug) extras.push(["Your cocoa", `<image href="${ART}kit/mug-${esc(cocoa.mug)}.webp" x="-26" y="-28" width="52" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
+    if (jumper && jumper.sweater) extras.push(["Your jumper", `<image href="${ART}kit/sweater-${Number(jumper.sweater)}.webp" x="-28" y="-28" width="56" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
+    if (month.worn && month.worn !== "gingerbread-me") extras.push(["Your look", `<g transform="translate(-24 -30)">${A.wearing(p, month.worn, month.wornVariant, month.design, 48)}</g>`]);
+    const pet = petCharacter();
+    if (pet) extras.push([`Your ${PET_NAMES[pet]}`, `<image href="${A.charImg(pet, "pet")}?v=2" x="-26" y="-30" width="52" height="56" preserveAspectRatio="xMidYMax meet"/>`]);
+    const eTop = gEnd + 34;
+    const ex = extras.map(([label, art], i) => {
+      const x = 200 + (i - (extras.length - 1) / 2) * 88; const r = ((i * 5) % 7) - 3;
+      return `<g transform="translate(${x} ${eTop + 46}) rotate(${r})"><rect x="-36" y="-42" width="72" height="88" rx="3" fill="#fff" stroke="#e8dcc6"/><rect x="-30" y="-36" width="60" height="58" fill="#eaf1f6"/>
+        ${art}<text y="38" text-anchor="middle" font-size="10" fill="#5a3a20" font-family="Inter, system-ui, sans-serif">${esc(label)}</text></g>`;
+    }).join("");
+    const h = (extras.length ? eTop + 112 : gEnd + 20) + 54;
+    const flakes = Array.from({ length: 18 }, (_, i) => `<circle cx="${(i * 97 + 23) % 400}" cy="${90 + ((i * 131) % (h - 120))}" r="${i % 3 ? 1.6 : 2.4}" fill="#d9c3a0" opacity="0.35"/>`).join("");
     return `<svg class="xm-recap-svg" viewBox="0 0 400 ${h}" role="img" aria-label="${first}'s December">
-      <defs><linearGradient id="rcBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2a55"/><stop offset="1" stop-color="#3a1f3d"/></linearGradient>
-        <radialGradient id="rcGlow"><stop offset="0" stop-color="#ffd86b" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd86b" stop-opacity="0"/></radialGradient></defs>
-      <rect width="400" height="${h}" rx="18" fill="url(#rcBg)"/>${dots}
-      <rect x="7" y="7" width="386" height="${h - 14}" rx="13" fill="none" stroke="#f6c945" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.7"/>
-      <text x="200" y="44" text-anchor="middle" font-size="26" font-weight="800" fill="#f6c945" font-family="inherit">${first}'s December</text>
-      <text x="200" y="64" text-anchor="middle" font-size="12" fill="#f3e6c8" opacity="0.85" font-family="inherit">${month.year} · a present a day, each one starring you</text>
-      <circle cx="200" cy="152" r="86" fill="url(#rcGlow)"/>${portrait}
-      ${tiles.map(([big, l1, l2], i) => `<g transform="translate(${18 + i * 92} 240)"><rect width="84" height="76" rx="12" fill="#ffffff" fill-opacity="0.08" stroke="#f6c945" stroke-opacity="0.35"/>
-        <text x="42" y="34" text-anchor="middle" font-size="24" font-weight="800" fill="#f6c945" font-family="inherit">${big}</text>
-        <text x="42" y="52" text-anchor="middle" font-size="11" fill="#f3e6c8" font-family="inherit">${l1}</text><text x="42" y="66" text-anchor="middle" font-size="11" fill="#f3e6c8" font-family="inherit">${l2}</text></g>`).join("")}
-      <text x="200" y="340" text-anchor="middle" font-size="13" font-weight="700" fill="#f3e6c8" font-family="inherit">What you unwrapped</text>
-      ${stickers || `<text x="200" y="372" text-anchor="middle" font-size="12" fill="#f3e6c8" opacity="0.7" font-family="inherit">Nothing yet. Your first door is waiting</text>`}
-      ${ex}
-      <text x="200" y="${h - 18}" text-anchor="middle" font-size="12" fill="#f6c945" opacity="0.9" font-family="inherit">${month.today >= 31 ? "Happy New Year! ✨" : `${31 - opened.length} more to unwrap before the year is out`}</text></svg>`;
+      <defs><linearGradient id="rcPaper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f6ead4"/></linearGradient>
+        <radialGradient id="rcGlow"><stop offset="0" stop-color="#ffd86b" stop-opacity="0.5"/><stop offset="1" stop-color="#ffd86b" stop-opacity="0"/></radialGradient>
+        <clipPath id="rcRing"><circle cx="200" cy="212" r="58"/></clipPath></defs>
+      <rect width="400" height="${h}" rx="18" fill="url(#rcPaper)"/>${flakes}
+      <rect x="8" y="8" width="384" height="${h - 16}" rx="13" fill="none" stroke="#a3242c" stroke-width="3"/>
+      <rect x="14" y="14" width="372" height="${h - 28}" rx="9" fill="none" stroke="#2f6b4a" stroke-width="1" stroke-dasharray="2 4"/>
+      <image href="${KIT}lights.webp" x="20" y="-4" width="360" height="62" preserveAspectRatio="none"/>
+      <image href="${KIT}st-holly.webp" x="10" y="${h - 62}" width="62" height="48"/><image href="${KIT}st-holly.webp" x="-390" y="${h - 62}" width="62" height="48" transform="scale(-1 1)"/>
+      <text x="200" y="88" text-anchor="middle" font-size="30" font-weight="700" font-style="italic" fill="#a3242c" font-family="${serif}">${first}'s December</text>
+      <text x="200" y="110" text-anchor="middle" font-size="11.5" letter-spacing="1.5" fill="#6b4a2e" font-family="Inter, system-ui, sans-serif">${month.year} · A PRESENT A DAY</text>
+      <circle cx="200" cy="212" r="96" fill="url(#rcGlow)"/>
+      <circle cx="200" cy="212" r="60" fill="#fdf3e1"/>${portrait}
+      <image href="${ART}wreath.webp" x="100" y="117" width="200" height="190" preserveAspectRatio="xMidYMid meet"/>
+      <image href="${KIT}garland-gold.webp" x="10" y="318" width="380" height="40" preserveAspectRatio="none"/>
+      ${baubles.map(bauble).join("")}
+      <text x="200" y="${gTop - 14}" text-anchor="middle" font-size="15" font-weight="700" font-style="italic" fill="#2f6b4a" font-family="${serif}">What you unwrapped</text>
+      ${grid}
+      ${extras.length ? `<text x="200" y="${eTop}" text-anchor="middle" font-size="15" font-weight="700" font-style="italic" fill="#2f6b4a" font-family="${serif}">What you made</text>${ex}` : ""}
+      <text x="200" y="${h - 26}" text-anchor="middle" font-size="15" font-style="italic" fill="#a3242c" font-family="${serif}">${month.today >= 31 ? "Happy New Year! ✨" : opened.length >= 31 ? "Every door opened ✨" : `${31 - opened.length} more to unwrap before the year is out`}</text></svg>`;
   }
   const recapBlock = (title) => `<div class="xm-recap" data-download-root>${title ? `<div class="xm-extra-title">${title}</div>` : ""}${recapSvg()}
-    <div class="xm-actions"><button type="button" class="btn btn-primary" data-download="my-december">Download my December</button></div></div>`;
+    <div class="xm-actions"><button type="button" class="btn btn-primary" data-download="my-december">Download my December</button><button type="button" class="btn btn-ghost" data-recap-send>Send it as a card</button></div>
+    <div class="xm-recap-send" data-recap-form hidden></div></div>`;
+  // Send your December to a teammate as a Christmas card: pick who, add a few words, and Caro hands it over.
+  async function openRecapSend(root) {
+    const form = root.querySelector("[data-recap-form]");
+    if (!form) return;
+    if (!form.hidden) { form.hidden = true; return; }
+    form.hidden = false;
+    form.innerHTML = `<p class="xm-muted">Finding the team...</p>`;
+    let people = [];
+    try { people = (((await apiGet("buddy/team")) || {}).people || []).filter((p) => !/\((integration|system|bot)\)/i.test(String(p.name || ""))); } catch { /* shown below */ }
+    if (!form.isConnected) return;
+    if (!people.length) { form.innerHTML = `<p class="xm-muted">There's nobody else on the team to send it to yet.</p>`; return; }
+    const st = recapStats();
+    const r = { doors: st.opened.length, stars: st.stars, looks: st.looks, cards: st.sent + st.got, ch: A.characterOf(me()) || "" };
+    let to = people[0].id; let msg = "";
+    const draw = () => {
+      form.innerHTML = `<div class="xm-recap-send-in">
+        <div class="xm-card-preview is-small">${recapFrontHtml(r, myPerson())}</div>
+        <div class="xm-extra-title">Who is it for?</div>
+        <div class="xm-card-people">${people.map((p) => `<button type="button" class="xm-card-person${to === p.id ? " is-on" : ""}" data-recap-to="${esc(p.id)}" title="${esc(p.name)}"><svg viewBox="-42 -42 84 84" width="40" height="40" aria-hidden="true">${A.face(A.person({ userId: p.id, name: p.name }), 0, 0, 40)}</svg><span>${esc(String(p.name || "").split(" ")[0])}</span></button>`).join("")}</div>
+        <div class="xm-extra-title">A few words <span class="xm-count" data-recap-count>${msg.length} / ${RECAP_MAX}</span></div>
+        <textarea class="input" rows="2" maxlength="${RECAP_MAX}" data-recap-msg placeholder="What a month! Merry Christmas."></textarea>
+        <div class="xm-actions"><button type="button" class="btn btn-primary" data-recap-go>Send my December</button></div></div>`;
+      form.querySelector("[data-recap-msg]").value = msg;
+    };
+    draw();
+    form.oninput = (e) => { if (e.target.closest("[data-recap-msg]")) { msg = e.target.value.replace(/\s+/g, " ").trimStart(); form.querySelector("[data-recap-count]").textContent = `${msg.length} / ${RECAP_MAX}`; } };
+    form.onclick = async (e) => {
+      const pick = e.target.closest("[data-recap-to]");
+      if (pick) { to = pick.dataset.recapTo; draw(); return; }
+      const go = e.target.closest("[data-recap-go]");
+      if (!go || go.disabled) return;
+      const text = msg.trim();
+      if (!text) { showToast("Write a few words for the card first", true); form.querySelector("[data-recap-msg]").focus(); return; }
+      go.disabled = true;
+      try {
+        await apiPost("buddy/kudos", { toUserId: to, body: encodeRecap(r, text) });
+        writeJson(SENT_KEY, (Number(readJson(SENT_KEY, 0)) || 0) + 1);
+        showToast(`Your December is on its way to ${String((people.find((p) => p.id === to) || {}).name || "").split(" ")[0]}`);
+        form.hidden = true; form.innerHTML = "";
+      } catch (err) {
+        go.disabled = false;
+        showToast(/thank-yous today/.test(err.message || "") ? "That's five cards and thank-yous for today. You can send more tomorrow" : err.message || "Couldn't send it", true);
+      }
+    };
+  }
   function showRecap() {
     if (!overlay) return;
     currentDay = 0;
@@ -469,12 +599,37 @@
     }
   }
 
+  // A soft jingle as a present opens: three bell notes and a shake of sleigh bells. Only with Caro's Sound switch on
+  // (the same setting as her win chime), and never with reduced motion asked for.
+  let jingleCtx = null;
+  function jingle() {
+    if (readJson("dmeBuddySound", false) !== true) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      jingleCtx = jingleCtx || new Ctx();
+      const ac = jingleCtx; const t = ac.currentTime + 0.02;
+      const ping = (freq, at, len, vol, type = "sine") => {
+        const osc = ac.createOscillator(); const gain = ac.createGain();
+        osc.type = type; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t + at);
+        gain.gain.exponentialRampToValueAtTime(vol, t + at + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(t + at); osc.stop(t + at + len + 0.05);
+      };
+      [[659, 0], [659, 0.16], [659, 0.32]].forEach(([f, at]) => { ping(f, at, 0.3, 0.09, "triangle"); ping(f * 2, at, 0.18, 0.025); });
+      for (let i = 0; i < 9; i += 1) ping(2400 + Math.random() * 1600, 0.5 + i * 0.045 + Math.random() * 0.02, 0.12, 0.022);
+    } catch { /* sound isn't available */ }
+  }
+
   async function unwrap(day) {
     if (busy) return;
     const box = overlay && overlay.querySelector(`.xm-box[data-day="${day}"]`);
     busy = true;
     try {
       const pending = apiPost("buddy/advent/open", { day, today: localDay() });
+      if (!reduced()) jingle();
       if (box && !reduced()) { box.classList.add("is-opening"); await new Promise((r) => setTimeout(r, 900)); }
       take(await pending);
       const d = door(day);
@@ -507,7 +662,14 @@
     const stage = body.querySelector("[data-stage]");
     const render = RENDER[d.kind] || RENDER.scene;
     render(stage, d);
-    if (fresh && window.dmeBuddy && window.dmeBuddy.api && !reduced()) window.dmeBuddy.api.confetti(body);
+    if (fresh && !reduced()) {
+      // The present arrives still wrapped: the paper tears down the middle, the halves fall away and confetti flies.
+      const card = body.querySelector(".xm-door-card");
+      card.insertAdjacentHTML("beforeend", `<div class="xm-wrap is-p${d.day % 4}" aria-hidden="true"><i class="xm-wrap-l"></i><i class="xm-wrap-r"></i><img class="xm-wrap-bow" src="${KIT}bow.webp" alt=""></div>`);
+      const wrap = card.querySelector(".xm-wrap");
+      setTimeout(() => { wrap.classList.add("is-torn"); if (window.dmeBuddy && window.dmeBuddy.api) window.dmeBuddy.api.confetti(body); }, 380);
+      setTimeout(() => wrap.remove(), 1500);
+    }
   }
 
   const RENDER = {
@@ -536,7 +698,8 @@
       const blurb = { catch: "Steer your stocking under the falling presents: 20 points in 30 seconds. Gold stars are worth 3, ice freezes you.", snowball: "Caro is hiding all over the snowy hill. Hit her 10 times in 35 seconds, and leave the snowmen alone.", tree: "Hang 10 ornaments on the tree and you go on top as the star.", findme: "Find your own face in a growing snowy crowd, 5 times in a minute.", teammatch: "Match the pairs of team pictures in as few moves as you can.", slide: "Put your festive picture back together. Hold Peek to see it whole." }[d.key] || "";
       const best = readJson(`dmeAdventBest:${d.key}`, 0);
       stage.innerHTML = `<div class="xm-look-big">${A.wearing(me(), month.worn || "", month.wornVariant, month.design, 120)}</div><p class="xm-muted">${esc(blurb)}</p>
-        <div class="xm-actions"><button type="button" class="btn btn-primary" data-play="${esc(d.key)}">Play</button></div>${best ? `<div class="xm-muted">Your best: ${"★".repeat(best)}</div>` : ""}`;
+        <div class="xm-actions"><button type="button" class="btn btn-primary" data-play="${esc(d.key)}">Play</button></div>${best ? `<div class="xm-muted">Your best: ${"★".repeat(best)}</div>` : ""}
+        <div data-board>${teamBoardHtml(d.key)}</div>`;
     },
     applook(stage, d) {
       const on = appLooksOn().includes(d.key);
@@ -603,6 +766,22 @@
   }
   const wornFor = (userId) => teamWorn.get(userId) || null;
 
+  // The team's game stars for one game: everyone's best (kept on the server once they finish a round), most stars
+  // first and, on a tie, whoever got there first. Shown on the game's intro and its result screen.
+  function teamBoardHtml(key) {
+    const mine = myPerson();
+    const rows = teamPeople().map((p) => {
+      const sc = p.userId === mine.userId ? (month.design && month.design.scores && month.design.scores[key]) || (wornFor(p.userId)?.design?.scores?.[key])
+        : wornFor(p.userId)?.design?.scores?.[key];
+      return sc && Number(sc.s) > 0 ? { p, s: Math.min(3, Number(sc.s)), at: String(sc.at || ""), me: p.userId === mine.userId } : null;
+    }).filter(Boolean).sort((a, b) => b.s - a.s || a.at.localeCompare(b.at)).slice(0, 5);
+    if (!rows.length) return `<div class="xm-board"><div class="xm-board-title">Team stars</div><p class="xm-muted">No one has played yet. Be the first on the board!</p></div>`;
+    const medal = ["#f6c945", "#c9d1da", "#d99a5b"];
+    return `<div class="xm-board"><div class="xm-board-title">Team stars</div><ol>${rows.map((r, i) => `<li class="${r.me ? "is-me" : ""}">
+      <span class="xm-board-n" style="${i < 3 ? `background:${medal[i]}` : ""}">${i + 1}</span>${window.dmeAvatars ? window.dmeAvatars.html(r.p, 26) : ""}
+      <span class="xm-board-name">${esc(String(r.p.name || "").split(" ")[0])}${r.me ? " (you)" : ""}</span><span class="xm-board-stars">${"★".repeat(r.s)}<i>${"★".repeat(3 - r.s)}</i></span></li>`).join("")}</ol></div>`;
+  }
+
   // The team's cocoa table: every mug a teammate has shared, with their picture. Shown on the calendar page for
   // everyone (and inside the cocoa door), whether or not they got the cocoa present themselves.
   function cocoaTableHtml(title = "The team's cocoa table") {
@@ -622,18 +801,54 @@
   const CARD_MAX = 108; // the thank-you limit is 140 characters, and the code takes up to 32
   const CARD_RE = /^🎄 Christmas card(?:\[(\d)\|(\d)\|([a-o]{0,4})\])?: ([\s\S]*)$/u;
   const encodeCard = (d, message) => `${CARD_PREFIX}[${d.card}|${d.greeting}|${d.stickers.map((i) => String.fromCharCode(97 + i)).join("")}]: ${message}`;
+  // "Your December" sent as a card: "🎄 Christmas card[r<doors>.<stars>.<looks>.<cards>.<painted character>]: message".
+  // The receiver sees a little version of the sender's month on the front and their message inside.
+  const RECAP_RE = /^🎄 Christmas card\[r(\d{1,2})\.(\d{1,2})\.(\d{1,3})\.(\d{1,3})\.([a-z]{0,8})\]: ([\s\S]*)$/u;
+  const RECAP_MAX = 90; // 140 less the code
+  const encodeRecap = (r, message) => `${CARD_PREFIX}[r${Math.min(31, r.doors)}.${Math.min(99, r.stars)}.${Math.min(999, r.looks)}.${Math.min(999, r.cards)}.${r.ch || ""}]: ${message}`;
   function parseCard(body) {
+    const r = RECAP_RE.exec(String(body || ""));
+    if (r) return { card: 0, greeting: 0, stickers: [], message: r[6] || "", recap: { doors: Number(r[1]), stars: Number(r[2]), looks: Number(r[3]), cards: Number(r[4]), ch: PET_NAMES[r[5]] ? r[5] : "" } };
     const m = CARD_RE.exec(String(body || ""));
     if (!m) return null;
     const clamp = (v, list) => Math.min(list.length - 1, Math.max(0, Number(v) || 0));
     return { card: clamp(m[1], CARDS), greeting: clamp(m[2], GREETINGS), stickers: [...(m[3] || "")].map((ch) => ch.charCodeAt(0) - 97).filter((i) => i >= 0 && i < STICKERS.length), message: m[4] || "" };
   }
   // The front: the chosen card, the greeting, the stickers round the edge, and the face of the person it's for.
-  function cardFrontHtml(d, forWho) {
+  function cardFrontHtml(d, forWho, from) {
+    if (d.recap) return recapFrontHtml(d.recap, from);
     const ch = A.characterOf(forWho);
     const face = ch ? `<img class="xm-xcard-ginger" src="${A.charImg(ch, "gingerbread-head")}" alt="">` : `<svg viewBox="-42 -42 84 84" width="78" height="78" aria-hidden="true">${A.face(A.person(forWho), 0, 0, 40)}</svg>`;
     return `<div class="xm-xcard2 xm-card-front">${kimg(CARDS[d.card][0], "", "xm-xcard-bg")}<div class="xm-xcard-face">${face}</div>${kimg(GREETINGS[d.greeting][0], "", "xm-xcard-greet")}
       ${d.stickers.map((k, i) => kimg(`st-${STICKERS[k]}`, STICKER_SPOTS[i], "xm-xcard-st")).join("")}</div>`;
+  }
+  // The front of a "Your December" card: the sender in Caro's wreath and their month's numbers as baubles.
+  function recapFrontHtml(r, from) {
+    const who = (from && typeof from === "object") ? from : ((window.dmeAvatars && window.dmeAvatars.find && window.dmeAvatars.find(from)) || { name: from || "" });
+    const first = esc(String(who.name || "").split(" ")[0] || "Your teammate");
+    const serif = "Georgia, 'Times New Roman', serif";
+    const ch = r.ch || A.characterOf(who);
+    const face = ch ? `<image href="${A.charImg(ch, "gingerbread-head")}" x="51" y="86" width="56" height="56" preserveAspectRatio="xMidYMid meet" clip-path="url(#rfRing)"/>` : `<g clip-path="url(#rfRing)">${A.face(A.person(who), 79, 112, 32)}</g>`;
+    const stats = [["orn-red", r.doors, "doors"], ["orn-gold", `${r.stars}★`, "stars"], ["orn-green", r.looks, "looks"], ["orn-blue", r.cards, "cards"]];
+    const tiles = stats.map(([orn, big, label], i) => {
+      const x = 160 + (i % 2) * 68; const y = 100 + Math.floor(i / 2) * 50;
+      return `<image href="${KIT}${orn}.webp" x="${x - 4}" y="${y}" width="26" height="30" preserveAspectRatio="xMidYMid meet"/>
+        <text x="${x + 26}" y="${y + 18}" font-size="17" font-weight="800" fill="#a3242c" font-family="${serif}">${big}</text>
+        <text x="${x + 26}" y="${y + 31}" font-size="9.5" fill="#6b4a2e" font-family="Inter, system-ui, sans-serif">${label}</text>`;
+    }).join("");
+    return `<div class="xm-xcard2 xm-card-front is-recap"><svg viewBox="0 0 300 230" width="300" height="230" role="img" aria-label="${first}'s December">
+      <defs><linearGradient id="rfPaper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f6ead4"/></linearGradient><clipPath id="rfRing"><circle cx="79" cy="112" r="32"/></clipPath></defs>
+      <rect x="1" y="1" width="298" height="228" rx="12" fill="url(#rfPaper)" stroke="#a3242c" stroke-width="2.5"/>
+      <rect x="7" y="7" width="286" height="216" rx="8" fill="none" stroke="#2f6b4a" stroke-width="0.8" stroke-dasharray="2 3"/>
+      <image href="${KIT}lights.webp" x="12" y="-2" width="276" height="44" preserveAspectRatio="none"/>
+      <circle cx="79" cy="112" r="34" fill="#fdf3e1"/>${face}
+      <image href="${ART}wreath.webp" x="24" y="50" width="110" height="104" preserveAspectRatio="xMidYMid meet"/>
+      <text x="79" y="180" text-anchor="middle" font-size="12" font-style="italic" fill="#2f6b4a" font-family="${serif}">Merry Christmas</text>
+      <text x="222" y="56" text-anchor="middle" font-size="16" font-weight="700" font-style="italic" fill="#a3242c" font-family="${serif}">${first}'s</text>
+      <text x="222" y="80" text-anchor="middle" font-size="23" font-weight="700" font-style="italic" fill="#a3242c" font-family="${serif}">December</text>
+      <text x="222" y="94" text-anchor="middle" font-size="8" letter-spacing="1.2" fill="#6b4a2e" font-family="Inter, system-ui, sans-serif">A PRESENT A DAY</text>
+      ${tiles}
+      <image href="${KIT}st-holly.webp" x="246" y="186" width="44" height="34"/></svg></div>`;
   }
   // The inside: the message in handwriting, and who it's from.
   function cardInsideHtml(message, from, placeholder) {
@@ -647,7 +862,7 @@
   function receivedCardsHtml() {
     const list = keptCards().filter((c) => parseCard(c.body));
     if (!list.length) return "";
-    return `<div class="xm-cocoa-table"><div class="xm-extra-title">Cards for you</div><div class="xm-card-shelf">${list.map((c) => `<button type="button" class="xm-card-mini" data-open-card="${esc(c.id)}" title="From ${esc(c.from)}">${cardFrontHtml(parseCard(c.body), me())}<span>From ${esc(String(c.from || "").split(" ")[0])}</span></button>`).join("")}</div></div>`;
+    return `<div class="xm-cocoa-table"><div class="xm-extra-title">Cards for you</div><div class="xm-card-shelf">${list.map((c) => `<button type="button" class="xm-card-mini" data-open-card="${esc(c.id)}" title="From ${esc(c.from)}">${cardFrontHtml(parseCard(c.body), me(), c.from)}<span>From ${esc(String(c.from || "").split(" ")[0])}</span></button>`).join("")}</div></div>`;
   }
 
   // Cards received are kept in this browser so they can be read again from the calendar.
@@ -669,7 +884,7 @@
     cardOverlay.className = "bg-overlay xm-card-overlay";
     cardOverlay.innerHTML = `<div class="xm-card-show" role="dialog" aria-modal="true" aria-label="A Christmas card from ${esc(k.from)}">
       <div class="xm-card-title">A Christmas card from ${esc(String(k.from || "").split(" ")[0])}</div>
-      <button type="button" class="xm-card-flip" data-card-flip aria-label="Open the card"><span class="xm-card-face is-front">${cardFrontHtml(d, me())}</span><span class="xm-card-face is-back">${cardInsideHtml(d.message, fromWho, false)}</span></button>
+      <button type="button" class="xm-card-flip" data-card-flip aria-label="Open the card"><span class="xm-card-face is-front">${cardFrontHtml(d, me(), fromWho)}</span><span class="xm-card-face is-back">${cardInsideHtml(d.message, fromWho, false)}</span></button>
       <div class="xm-muted" data-card-tip>Tap the card to open it.</div>
       <div class="xm-actions"><button type="button" class="btn btn-ghost btn-small" data-card-close>Close</button></div></div>`;
     document.body.append(cardOverlay);
@@ -829,12 +1044,20 @@
       const gifts = [["avatar/advent/present.webp", 116, 452, 58, 0], ["avatar/advent/kit/st-gift.webp", 278, 450, 48, 140], ["avatar/advent/present.webp", 232, 424, 44, 250], ["avatar/advent/kit/st-gift.webp", 160, 420, 40, 0]]
         .sort((g1, g2) => g1[2] - g2[2])
         .map(([src, x, y, w, hue]) => `<ellipse cx="${x}" cy="${y - 1}" rx="${w * 0.42}" ry="4" fill="#000" fill-opacity="0.25"/><image href="${src}" x="${x - w / 2}" y="${y - w}" width="${w}" height="${w}" preserveAspectRatio="xMidYMax meet"${hue ? ` filter="url(#ttHue${hue})"` : ""}/>`).join("");
+      // From Christmas Day the painted people's pets (door 25) curl up on the floor round the tree.
+      const petSpots = [[50, 466], [350, 466], [80, 436], [322, 438], [196, 468], [362, 432]];
+      const pets = petsOut() ? teamPeople().filter((p) => petOf(p)).slice(0, petSpots.length).map((p, i) => {
+        const [x, y] = petSpots[i]; const ch = petOf(p);
+        const name = esc(`${String(p.name || "").split(" ")[0]}'s ${PET_NAMES[ch]}`);
+        return `<g class="xm-tt2-b xm-tt2-pet" data-name="${name}" data-x="${x}" data-y="${y}" data-ly="${y - 80}" style="transform-origin:${x}px ${y}px;animation-delay:-${(i * 0.7).toFixed(1)}s" tabindex="0" role="button" aria-label="${name}"><title>${name}</title>
+          <ellipse cx="${x}" cy="${y - 1}" rx="20" ry="4" fill="#000" fill-opacity="0.25"/><image href="${A.charImg(ch, "pet")}?v=2" x="${x - 24}" y="${y - 54}" width="48" height="54" preserveAspectRatio="xMidYMax meet"/></g>`;
+      }).join("") : "";
       stage.innerHTML = `<div class="xm-tt2">
         <svg class="xm-tg-room is-lit" viewBox="0 0 400 470" role="img" aria-label="The team's Christmas tree, with everyone on it as a bauble">
           ${A.treeRoom(`<filter id="ttHue140"><feColorMatrix type="hueRotate" values="140"/></filter><filter id="ttHue250"><feColorMatrix type="hueRotate" values="250"/></filter>`)}
           <rect width="400" height="470" fill="#0b1433" fill-opacity="0.42" pointer-events="none"/>
           <ellipse cx="200" cy="250" rx="190" ry="210" fill="url(#tgWarm)" opacity="0.55" pointer-events="none"/>
-          ${drapes}${gifts}
+          ${drapes}${gifts}${pets}
           ${hung.map(bauble).join("")}
           <g style="transform-origin:200px 46px" class="xm-tg-star"><circle cx="200" cy="46" r="52" fill="url(#tgStarGlow)"/>
             <image href="${KIT}star-top.webp" x="160" y="8" width="80" height="85"/><circle cx="200" cy="43" r="19" fill="#f6c945"/>${A.face(mine, 200, 43, 17)}</g>
@@ -847,7 +1070,7 @@
       let hide = 0;
       const tap = (b) => {
         b.classList.remove("is-tap"); void b.getBoundingClientRect(); b.classList.add("is-tap");
-        const x = Number(b.dataset.x); const y = Number(b.dataset.y) + (b.querySelector("image[href*=bauble-cut]") ? 62 : 56) * k; const w = Math.max(44, b.dataset.name.length * 8 + 18);
+        const x = Number(b.dataset.x); const y = b.dataset.ly ? Number(b.dataset.ly) : Number(b.dataset.y) + (b.querySelector("image[href*=bauble-cut]") ? 62 : 56) * k; const w = Math.max(44, b.dataset.name.length * 8 + 18);
         label.innerHTML = `<g class="xm-tt2-name"><rect x="${f(x - w / 2)}" y="${f(y)}" width="${w}" height="22" rx="11" fill="#fff" stroke="#d62f3a" stroke-width="1.5"/><text x="${x}" y="${f(y + 15)}" text-anchor="middle" font-size="12" font-weight="700" fill="#5a1d22" font-family="inherit">${b.dataset.name}</text></g>`;
         clearTimeout(hide); hide = setTimeout(() => { label.innerHTML = ""; }, 2200);
       };
@@ -912,7 +1135,7 @@
           : A.wearing(p, w && w.worn ? w.worn : frames[i % frames.length], w ? w.variant : i % 3, w ? w.design : null, 92);
         const rot = ((i * 37) % 9) - 4;
         return `<figure class="xm-pw2-pic" style="--r:${rot}deg;margin-top:${(sag(t) - 6).toFixed(0)}px;animation-delay:-${((i * 0.9) % 4).toFixed(1)}s" tabindex="0">
-          <i class="xm-pw2-peg" aria-hidden="true"></i><div class="xm-pw2-photo is-bg${i % 4}">${art}</div><figcaption>${esc(String(p.name || "").split(" ")[0])}</figcaption></figure>`;
+          <i class="xm-pw2-peg" aria-hidden="true"></i><div class="xm-pw2-photo is-bg${i % 4}">${art}</div>${petsOut() && petOf(p) ? `<img class="xm-pw2-pet" src="${A.charImg(petOf(p), "pet")}?v=2" alt="" title="${esc(`${String(p.name || "").split(" ")[0]}'s ${PET_NAMES[petOf(p)]}`)}" draggable="false">` : ""}<figcaption>${esc(String(p.name || "").split(" ")[0])}</figcaption></figure>`;
       };
       let n = 0;
       stage.innerHTML = `<div class="xm-pw2">${rows.map((row) => {
@@ -947,8 +1170,18 @@
       stage.innerHTML = `<div class="bg-result xm-g-result ${result.won ? "is-won" : ""}"><div class="xm-g-stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? "is-on" : ""}" style="animation-delay:${n * 180}ms">★</span>`).join("")}</div>
         <div class="bg-result-title">${result.won ? (stars === 3 ? "Perfect!" : "Nice one!") : "So close!"}</div><div class="bg-result-label">${esc(result.label || "")}</div>
         ${stars > best && best ? '<div class="xm-g-best">New best!</div>' : best ? `<div class="xm-muted">Your best: ${"★".repeat(Math.max(best, stars))}</div>` : ""}
-        <div class="bg-result-actions"><button type="button" class="btn btn-primary" data-play="${esc(key)}">Play again</button><button type="button" class="btn btn-ghost" data-adv="wall">Back to the calendar</button></div></div>`;
+        <div class="bg-result-actions"><button type="button" class="btn btn-primary" data-play="${esc(key)}">Play again</button><button type="button" class="btn btn-ghost" data-adv="wall">Back to the calendar</button></div>
+        <div data-board>${teamBoardHtml(key)}</div></div>`;
       if (result.won && window.dmeBuddy && window.dmeBuddy.api) window.dmeBuddy.api.confetti(stage);
+      // Put the stars on the team board. The server keeps only the best; quietly skip it if that isn't live yet.
+      const had = Number(month.design?.scores?.[key]?.s) || 0;
+      if (stars > had) {
+        apiPost("buddy/advent/score", { key, stars, today: localDay() }).then((data) => {
+          take(data);
+          const board = stage.isConnected && stage.querySelector("[data-board]");
+          if (board) board.innerHTML = teamBoardHtml(key);
+        }).catch(() => {});
+      }
     });
   }
 
@@ -956,6 +1189,7 @@
     if (e.target === overlay || e.target.closest('[data-adv="close"]')) return closeWall();
     if (e.target.closest('[data-adv="wall"]')) return showWall();
     if (e.target.closest('[data-adv="recap"]')) return showRecap();
+    { const rs = e.target.closest("[data-recap-send]"); if (rs) { openRecapSend(rs.closest(".xm-recap")); return; } }
     if (e.target.closest('[data-adv="shake"]')) {
       const s = overlay.querySelector("[data-scene]");
       if (s) { s.classList.remove("is-shaking"); void s.offsetWidth; s.classList.add("is-shaking"); }

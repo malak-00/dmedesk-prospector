@@ -1,6 +1,6 @@
 // The December advent calendar (sql/058): which doors a person has opened, the look they wear, what they made.
 // Before that file is run the tables don't exist: the month still shows (nothing opened), and writes say which file to run.
-import { WEARABLE, calendarDay, variantFor, cleanDesign, monthFor, presentFor, teamPlace, unlockedLooks } from "../lib/advent.js";
+import { WEARABLE, calendarDay, variantFor, cleanDesign, cleanScore, monthFor, presentFor, teamPlace, unlockedLooks } from "../lib/advent.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -59,7 +59,7 @@ export async function getMonth(supabase, session, { day } = {}, now = new Date()
     wornVariant: mine && mine.worn ? variantFor(session.id, at.year, mine.worn) : 0,
     design,
     unlocked: unlockedLooks(opened.rows, design),
-    team: people.filter((p) => p.worn || (p.design && (p.design.jumper || p.design.cocoa))).map((p) => ({ userId: p.user_id, worn: p.worn || null, variant: p.worn ? variantFor(p.user_id, at.year, p.worn) : 0, design: p.design || {} })),
+    team: people.filter((p) => p.worn || (p.design && (p.design.jumper || p.design.cocoa || p.design.scores))).map((p) => ({ userId: p.user_id, worn: p.worn || null, variant: p.worn ? variantFor(p.user_id, at.year, p.worn) : 0, design: p.design || {} })),
     unavailable: opened.unavailable,
   };
 }
@@ -109,5 +109,22 @@ export async function saveDesign(supabase, session, input = {}, now = new Date()
   const at = dayOrThrow(input.today, now);
   const clean = cleanDesign(input);
   await savePerson(supabase, session, at.year, (cur) => ({ design: { ...(cur.design || {}), ...clean } }));
+  return getMonth(supabase, session, { day: input.today }, now);
+}
+
+// Keep a game's best stars for the team leaderboard (in advent_people.design.scores, no extra table). Only for a game
+// behind a door this person has opened, and only ever goes up. "at" is when the best was first reached (ties: earlier first).
+export async function saveScore(supabase, session, input = {}, now = new Date()) {
+  const at = dayOrThrow(input.today, now);
+  const { key, stars } = cleanScore(input);
+  const opened = await openedRows(supabase, session.id, at.year);
+  if (!opened.rows.some((r) => r.item_key === key)) throw httpError(400, "Open that present first");
+  await savePerson(supabase, session, at.year, (cur) => {
+    const design = cur.design || {};
+    const scores = { ...(design.scores || {}) };
+    const prev = scores[key];
+    if (!prev || Number(prev.s) < stars) scores[key] = { s: stars, at: now.toISOString() };
+    return { design: { ...design, scores } };
+  });
   return getMonth(supabase, session, { day: input.today }, now);
 }
