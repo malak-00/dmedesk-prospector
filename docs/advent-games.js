@@ -79,11 +79,11 @@
   /* ---------- the games ---------- */
 
   const GAMES = {
-    // Catch the presents: steer your picture under the falling presents. Gold stars are worth 3; avoid the ice.
+    // Catch the presents: steer your stocking under the falling presents. Gold stars are worth 3; avoid the ice.
     catch(stage, ctx, end, later) {
       const goal = 20; const seconds = 30;
       stage.innerHTML = `<div class="xm-g-field xm-g-catchfield" tabindex="0" aria-label="Move with the mouse, your finger or the arrow keys">
-          <div class="xm-g-catcher"><svg viewBox="0 0 240 376" aria-hidden="true">${A.face(A.person(ctx.me), 108, 52, 44)}<image href="avatar/advent/stocking.webp" x="0" y="14" width="238" height="360"/></svg></div></div>
+          <div class="xm-g-catcher"><img src="avatar/advent/stocking.webp" alt="" draggable="false"></div></div>
         <div class="xm-g-hint">Presents are 1, gold stars are 3. Dodge the ice, it freezes you.</div>`;
       const h = hud(stage, { label: "points", goal, seconds });
       const field = stage.querySelector(".xm-g-field");
@@ -95,15 +95,20 @@
       field.addEventListener("pointerdown", (e) => { const r = field.getBoundingClientRect(); target = e.clientX - r.left; });
       field.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") target -= 40; else if (e.key === "ArrowRight") target += 40; else return; e.preventDefault(); });
       field.focus();
-      const KINDS = [["../present", 1, 0.62], ["orn-red", 1, 0.12], ["orn-gold", 1, 0.08], ["orn-gingerbread", 1, 0.06], ["orn-star", 3, 0.07], ["sb-ice", -1, 0.05]];
+      // Caro's painted presents in a few colours (her tagged present and her flat red-and-gold one), a gold star
+      // worth 3, and ice. Presents come in a few sizes and sway as they fall; the star spins.
+      const KINDS = [["avatar/advent/present.webp", 1, 0.2, 0], ["avatar/advent/present.webp", 1, 0.14, 140], ["avatar/advent/present.webp", 1, 0.12, 215], ["avatar/advent/present.webp", 1, 0.1, 290],
+        ["avatar/advent/morning/lid.webp", 1, 0.18, 0], ["avatar/advent/morning/lid.webp", 1, 0.1, 190], ["avatar/advent/kit/orn-star.webp", 3, 0.09, 0], ["avatar/advent/kit/sb-ice.webp", -1, 0.07, 0]];
       const spawn = (elapsed) => {
         let r = rand(); let k = KINDS[0];
         for (const kind of KINDS) { if ((r -= kind[2]) <= 0) { k = kind; break; } }
         const el = document.createElement("div");
+        const size = k[1] === 1 ? 40 + Math.round(rand() * 12) : 36;
         el.className = `xm-g-gift${k[1] === 3 ? " is-gold" : ""}${k[1] < 0 ? " is-ice" : ""}`;
-        el.innerHTML = kimg(k[0], "width:100%;height:100%;object-fit:contain");
+        el.style.width = el.style.height = `${size}px`;
+        el.innerHTML = `<img src="${k[0]}" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain${k[3] ? `;filter:hue-rotate(${k[3]}deg)` : ""}">`;
         field.append(el);
-        items.push({ el, value: k[1], gx: 20 + rand() * (W() - 40), gy: -40, v: 0.10 + rand() * 0.05 + elapsed / 320000, spin: (rand() - 0.5) * 0.25, a: 0 });
+        items.push({ el, size, value: k[1], gx: 24 + rand() * (W() - 48), gy: -size - 10, v: 0.10 + rand() * 0.05 + elapsed / 320000, spin: k[1] === 3 ? (rand() < 0.5 ? -0.3 : 0.3) : 0, sway: 8 + rand() * 8, phase: rand() * 6.28, a: 0 });
       };
       const start = () => {
         let last = performance.now(); const startedAt = last; let spawnIn = 0;
@@ -117,12 +122,19 @@
           spawnIn -= dt;
           if (spawnIn <= 0) { spawn(elapsed); spawnIn = Math.max(320, 600 - elapsed / 70) + rand() * 240; }
           for (let i = items.length - 1; i >= 0; i -= 1) {
-            const g = items[i]; g.gy += g.v * dt; g.a += g.spin * dt;
-            g.el.style.transform = `translate(${g.gx - 18}px, ${g.gy}px) rotate(${g.a}deg)`;
+            const g = items[i]; g.gy += g.v * dt; g.a = g.spin ? g.a + g.spin * dt : Math.sin(now / 380 + g.phase) * g.sway;
+            g.el.style.transform = `translate(${g.gx - g.size / 2}px, ${g.gy}px) rotate(${g.a}deg)`;
             const catchY = H() - 122; // the stocking's fur cuff
             if (g.gy > catchY - 14 && g.gy < catchY + 24 && Math.abs(g.gx - (x - 4)) < 42) {
               if (g.value < 0) { frozenUntil = now + 900; combo = 0; score = Math.max(0, score - 1); popText(field, x, catchY, "Brrr! -1", "is-bad"); }
-              else { combo += 1; const pts = g.value + (combo >= 5 ? 1 : 0); score += pts; popText(field, g.gx, catchY, combo >= 5 ? `+${pts} combo!` : `+${pts}`, g.value === 3 ? "is-gold" : ""); }
+              else {
+                combo += 1; const pts = g.value + (combo >= 5 ? 1 : 0); score += pts; popText(field, g.gx, catchY, combo >= 5 ? `+${pts} combo!` : `+${pts}`, g.value === 3 ? "is-gold" : "");
+                const sp = document.createElement("span"); sp.className = `xm-g-sparkle${g.value === 3 ? " is-gold" : ""}`;
+                sp.style.left = `${x - 4}px`; sp.style.top = `${catchY}px`;
+                sp.innerHTML = Array.from({ length: 8 }, (_, j) => `<i style="--a:${j * 45}deg"></i>`).join("");
+                field.append(sp); setTimeout(() => sp.remove(), 700);
+                catcher.classList.remove("is-catch"); void catcher.offsetWidth; catcher.classList.add("is-catch");
+              }
               h.score(score); g.el.remove(); items.splice(i, 1);
             } else if (g.gy > H()) { if (g.value > 0) combo = 0; g.el.remove(); items.splice(i, 1); }
           }
