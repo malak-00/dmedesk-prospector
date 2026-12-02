@@ -277,6 +277,18 @@
 @keyframes xm-pm-sway { 0%, 100% { transform: none; } 50% { transform: rotate(-2deg); } }
 @keyframes xm-pm-held { 0%, 87% { opacity: 0; transform: translate(-134px, -22px) scale(1.2); } 87.5% { opacity: 1; transform: translate(-134px, -22px) scale(1.2); animation-timing-function: ease-out; } 93% { transform: translate(-70px, -72px) scale(1.05); animation-timing-function: ease-in; } 98% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
 @keyframes xm-pm-heart { 0% { opacity: 0; transform: translateY(12px) scale(0.5); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-46px) scale(1.1); } }
+/* Your pet next to Caro (door 25) */
+.xm-pet { position: absolute; right: 94px; bottom: -4px; width: 66px; height: 74px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+.xm-pet img:first-child { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; display: block; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25)); transform-origin: 50% 100%; animation: xm-pet-breathe 3.2s ease-in-out infinite, xm-pet-arrive 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+.xm-pet:hover img:first-child { animation-play-state: paused; transform: rotate(-4deg); }
+.xm-pet.is-hop img:first-child { animation: xm-pet-hop 0.6s ease-out; }
+.xm-pet:focus-visible { outline: 2px solid var(--accent, #4a8); outline-offset: 2px; border-radius: 12px; }
+.xm-pet-heart { position: absolute; left: 50%; top: 4px; width: 18px; height: 18px; margin-left: -9px; pointer-events: none; animation: xm-pet-heart 1.2s ease-out forwards; }
+@keyframes xm-pet-breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.02, 0.97); } }
+@keyframes xm-pet-arrive { from { opacity: 0; transform: translateY(16px) scale(0.6); } }
+@keyframes xm-pet-hop { 0% { transform: none; } 30% { transform: translateY(-18px) scale(0.96, 1.05); } 55% { transform: none; } 70% { transform: scale(1.08, 0.9); } 100% { transform: none; } }
+@keyframes xm-pet-heart { 0% { opacity: 0; transform: translateY(0) scale(0.5); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -46px) scale(1.1); } }
+@media (max-width: 520px) { .xm-pet { right: 76px; width: 54px; height: 60px; } }
 @keyframes xm-cm-banner { from { opacity: 0; transform: translateY(24px) scale(0.85); } to { opacity: 1; transform: none; } }
 
 /* the team tree: the cosy room lit up, everyone hanging on the tree as a bauble */
@@ -714,7 +726,7 @@
   .xm-cs-giftbox .xm-cs-closed { opacity: 0; }
   .xm-cs-snow, .xm-cs-confetti, .xm-cs-spray, .xm-cs-puff, .xm-cs-trail, .xm-cs-sparks, .xm-cs-steam { display: none; }
   .xm-card-gift, .xm-box.is-today .xm-hang-img, .xm-box.is-today::after, .xm-lights-top, .xm-reward, .xm-flake, .xm-twinkle, .xm-bob, .xm-swing, .xm-steam, .xm-glow, .xm-burst,
-  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt2-b, .xm-pw2-pic, .xm-pw2-bulb, .xm-cm-beam, .xm-cm-star, .xm-cm-me, .xm-cm-banner, .xm-cm-dark, .xm-cm-night, .xm-cm-box, .xm-cm-conf, .xm-pm-curious, .xm-pm-box, .xm-pm-lid, .xm-pm-tissue, .xm-pm-peek, .xm-pm-hug, .xm-pm-held, .xm-pm-heart,.xm-recap-svg, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
+  .xm-globe-flake, .xm-lights img, .xm-fire-light, .xm-fire-flicker, .xm-embers i, .xm-frost-drips i, .xm-stk, .xm-hearth-fire, .xm-tt2-b, .xm-pw2-pic, .xm-pw2-bulb, .xm-cm-beam, .xm-cm-star, .xm-cm-me, .xm-cm-banner, .xm-cm-dark, .xm-cm-night, .xm-cm-box, .xm-cm-conf, .xm-pm-curious, .xm-pm-box, .xm-pm-lid, .xm-pm-tissue, .xm-pm-peek, .xm-pm-hug, .xm-pm-held, .xm-pm-heart, .xm-pet img, .xm-pet-heart,.xm-recap-svg, .xm-se-art, .xm-tg-pop, .xm-tg-swing, .xm-tg-flake, .xm-tg-pending, .xm-tg-glow, .xm-tg-star,
   .xm-breathe, .xm-peek2, .xm-fireglow2, .xm-glide, .xm-sledride, .xm-c2-full, .xm-c2-still, .xm-look-big, .xm-scene-wrap, .xm-today-img,
   .xm-prev-snowfall::after, .xm-prev-fireglow::after { animation: none !important; }
   .xm-snowlayer, .xm-frost-drips { display: none; }
