@@ -216,20 +216,44 @@
       const me = ch
         ? `<image href="${charImg(ch, "gingerbread")}" x="125" y="300" width="150" height="168" preserveAspectRatio="xMidYMax meet"/>`
         : `<g transform="translate(130 320)">${wearing(p, "santa", v || 0, null, 140)}</g>`;
+      // Caro painted the six of us in Christmas pyjamas with a pet each: you kneel, curious, by a present that
+      // wobbles and hops, the lid flies off, your pet pops up out of the tissue paper and jumps into your arms.
+      // The still copy (download) is the end: you hugging your pet, the box open, the lid on the floor.
+      const pets = ch ? (() => {
+        const M = "avatar/advent/morning/";
+        const pal = ["#d62f3a", "#f6c945", "#2f8f5a", "#ffffff", "#7cc4ff", "#f4a6c8"];
+        const pop = Array.from({ length: 24 }, (_, i) => {
+          const a = (i / 24) * Math.PI * 2; const dist = 60 + (i % 4) * 22;
+          return `<rect class="xm-cm-conf" x="120" y="378" width="${i % 3 ? 6 : 8}" height="${i % 3 ? 9 : 5}" rx="1.5" fill="${pal[i % pal.length]}" opacity="0" style="--dx:${Math.round(Math.cos(a) * dist)}px;--dy:${Math.round(Math.sin(a) * dist * 0.8 - 60)}px;--r:${(i * 67) % 360}deg;animation-delay:${(2.45 + (i % 5) * 0.03).toFixed(2)}s"/>`;
+        }).join("");
+        const hearts = [[290, 300, 16, 0], [320, 284, 12, 0.7], [264, 286, 11, 1.3]].map(([x, y, s, d]) => `<image class="xm-pm-heart" style="animation-delay:${(3.9 + d).toFixed(1)}s" href="${M}heart.webp" x="${x}" y="${y}" width="${s}" height="${s}"/>`).join("");
+        return `<clipPath id="pmBox"><rect x="46" y="200" width="160" height="190"/></clipPath>
+          <ellipse cx="257" cy="464" rx="58" ry="6" fill="#000" fill-opacity="0.22"/><ellipse cx="123" cy="465" rx="56" ry="6" fill="#000" fill-opacity="0.25"/>
+          <g class="xm-pm-curious" opacity="0"><image href="${charImg(ch, "morning-curious")}" x="192" y="290" width="130" height="175" preserveAspectRatio="xMidYMax meet"/></g>
+          <g class="xm-pm-box"><image href="${M}box.webp" x="68" y="371" width="110" height="94" preserveAspectRatio="xMidYMax meet"/></g>
+          <g clip-path="url(#pmBox)"><g class="xm-pm-tissue"><image href="${M}tissue.webp" x="80" y="342" width="86" height="62"/></g>
+            <g class="xm-pm-peek" opacity="0"><image href="${charImg(ch, "pet")}" x="87" y="314" width="72" height="86" preserveAspectRatio="xMidYMax meet"/></g></g>
+          <g transform="translate(66 450)"><g class="xm-pm-lid"><g transform="rotate(-14) scale(0.8)"><image href="${M}lid.webp" x="-55" y="-40" width="110" height="81"/></g></g></g>
+          ${pop}
+          <g class="xm-pm-hug"><image href="${charImg(ch, "morning-hug")}" x="192" y="290" width="130" height="175" preserveAspectRatio="xMidYMax meet"/>
+            <g class="xm-pm-held"><image href="${charImg(ch, "pet")}" x="227" y="346" width="60" height="66" preserveAspectRatio="xMidYMax meet"/></g></g>
+          ${hearts}`;
+      })() : "";
+      const morningPile = gift(G, 152, 412, 34) + gift(P, 252, 414, 38, 250) + gift(P, 364, 462, 44) + gift(G, 330, 466, 26, 250);
       return { w: 400, h: 510, body: `${treeRoom('<filter id="cmHue140"><feColorMatrix type="hueRotate" values="140"/></filter><filter id="cmHue250"><feColorMatrix type="hueRotate" values="250"/></filter><linearGradient id="cmBeam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cf" stop-opacity="0.85"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></linearGradient><linearGradient id="cmRibbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d23a48"/><stop offset="1" stop-color="#9c1f2c"/></linearGradient><radialGradient id="cmSpot" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff1c2" stop-opacity="0.75"/><stop offset="1" stop-color="#fff1c2" stop-opacity="0"/></radialGradient>', { morning: true, dawn: true })}
         <polygon class="xm-cm-beam" points="40,80 120,70 380,470 170,470" fill="url(#cmBeam)" opacity="0.5" pointer-events="none"/>
         <polygon class="xm-cm-beam" style="animation-delay:-2.5s" points="60,110 118,100 270,470 140,470" fill="url(#cmBeam)" opacity="0.4" pointer-events="none"/>
         <rect class="xm-cm-dark" width="400" height="470" fill="#0b1433" opacity="0" pointer-events="none"/>
-        ${drapes}${hang}${pile}
+        ${drapes}${hang}${ch ? morningPile : pile}
         <ellipse cx="200" cy="410" rx="120" ry="80" fill="url(#cmSpot)" pointer-events="none"/>
-        <ellipse cx="200" cy="464" rx="62" ry="7" fill="#000" fill-opacity="0.22"/>
+        ${ch ? pets : `<ellipse cx="200" cy="464" rx="62" ry="7" fill="#000" fill-opacity="0.22"/>
         <g class="xm-cm-me">${me}</g>
         <g class="xm-cm-box" opacity="0"><image href="${P}" x="130" y="334" width="140" height="132" preserveAspectRatio="xMidYMax meet"/></g>
-        ${confetti}
+        ${confetti}`}
         <g class="xm-cm-star" style="transform-origin:200px 46px"><circle cx="200" cy="46" r="52" fill="url(#tgStarGlow)"/><image href="${KIT}star-top.webp" x="160" y="8" width="80" height="85"/><circle cx="200" cy="43" r="19" fill="#f6c945"/>${face(p, 200, 43, 17)}</g>
         ${twinkles([[18, 190], [360, 180]], 22)}
         <rect y="470" width="400" height="40" fill="#5b1820"/><rect y="470" width="400" height="3" fill="#f6c945" opacity="0.7"/>
-        <g class="xm-cm-banner" style="transform-origin:200px 488px"><path d="M30 480 L62 472 L338 472 L370 480 L346 489 L370 498 L338 506 L62 506 L30 498 L54 489 Z" fill="url(#cmRibbon)"/>
+        <g class="xm-cm-banner" style="transform-origin:200px 488px${ch ? ";animation-delay:4.3s" : ""}"><path d="M30 480 L62 472 L338 472 L370 480 L346 489 L370 498 L338 506 L62 506 L30 498 L54 489 Z" fill="url(#cmRibbon)"/>
           <path d="M62 475 L338 475 L338 503 L62 503 Z" fill="none" stroke="#f6c945" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.8"/>
           <text x="200" y="495" text-anchor="middle" font-size="17" font-weight="800" fill="#fff6e3" font-family="inherit">Merry Christmas, ${first}!</text></g>` };
     },
