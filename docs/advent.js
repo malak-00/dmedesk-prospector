@@ -215,7 +215,7 @@
     el = document.createElement("button");
     el.type = "button"; el.id = "advPet"; el.className = "xm-pet";
     el.setAttribute("aria-label", `Your ${PET_NAMES[ch]}`); el.title = `Your ${PET_NAMES[ch]}`;
-    el.innerHTML = `<img class="xm-pet-img" src="${A.charImg(ch, "pet")}?v=2" alt="" draggable="false"><span class="xm-pet-zz" aria-hidden="true">z<b>z</b><i>z</i></span>`;
+    el.innerHTML = `<img class="xm-pet-img" src="${A.charImg(ch, "pet")}" alt="" draggable="false"><span class="xm-pet-zz" aria-hidden="true">z<b>z</b><i>z</i></span>`;
     el.addEventListener("click", (e) => {
       e.stopPropagation();
       el.classList.remove("is-asleep");
@@ -380,7 +380,7 @@
     if (jumper && jumper.sweater) extras.push(["Your jumper", `<image href="${ART}kit/sweater-${Number(jumper.sweater)}.webp" x="-28" y="-28" width="56" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
     if (month.worn && month.worn !== "gingerbread-me") extras.push(["Your look", `<g transform="translate(-24 -30)">${A.wearing(p, month.worn, month.wornVariant, month.design, 48)}</g>`]);
     const pet = petCharacter();
-    if (pet) extras.push([`Your ${PET_NAMES[pet]}`, `<image href="${A.charImg(pet, "pet")}?v=2" x="-26" y="-30" width="52" height="56" preserveAspectRatio="xMidYMax meet"/>`]);
+    if (pet) extras.push([`Your ${PET_NAMES[pet]}`, `<image href="${A.charImg(pet, "pet")}" x="-26" y="-30" width="52" height="56" preserveAspectRatio="xMidYMax meet"/>`]);
     const eTop = gEnd + 34;
     const ex = extras.map(([label, art], i) => {
       const x = 200 + (i - (extras.length - 1) / 2) * 88; const r = ((i * 5) % 7) - 3;
@@ -1050,7 +1050,7 @@
         const [x, y] = petSpots[i]; const ch = petOf(p);
         const name = esc(`${String(p.name || "").split(" ")[0]}'s ${PET_NAMES[ch]}`);
         return `<g class="xm-tt2-b xm-tt2-pet" data-name="${name}" data-x="${x}" data-y="${y}" data-ly="${y - 80}" style="transform-origin:${x}px ${y}px;animation-delay:-${(i * 0.7).toFixed(1)}s" tabindex="0" role="button" aria-label="${name}"><title>${name}</title>
-          <ellipse cx="${x}" cy="${y - 1}" rx="20" ry="4" fill="#000" fill-opacity="0.25"/><image href="${A.charImg(ch, "pet")}?v=2" x="${x - 24}" y="${y - 54}" width="48" height="54" preserveAspectRatio="xMidYMax meet"/></g>`;
+          <ellipse cx="${x}" cy="${y - 1}" rx="20" ry="4" fill="#000" fill-opacity="0.25"/><image href="${A.charImg(ch, "pet")}" x="${x - 24}" y="${y - 54}" width="48" height="54" preserveAspectRatio="xMidYMax meet"/></g>`;
       }).join("") : "";
       stage.innerHTML = `<div class="xm-tt2">
         <svg class="xm-tg-room is-lit" viewBox="0 0 400 470" role="img" aria-label="The team's Christmas tree, with everyone on it as a bauble">
@@ -1135,7 +1135,7 @@
           : A.wearing(p, w && w.worn ? w.worn : frames[i % frames.length], w ? w.variant : i % 3, w ? w.design : null, 92);
         const rot = ((i * 37) % 9) - 4;
         return `<figure class="xm-pw2-pic" style="--r:${rot}deg;margin-top:${(sag(t) - 6).toFixed(0)}px;animation-delay:-${((i * 0.9) % 4).toFixed(1)}s" tabindex="0">
-          <i class="xm-pw2-peg" aria-hidden="true"></i><div class="xm-pw2-photo is-bg${i % 4}">${art}</div>${petsOut() && petOf(p) ? `<img class="xm-pw2-pet" src="${A.charImg(petOf(p), "pet")}?v=2" alt="" title="${esc(`${String(p.name || "").split(" ")[0]}'s ${PET_NAMES[petOf(p)]}`)}" draggable="false">` : ""}<figcaption>${esc(String(p.name || "").split(" ")[0])}</figcaption></figure>`;
+          <i class="xm-pw2-peg" aria-hidden="true"></i><div class="xm-pw2-photo is-bg${i % 4}">${art}</div>${petsOut() && petOf(p) ? `<img class="xm-pw2-pet" src="${A.charImg(petOf(p), "pet")}" alt="" title="${esc(`${String(p.name || "").split(" ")[0]}'s ${PET_NAMES[petOf(p)]}`)}" draggable="false">` : ""}<figcaption>${esc(String(p.name || "").split(" ")[0])}</figcaption></figure>`;
       };
       let n = 0;
       stage.innerHTML = `<div class="xm-pw2">${rows.map((row) => {
