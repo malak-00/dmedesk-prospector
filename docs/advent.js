@@ -164,14 +164,14 @@
 
   /* ---------- your pet, next to Caro ---------- */
 
-  // Door 25 gives the six painted people a pet (Caro's painting). After opening it, the pet sits next to Caro in the
+  // Door 25 gives the painted people a pet (Caro's painting). After opening it, the pet sits next to Caro in the
   // bottom corner of the app. It naps when Caro naps, does a happy spin when she cheers a win (a booked meeting, the
   // daily goal...), and once a day there's a treat to give it: tap it to feed your pet and keep a streak going.
   // Tap it any other time for a hop and a heart. On by default; switch it off on door 25 or under "Your presents".
   // The choice and the treat streak are kept in this browser.
   const PET_KEY = "dmeAdventPet"; // true / false
   const PET_FED_KEY = "dmeAdventPetFed"; // { day, streak }
-  const PET_NAMES = { jasmine: "kitten", caroline: "corgi", ben: "husky", jane: "bunny", nora: "puppy", selene: "kitten" };
+  const PET_NAMES = { jasmine: "kitten", caroline: "corgi", ben: "husky", jane: "bunny", nora: "puppy", selene: "kitten", norman: "beagle", jason: "frenchie" };
   const petOf = (who) => { const ch = who && A.characterOf(who); return ch && PET_NAMES[ch] ? ch : null; };
   const petCharacter = () => {
     const ch = petOf(me());
