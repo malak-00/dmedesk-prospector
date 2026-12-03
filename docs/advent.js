@@ -688,7 +688,7 @@
     },
     scene(stage, d) {
       stage.innerHTML = `<div class="xm-scene-wrap" data-scene>${A.scene(me(), d.key, d.variant)}</div>
-        <div class="xm-actions">${d.key === "globe" && !A.characterOf(me()) ? '<button type="button" class="btn btn-primary" data-adv="shake">Shake it</button>' : ""}<button type="button" class="btn btn-ghost" data-download="${esc(d.key)}">Download picture</button></div>
+        <div class="xm-actions">${d.key === "globe" && !A.paintedScene(me(), "globe") ? '<button type="button" class="btn btn-primary" data-adv="shake">Shake it</button>' : ""}<button type="button" class="btn btn-ghost" data-download="${esc(d.key)}">Download picture</button></div>
         ${d.key === "finale-christmas" && petCharacter() ? `<p class="xm-muted">Your ${PET_NAMES[petCharacter()]} now keeps Caro company in the bottom corner of the app. Tap it for a hop.</p>
           <div class="xm-actions"><button type="button" class="btn ${petOn() ? "btn-ghost" : "btn-primary"}" data-pet-btn>${petOn() ? `Send my ${PET_NAMES[petCharacter()]} home` : `Bring my ${PET_NAMES[petCharacter()]} to Caro`}</button></div>` : ""}
         ${d.key === "finale-newyear" ? `<div class="xm-countdown" data-countdown></div>${recapBlock("Your December")}` : ""}`;

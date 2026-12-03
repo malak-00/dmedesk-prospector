@@ -826,3 +826,9 @@
 .xm-recap-send-in { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: var(--surface, #fff); border: 1px solid var(--hairline); animation: xm-board-in 0.35s ease-out; }
 .xm-recap-send-in .xm-card-people { justify-content: center; }
 .xm-recap-send-in textarea { width: 100%; box-sizing: border-box; }
+
+/* Scene-only painted people (Norman, Jason): their sleigh is a cut-out, so it flies across a night sky here. */
+.xm-cs-sleigh.is-partial { background: radial-gradient(ellipse at 50% 110%, #dfe8f2 0 22%, transparent 23%), linear-gradient(180deg, #16234d 0%, #2c3f7a 60%, #4a5f9a 100%); }
+.xm-cs-sleigh.is-partial .xm-cs-stage { padding: 18% 4% 16%; }
+.xm-cs-sleigh.is-partial .xm-cs-moon { display: none; }
+.xm-cs-giftbox.is-partial .xm-cs-closed { width: 78%; margin: 12% auto 4%; }

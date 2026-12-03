@@ -22,15 +22,29 @@
   const PEOPLE = "avatar/advent/people/";
   const CHARACTERS = new Set(["jasmine", "caroline", "jane", "nora", "selene", "ben"]);
   const ALIASES = { caro: "caroline", kaity: "jane" }; // Kaity James is painted as "jane"
-  function characterOf(who) {
+  // People Caro has painted only some scenes for so far (no gingerbread, Christmas morning or pet yet): their own
+  // pictures play behind these doors, and everything else draws them from their profile picture like everyone else.
+  const SCENE_PEOPLE = {
+    norman: new Set(["globe", "giftbox", "sled", "snowman", "bauble", "fireplace"]),
+    jason: new Set(["globe", "giftbox", "sled", "snowman", "bauble", "fireplace", "sleigh"]),
+  };
+  function nameMatch(who, has) {
     const found = window.dmeAvatars && window.dmeAvatars.find ? window.dmeAvatars.find(who) : null;
     // Any part of the display name or the username counts ("Caroline Richards", "richards.caroline", "Caro").
     const raw = [found && found.name, found && found.username, who && who.name, who && who.displayName, who && who.username].filter(Boolean).join(" ");
     for (const part of String(raw).toLowerCase().split(/[\s.@_-]+/)) {
       const key = ALIASES[part] || part;
-      if (CHARACTERS.has(key)) return key;
+      if (has(key)) return key;
     }
     return null;
+  }
+  const characterOf = (who) => nameMatch(who, (k) => CHARACTERS.has(k));
+  // Whose painted picture plays behind a scene door, if anyone's: { ch, partial } (partial: a scene-only person).
+  function sceneArtist(who, key) {
+    const ch = characterOf(who);
+    if (ch) return CHAR_SCENES[key] ? { ch, partial: false } : null;
+    const sp = nameMatch(who, (k) => Boolean(SCENE_PEOPLE[k]));
+    return sp && SCENE_PEOPLE[sp].has(key) ? { ch: sp, partial: true } : null;
   }
   const charImg = (character, picture) => `${PEOPLE}${character}/${picture}.webp`;
 
@@ -288,13 +302,14 @@
   }).join("")}</div>`;
   const twinkleDots = (spots) => spots.map(([x, y, sz], i) => `<i class="xm-cs-glint" style="left:${x}%;top:${y}%;width:${sz}px;height:${sz}px;animation-delay:-${(i * 0.45).toFixed(2)}s"></i>`).join("");
 
-  function charScene(ch, key) {
+  function charScene(ch, key, partial) {
     const cfg = CHAR_SCENES[key];
     const img = (pic, cls = "xm-cs-art") => `<img class="${cls}" src="${charImg(ch, pic)}" alt="" draggable="false">`;
     let stage = "";
     let extra = "";
     if (key === "giftbox") {
-      stage = `${img("present-closed", "xm-cs-art xm-cs-closed")}${img("present-open", "xm-cs-art xm-cs-open")}`;
+      // Scene-only people have no painted closed box: Caro's wrapped present stands in for it.
+      stage = `${partial ? `<img class="xm-cs-art xm-cs-closed" src="avatar/advent/present.webp" alt="" draggable="false">` : img("present-closed", "xm-cs-art xm-cs-closed")}${img("present-open", "xm-cs-art xm-cs-open")}`;
       extra = `${confetti(22)}<div class="xm-cs-hearts" aria-hidden="true"><i>&#9829;</i><i>&#9829;</i><i>&#9829;</i></div>${snowLayer(14)}`;
     } else if (key === "globe") {
       stage = `${img("globe")}<div class="xm-cs-glass" aria-hidden="true">${snowLayer(26, "is-inside")}<b class="xm-cs-glare"></b></div>`;
@@ -319,15 +334,15 @@
       stage = img("cocoa");
       extra = `<b class="xm-cs-fire" aria-hidden="true"></b><div class="xm-cs-window" aria-hidden="true">${snowLayer(14, "is-inside")}</div><div class="xm-cs-steam" aria-hidden="true"><i></i><i></i><i></i></div><div class="xm-cs-sparks" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="left:${2 + (i % 6) * 3}%;--dx:${(i % 5) * 8 - 16}px;animation-delay:${(i * 0.07).toFixed(2)}s"></i>`).join("")}</div>`;
     }
-    return `<div class="xm-cs xm-cs-${key} is-intro" data-cs="${key}">
+    return `<div class="xm-cs xm-cs-${key} is-intro${partial ? " is-partial" : ""}" data-cs="${key}">
       <div class="xm-cs-stage">${stage}</div>${extra}<b class="xm-cs-flash" aria-hidden="true"></b>
       <button type="button" class="xm-cs-tap" data-cs-tap aria-label="${esc(cfg.tap)}"></button>
       <div class="xm-cs-hint">${esc(cfg.tap)}</div></div>`;
   }
 
   function scene(who, key, variant) {
-    const ch = characterOf(who);
-    if (ch && CHAR_SCENES[key]) return charScene(ch, key);
+    const art = sceneArtist(who, key);
+    if (art) return charScene(art.ch, key, art.partial);
     const p = person(who);
     if (PAINTED_SCENES[key]) {
       const sc = PAINTED_SCENES[key](p, variant, p.name);
@@ -402,5 +417,5 @@
     return { c, html: `<path d="${d}" fill="none" stroke="#1d3626" stroke-width="1.4"/>${bulbs}` };
   }
 
-  window.dmeAdventArt = { person, characterOf, charImg, face, wearing, decor, scene, teamFace, flake, LOOK_KEYS, SCENE_KEYS: [...Object.keys(SCENES), ...Object.keys(PAINTED_SCENES)], jumperArt, KIT, TREE, BEADS, treeRoom, garlandOn, lightsOn };
+  window.dmeAdventArt = { person, characterOf, paintedScene: (who, key) => Boolean(sceneArtist(who, key)), charImg, face, wearing, decor, scene, teamFace, flake, LOOK_KEYS, SCENE_KEYS: [...Object.keys(SCENES), ...Object.keys(PAINTED_SCENES)], jumperArt, KIT, TREE, BEADS, treeRoom, garlandOn, lightsOn };
 })();
