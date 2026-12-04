@@ -101,6 +101,25 @@
       ${form || `<p class="ins-note"><button type="button" class="link-btn" data-home="goals-edit">${set ? "Change goals" : "Set goals"}</button></p>`}</section>`;
   }
 
+  // Meetings booked this week (since Monday, UTC), from the same admin/team-activity answer as the goals card:
+  // the team total, what was held, what is still ahead, and who booked them.
+  function meetingsCard() {
+    if (!week || !week.totals) return "";
+    const booked = sumOf(week.totals.meetingsBooked);
+    const held = sumOf(week.totals.meetingsHeld);
+    const reps = (week.reps || []).filter((r) => sumOf(r.meetingsBooked) > 0 || r.upcomingMeetings > 0);
+    const ahead = (week.reps || []).reduce((n, r) => n + (r.upcomingMeetings || 0), 0);
+    reps.sort((a, b) => sumOf(b.meetingsBooked) - sumOf(a.meetingsBooked) || b.upcomingMeetings - a.upcomingMeetings || a.name.localeCompare(b.name));
+    return `<section class="ins-card"><h3>Meetings booked <small>since Monday, UTC</small></h3>
+      <ul class="home-queue">
+        <li><span>Booked this week</span><b class="${booked > 0 ? "has" : ""}">${num(booked)}</b></li>
+        <li><span>Held this week</span><b>${num(held)}</b></li>
+        <li><span>Still ahead (all dates)</span><b>${num(ahead)}</b></li>
+      </ul>
+      ${reps.length ? `<ul class="home-people">${reps.slice(0, 6).map((r) => `<li><span class="home-person">${esc(r.name)}</span><small>${num(r.upcomingMeetings)} ahead</small><span>${num(sumOf(r.meetingsBooked))} booked</span></li>`).join("")}</ul>` : `<p class="ins-note">No meetings booked yet this week.</p>`}
+      <p class="ins-note"><button type="button" class="link-btn" data-goto="admin" data-section="team">Admin &rsaquo; Team activity</button></p></section>`;
+  }
+
   function render() {
     if (!panel || !on) return;
     if (!data) {
@@ -174,6 +193,7 @@
             <p class="ins-note">Last column: actions this week. <button type="button" class="link-btn" data-goto="insights" data-section="people">Everyone in Insights</button></p>` : `<p class="ins-empty">No reps yet.</p>`}
           </section>
 
+          ${meetingsCard()}
           ${goalsCard()}
           <section class="ins-card"><h3>System</h3>${systemLine(d.system)}</section>
         </div>

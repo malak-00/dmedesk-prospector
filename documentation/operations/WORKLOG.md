@@ -3487,3 +3487,19 @@ No destructive command, secret change or production mutation. Claim and ownershi
   and after the patch, and the other statements in the block all parse. The PL/pgSQL body as a whole could not be
   parsed with that build, so the first real run is still the final test (it is one transaction and changes nothing if
   anything fails).
+
+## 2026-12-04 — Meetings booked on the super admin Home page
+
+**Objective:** Show meetings booked on the admin Home page (the Today tab for super admins), as requested by Caro.
+
+**Actions Completed:**
+- `docs/superhome.js`: new "Meetings booked" card (since Monday, UTC): booked this week, held this week, meetings
+  still ahead (all dates), and up to six reps with their booked and upcoming counts, linking to Admin › Team activity.
+- Built from the `admin/team-activity?weeks=1` answer the Home page already fetched for the goals card, so there is no
+  new request and no Worker change. If that request fails, the card is hidden, as the goals card already is.
+- Checked: `node --check docs/superhome.js` passes. Not deployed; no browser check yet.
+
+**Database / System Result:** None. Frontend only; reads existing data.
+
+**Safety Status:** Read-only display. No schema, data, Worker or secret changes. Needs a deploy of `docs/` and a
+manual check on the Home tab while signed in as a super admin.
