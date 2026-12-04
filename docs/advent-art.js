@@ -20,7 +20,7 @@
   // Who to draw: { name, image } from the avatars list (image may be null).
   // The people Caro painted (their pictures are in avatar/advent/people/<name>/), found by first name.
   const PEOPLE = "avatar/advent/people/";
-  const CHARACTERS = new Set(["jasmine", "caroline", "jane", "nora", "selene", "ben", "norman", "jason"]);
+  const CHARACTERS = new Set(["jasmine", "caroline", "jane", "nora", "selene", "ben", "norman", "jason", "grant"]);
   const ALIASES = { caro: "caroline", kaity: "jane" }; // Kaity James is painted as "jane"
   // People Caro has painted only some scenes for so far (no gingerbread, Christmas morning or pet yet): their own
   // pictures play behind these doors, and everything else draws them from their profile picture like everyone else.

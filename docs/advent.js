@@ -171,7 +171,7 @@
   // The choice and the treat streak are kept in this browser.
   const PET_KEY = "dmeAdventPet"; // true / false
   const PET_FED_KEY = "dmeAdventPetFed"; // { day, streak }
-  const PET_NAMES = { jasmine: "kitten", caroline: "corgi", ben: "husky", jane: "bunny", nora: "puppy", selene: "kitten", norman: "beagle", jason: "frenchie" };
+  const PET_NAMES = { jasmine: "kitten", caroline: "corgi", ben: "husky", jane: "bunny", nora: "puppy", selene: "kitten", norman: "beagle", jason: "frenchie", grant: "dachshund" };
   const petOf = (who) => { const ch = who && A.characterOf(who); return ch && PET_NAMES[ch] ? ch : null; };
   const petCharacter = () => {
     const ch = petOf(me());
