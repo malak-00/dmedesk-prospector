@@ -1067,7 +1067,7 @@ export async function getInsights(supabase, systemInfo, { days = 28 } = {}) {
   const [claimEvents, taps, leads, suggestionRows, badNumbers, searches, matchReviews, providerChanges, sentNotes, eventsProbe, callRecords, intel, winRows] = await Promise.all([
     tryRows(() => supabase.from("lead_ownership_events").select("event_type, to_user_id, created_at", { count: "exact" }).eq("event_type", "claimed").gte("created_at", since), "claim history", true, problems),
     tryRows(() => supabase.from("call_taps").select("user_id, npi, tapped_at", { count: "exact" }).gte("tapped_at", since), "phone taps", true, problems),
-    tryRows(() => supabase.from("leads").select("npi, company_name, claimed_by, claimed_at, is_disconnected, notes, reminder_at, meeting_at, status, specialty, state", { count: "exact" }).not("claimed_by", "is", null), "leads", true, problems),
+    tryRows(() => supabase.from("leads").select("npi, company_name, claimed_by, claimed_at, is_disconnected, notes, reminder_at, meeting_at, status, status_updated_at, specialty, state", { count: "exact" }).not("claimed_by", "is", null), "leads", true, problems),
     readSuggestionRows(supabase, problems),
     tryRows(() => supabase.from("bad_numbers").select("reason, flagged_at, cleared_at", { count: "exact" }), "bad numbers", true, problems),
     tryRows(() => supabase.from("search_progress").select("user_id, updated_at", { count: "exact" }), "search activity", false, problems),

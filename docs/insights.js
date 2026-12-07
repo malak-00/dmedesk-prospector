@@ -411,6 +411,10 @@
     const claims = d.adoption.daily.reduce((n, x) => n + x.claims, 0);
     const held = p.funnel.stages.find((s) => s.key === "held");
     const booked = p.funnel.stages.find((s) => s.key === "booked");
+    // Meetings in the chosen days (d.meetings); an older Worker without it falls back to the all-time funnel stage.
+    const meetingKpi = (label, key, stage) => d.meetings
+      ? kpi(label, num(d.meetings[key]), `last ${d.days} days · ${num(stage ? stage.count : 0)} all time`)
+      : kpi(label, num(stage ? stage.count : 0), stage ? `${pct(stage.ofClaimed)} of claimed, all time` : "");
     const q = fr.queues;
     const queueText = [["matchReviews", "possible duplicates"], ["providerChanges", "provider changes"]]
       .filter(([k]) => typeof q[k] === "number").map(([k, l]) => `${num(q[k])} ${l}`).join(" · ");
@@ -443,8 +447,8 @@
           ${kpi("Claims", num(claims), `last ${d.days} days`)}
           ${kpi("Calls", num(taps + calls), `${num(taps)} taps \u00b7 ${num(calls)} logged`)}
           ${kpi("Open leads", num(p.openLeads), `${num(p.overdueCallbacks)} overdue callbacks`)}
-          ${kpi("Meetings booked", num(booked ? booked.count : 0), booked ? `${pct(booked.ofClaimed)} of claimed` : "")}
-          ${kpi("Meetings held", num(held ? held.count : 0), held ? `${pct(held.ofClaimed)} of claimed` : "")}
+          ${meetingKpi("Meetings booked", "booked", booked)}
+          ${meetingKpi("Meetings held", "held", held)}
         </div>
         ${sec("Activity per day", chart(d.adoption.daily))}
         ${sec("What the team is asking for", `<p class="ins-note">${num(fr.suggestions.open)} open suggestion${fr.suggestions.open === 1 ? "" : "s"} (${num(fr.suggestions.last7)} this week), ${num(fr.suggestions.total - fr.suggestions.open)} done. <button type="button" class="link-btn" data-goto="admin" data-section="queues">Read and act on them in Admin</button>.</p>`)}`)}

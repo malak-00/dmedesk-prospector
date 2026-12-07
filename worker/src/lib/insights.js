@@ -10,7 +10,7 @@ import { buildStateHeat } from "./stateHeat.js";
 import { billerCounts, objectionCounts, winReasonCounts } from "./intel.js";
 import { summarizeCallRecords } from "./callLog.js";
 import { FEATURES } from "./events.js";
-import { allCallEvents, noteKind, parseNoteLines, tapsToLines } from "./teamActivity.js";
+import { allCallEvents, BOOKED_STATUS, HELD_STATUS, noteKind, parseNoteLines, tapsToLines, WON_STATUS } from "./teamActivity.js";
 
 const DAY_MS = 86_400_000;
 const STALE_DAYS = 14;
@@ -74,6 +74,30 @@ export function buildInsights({
     const d = daily.get(dayOf(ev.at));
     if (d) d[key] += 1;
   }
+
+  // Meetings booked and held in the chosen days, counted as Admin > Team activity counts them: a
+  // "Meeting booked/held" call-log line by a team member on its date, or else, for a lead whose status
+  // says so (Meeting booked, Onboarded ...), once for its owner on the day the status was set.
+  const meetings = { booked: 0, held: 0 };
+  const sinceDay = dayOf(sinceMs);
+  const inSpan = (day) => Boolean(day) && day >= sinceDay;
+  entries.forEach(({ lines }, i) => {
+    const lead = teamLeads[i];
+    const seen = new Set();
+    for (const line of lines) {
+      const kind = noteKind(line.text);
+      if (kind !== "booked" && kind !== "held") continue;
+      seen.add(kind);
+      if (inSpan(line.date) && idByName.has(String(line.by || "").trim().toLowerCase())) meetings[kind] += 1;
+    }
+    if (lead.is_disconnected || !people.has(lead.claimed_by)) return;
+    const status = String(lead.status || "").trim();
+    const day = String(lead.status_updated_at || "").slice(0, 10);
+    if (!inSpan(day)) return;
+    const held = HELD_STATUS.test(status) || WON_STATUS.test(status);
+    if (held && !seen.has("held")) meetings.held += 1;
+    if ((held || BOOKED_STATUS.test(status)) && !seen.has("booked")) meetings.booked += 1;
+  });
 
   for (const s of searches) {
     const person = people.get(s.user_id);
@@ -237,6 +261,7 @@ export function buildInsights({
     generatedAt: now.toISOString(),
     days: span,
     team: { total: team.length, active7: active7.length, dormant: dormant.map((p) => p.name) },
+    meetings,
     adoption: {
       daily: [...daily.values()],
       people: peopleList.map((p) => ({ ...p, lastActive: p.lastActive ? new Date(p.lastActive).toISOString() : null })),

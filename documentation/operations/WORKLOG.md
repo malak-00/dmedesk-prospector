@@ -3521,3 +3521,24 @@ manual check on the Home tab while signed in as a super admin.
 
 **Safety Status:** Read-only display. No schema, data, Worker or secret changes. Needs a deploy of `docs/` and a
 manual check of Insights (Overview and Pipeline) and Home as a super admin.
+
+## 2026-12-07 — Insights meetings follow the "Last N days" picker
+
+**Objective:** The Meetings booked and Meetings held figures on the Insights overview counted all time; make them
+follow the page's "Last N days" picker, at Caro's request.
+
+**Actions Completed:**
+- `worker/src/lib/insights.js`: `buildInsights` returns `meetings: { booked, held }` for the chosen days, counted the
+  way Admin › Team activity counts them: a "Meeting booked/held" call-log line by a team member on its date, or else,
+  for a lead whose status says so, once for its owner on the day the status was set. Super admin and integration
+  accounts are left out, as in every other team number.
+- `worker/src/repos/adminRepo.js`: the Insights leads query also reads `status_updated_at` (an existing column).
+- `docs/insights.js`: both figures show the chosen days, with the all-time count underneath. Until the new Worker is
+  deployed, the page falls back to the old all-time figures.
+- `worker/test/insights.test.js`: new test for the window, the status fallback and leaving the super admin out.
+- Checked: full Worker test suite passes (451 tests); `node --check docs/insights.js` passes.
+
+**Database / System Result:** No schema change. One more existing column is read.
+
+**Safety Status:** Read-only. Needs a Worker deploy and a `docs/` deploy, then a manual check of Insights › Overview
+with different "Last N days" choices.

@@ -85,3 +85,22 @@ test('measures the time from claiming to the first call, and compares this week 
   assert.equal(ana.weekPrev, 0);
   assert.equal(out.callAt.length, 2);
 });
+
+test('counts meetings booked and held inside the chosen days only, leaving the super admin out', () => {
+  const leads = [
+    // booked and held by call-log lines, both inside 7 days
+    { npi: '1', claimed_by: 'u-ana', status: 'Meeting held', status_updated_at: '2026-10-17T09:00:00Z',
+      notes: [line('2026-10-15', 'Ana Lopez', 'Meeting booked for Oct 17'), line('2026-10-17', 'Ana Lopez', 'Meeting held')].join('\n') },
+    // booked only by status, inside 7 days
+    { npi: '2', claimed_by: 'u-ben', status: 'Meeting booked', status_updated_at: '2026-10-18T09:00:00Z', notes: '' },
+    // booked by status, but 20 days ago
+    { npi: '3', claimed_by: 'u-ana', status: 'Meeting booked', status_updated_at: '2026-09-29T09:00:00Z', notes: '' },
+    // the super admin's own meeting is not a team number
+    { npi: '4', claimed_by: 'u-car', status: 'Meeting booked', status_updated_at: '2026-10-18T09:00:00Z',
+      notes: line('2026-10-18', 'Caroline', 'Meeting booked') },
+  ];
+  const week = buildInsights({ now, users, leads, days: 7 });
+  assert.deepEqual(week.meetings, { booked: 2, held: 1 });
+  const month = buildInsights({ now, users, leads, days: 28 });
+  assert.deepEqual(month.meetings, { booked: 3, held: 1 });
+});
