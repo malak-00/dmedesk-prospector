@@ -27,6 +27,14 @@
 .xm-head { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 4px 4px 12px; border-bottom: 1px solid var(--hairline); }
 .xm-head-text { flex: 1; min-width: 0; }
 .xm-head-stats { display: flex; gap: 18px; }
+.xm-music { display: flex; align-items: center; gap: 4px; }
+.xm-music-btn { display: inline-flex; align-items: center; gap: 6px; }
+.xm-music-btn span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xm-music.is-on .xm-music-btn { color: #f6c945; border-color: rgba(246, 201, 69, 0.5); }
+[data-theme="light"] .xm-music.is-on .xm-music-btn { color: #8a5a00; }
+.xm-music:not(.is-on) .xm-music-next, .xm-music:not(.is-on) .xm-music-vol { display: none; }
+.xm-music-vol { width: 70px; accent-color: #f6c945; cursor: pointer; }
+@media (max-width: 640px) { .xm-music-btn span, .xm-music-vol { display: none; } }
 .xm-stat { display: grid; justify-items: start; line-height: 1.1; }
 .xm-stat b { font-size: 22px; font-weight: 800; color: #f6c945; }
 .xm-stat span { font-size: 11.5px; color: var(--muted); }

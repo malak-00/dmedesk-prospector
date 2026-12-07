@@ -531,16 +531,19 @@
     overlay.innerHTML = `<div class="xm-window" role="dialog" aria-modal="true" aria-label="Your advent calendar">
       <div class="xm-head"><div class="xm-head-text"><div class="xm-title">Your advent calendar</div><div class="xm-sub" data-sub></div></div>
         <div class="xm-head-stats" data-stats></div>
+        <div class="xm-music" data-music></div>
         <button type="button" class="btn btn-ghost btn-small" data-adv="close">Close</button></div>
       <div class="xm-body" data-body></div></div>`;
     document.body.append(overlay);
     document.documentElement.classList.add("game-open");
     overlay.addEventListener("click", onClick);
     overlay.addEventListener("change", onChange);
+    if (window.dmeAdventMusic) window.dmeAdventMusic.mount(overlay.querySelector("[data-music]"));
   }
 
   function closeWall() {
     if (stopGame) { stopGame(); stopGame = null; }
+    if (window.dmeAdventMusic) window.dmeAdventMusic.unmount();
     if (overlay) { overlay.remove(); overlay = null; }
     document.documentElement.classList.remove("game-open");
   }
