@@ -202,39 +202,66 @@
 .xm-cocoa { width: calc(220px * var(--k, 1)); height: calc(262px * var(--k, 1)); position: relative; }
 .xm-cocoa-in { position: absolute; left: 0; top: 0; width: 220px; height: 262px; transform: scale(var(--k, 1)); transform-origin: 0 0; }
 .xm-top { position: absolute; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2)); }
-.xm-xcard2 { position: relative; width: 300px; height: 230px; }
+.xm-xcard2 { --cw: 340px; --ch: 227px; position: relative; width: var(--cw); height: var(--ch); }
 .xm-xcard-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35)); }
-.xm-xcard-face { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); line-height: 0; }
-.xm-xcard-greet { position: absolute; left: 50%; top: 58%; width: 46%; transform: translateX(-50%); object-fit: contain; }
-.xm-xcard-st { position: absolute; width: 15%; max-height: 22%; object-fit: contain; }
+.xm-xcard-face { position: absolute; left: 50%; top: 43%; width: 37%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; line-height: 0; display: flex; align-items: center; justify-content: center; }
+.xm-xcard-greet { position: absolute; left: 50%; top: 80.5%; width: 58%; transform: translate(-50%, -50%); object-fit: contain; }
+.xm-xcard-st { position: absolute; width: 16%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
 .xm-xcard-to { position: absolute; left: 0; right: 0; bottom: -24px; text-align: center; font-size: 13px; font-weight: 700; }
 /* the Christmas card: maker, preview, sending, and opening one */
 .xm-cardmaker { display: flex; gap: 20px; align-items: flex-start; justify-content: center; flex-wrap: wrap; width: 100%; }
-.xm-card-preview { display: grid; gap: 14px; justify-items: center; transition: transform 0.9s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.9s; }
-.xm-card-preview.is-sent { transform: translate(140px, -160px) rotate(18deg) scale(0.25); opacity: 0; }
-.xm-card-front { position: relative; width: 300px; height: 230px; }
-.xm-xcard-ginger { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: #f6e7c8; box-shadow: 0 0 0 3px #fff8ec, 0 3px 6px rgba(0, 0, 0, 0.3); }
-.xm-card-inside { position: relative; width: 300px; min-height: 150px; box-sizing: border-box; padding: 18px 20px 46px; border-radius: 12px; background: #fbf3e6; color: #4a2a1a; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(138, 90, 43, 0.25); display: grid; align-content: start; gap: 10px; text-align: left; }
-.xm-card-msg { font: 22px/1.35 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; word-break: break-word; white-space: pre-wrap; }
+.xm-card-preview { display: grid; gap: 14px; justify-items: center; }
+.xm-card-front.is-recap { --cw: 300px; --ch: 230px; }
+.xm-xcard-ginger { width: 90%; height: 90%; object-fit: contain; }
+.xm-pick.xm-pick-paper { background: #fbf3e6; padding: 8px 6px; }
+.xm-card-inside { --cw: 340px; position: relative; width: var(--cw); min-height: calc(var(--cw) * 0.65); box-sizing: border-box; padding: 34px 48px 62px; background: url("avatar/advent/kit/cm-inside.webp") center / 100% 100% no-repeat; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35)); color: #4a2a1a; display: grid; align-content: center; text-align: center; }
+.xm-card-msg { font: 20px/1.35 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; word-break: break-word; white-space: pre-wrap; }
+.xm-card-msg.is-long { font-size: 16px; }
 .xm-card-msg.is-placeholder { opacity: 0.45; }
-.xm-card-from { position: absolute; left: 20px; bottom: 12px; display: flex; align-items: center; gap: 8px; font: 700 14px/1 Inter, system-ui, sans-serif; }
-.xm-card-holly { position: absolute; right: 10px; bottom: 8px; width: 54px; }
+.xm-card-from { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 14px/1 Inter, system-ui, sans-serif; }
 .xm-card-people { display: flex; flex-wrap: wrap; gap: 6px; }
 .xm-card-person { display: grid; justify-items: center; gap: 2px; width: 62px; padding: 5px 2px; border: 2px solid var(--hairline); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: 600 11px/1.1 Inter, system-ui, sans-serif; cursor: pointer; }
 .xm-card-person.is-on { border-color: var(--accent); background: var(--accent-soft); }
 .xm-card-overlay { z-index: 96; }
 .xm-card-show { display: grid; justify-items: center; gap: 12px; padding: 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow-card); position: relative; animation: xm-arrive 0.5s ease both; }
 .xm-card-title { font-size: 18px; font-weight: 800; }
-.xm-card-flip { position: relative; width: 300px; height: 230px; border: 0; padding: 0; background: transparent; cursor: pointer; perspective: 900px; }
+.xm-card-flip { position: relative; width: 340px; height: 236px; border: 0; padding: 0; background: transparent; cursor: pointer; perspective: 900px; }
 .xm-card-face { position: absolute; inset: 0; backface-visibility: hidden; transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.3, 1); display: flex; align-items: center; justify-content: center; }
 .xm-card-face.is-back { transform: rotateY(180deg); }
-.xm-card-face.is-back .xm-card-inside { width: 300px; min-height: 230px; }
 .xm-card-flip.is-open .is-front { transform: rotateY(-180deg); }
 .xm-card-flip.is-open .is-back { transform: rotateY(0); }
 .xm-card-shelf { display: flex; flex-wrap: wrap; gap: 10px; }
 .xm-card-mini { width: 120px; border: 0; padding: 0; background: transparent; cursor: pointer; display: grid; justify-items: center; gap: 4px; color: var(--ink); font: 600 11.5px/1.2 Inter, system-ui, sans-serif; }
-.xm-card-mini .xm-card-front { width: 300px; height: 230px; transform: scale(0.4); transform-origin: 0 0; margin: 0 -180px -138px 0; pointer-events: none; }
+.xm-card-mini .xm-card-front { --cw: 300px; --ch: 200px; transform: scale(0.4); transform-origin: 0 0; margin: 0 calc(var(--cw) * -0.6) calc(var(--ch) * -0.6) 0; pointer-events: none; }
+.xm-card-mini .xm-card-front.is-recap { --ch: 230px; }
 .xm-card-mini:hover .xm-card-front { filter: brightness(1.06); }
+/* the envelope a card is posted in (envelopeHtml in advent.js) */
+.xm-env-btn { border: 0; padding: 0; background: transparent; cursor: pointer; color: inherit; }
+.xm-env { --ew: 340px; position: relative; width: var(--ew); height: calc(var(--ew) * 0.92); perspective: 1000px; }
+.xm-env img { display: block; width: 100%; height: 100%; }
+.xm-env-turn { position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 720 / 440; transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.3, 1), opacity 0.3s; }
+.xm-env-side { position: absolute; inset: 0; backface-visibility: hidden; }
+.xm-env-side.is-seal { transform: rotateY(180deg); }
+.xm-env-side b { position: absolute; left: 30%; width: 40%; top: 54%; transform: translateY(-50%); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #4a2a1a; font: 700 18px/1.5 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
+.xm-env-open { position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 720 / 496; opacity: 0; transition: opacity 0.3s; }
+.xm-env-open > img { position: absolute; inset: 0; }
+.xm-env-card { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%) scale(0.6); transform-origin: 50% 100%; transition: transform 0.9s cubic-bezier(0.4, 0.1, 0.3, 1); }
+.xm-env-card img.xm-xcard-greet, .xm-env-card img.xm-xcard-st { height: auto; }
+.xm-env-card img.xm-xcard-greet { width: 58%; }
+.xm-env-card img.xm-xcard-st { width: 16%; }
+.xm-env-card img.xm-xcard-ginger { width: 90%; height: 90%; }
+.xm-env[data-step="back"] .xm-env-turn { transform: rotateY(180deg); }
+.xm-env[data-step="open"] .xm-env-turn, .xm-env[data-step="out"] .xm-env-turn { transform: rotateY(180deg); opacity: 0; }
+.xm-env[data-step="open"] .xm-env-open, .xm-env[data-step="out"] .xm-env-open { opacity: 1; }
+.xm-env[data-step="out"] .xm-env-card { transform: translate(-50%, calc(var(--ew) * -0.42)) scale(0.6); }
+.xm-env[data-step="fly"] .xm-env-turn { transform: translate(160px, -260px) rotate(16deg) scale(0.25); opacity: 0; transition: transform 0.9s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.3s 0.6s; }
+@media (max-width: 440px) {
+  .xm-xcard2, .xm-card-inside { --cw: 280px; --ch: 187px; }
+  .xm-card-flip { width: 280px; height: 236px; }
+  .xm-card-inside { padding: 28px 36px 52px; }
+  .xm-card-msg { font-size: 17px; } .xm-card-msg.is-long { font-size: 14px; }
+  .xm-env { --ew: 280px; }
+}
 /* Christmas morning: dark before dawn with the tree lights glowing; the sun comes up, a big present wobbles and bursts
    open in confetti, you pop out, and the ribbon drops in last. Every element's resting state is the finished picture. */
 .xm-cm-dark, .xm-cm-night { animation: xm-cm-dawn 2.6s ease-in 0.2s both; }
