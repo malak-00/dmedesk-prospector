@@ -3503,3 +3503,21 @@ No destructive command, secret change or production mutation. Claim and ownershi
 
 **Safety Status:** Read-only display. No schema, data, Worker or secret changes. Needs a deploy of `docs/` and a
 manual check on the Home tab while signed in as a super admin.
+
+## 2026-12-07 — Meetings booked shown in Insights and the Home KPI strip
+
+**Objective:** Make meetings booked as visible as meetings held, at Caro's request.
+
+**Actions Completed:**
+- `docs/insights.js`: Overview KPI strip gains "Meetings booked" (the funnel's booked stage, with its share of
+  claimed leads, counted the same way as the existing "Meetings held" KPI). The specialty, state and rep conversion
+  breakdowns on the Pipeline tab gain a "Meeting booked" step between "Called" and "Meeting held".
+- `docs/style.css`: those breakdowns now have four columns (two on screens narrower than 560px).
+- `docs/superhome.js`: Home KPI strip gains "Meetings booked" this week, from the team-activity answer Home already
+  loads (hidden if that request fails). Follows the Meetings booked card from 2026-12-04.
+- Checked: `node --check` passes on both JS files. Not deployed; no browser check yet.
+
+**Database / System Result:** None. Frontend only; the Worker already sent these numbers.
+
+**Safety Status:** Read-only display. No schema, data, Worker or secret changes. Needs a deploy of `docs/` and a
+manual check of Insights (Overview and Pipeline) and Home as a super admin.

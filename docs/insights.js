@@ -246,7 +246,7 @@
     return `<ul class="ins-seg" aria-label="${esc(title)}">${rows.map((r) => `
       <li class="${r.claimed < SMALL_SAMPLE ? "is-small" : ""}"${r.claimed < SMALL_SAMPLE ? ` title="Only ${num(r.claimed)} claimed: too few to read much into"` : ""}>
         <div class="ins-seg-head"><span class="ins-seg-name">${esc(r.label)}</span><span class="ins-seg-n">${num(r.claimed)} claimed</span></div>
-        <div class="ins-seg-steps">${step("Called", r.contacted, r.claimed)}${step("Meeting held", r.held, r.claimed)}${step("Onboarded", r.won, r.claimed)}</div>
+        <div class="ins-seg-steps">${step("Called", r.contacted, r.claimed)}${step("Meeting booked", r.booked, r.claimed)}${step("Meeting held", r.held, r.claimed)}${step("Onboarded", r.won, r.claimed)}</div>
       </li>`).join("")}</ul>
       <p class="ins-note">Share of each ${esc(title.toLowerCase())}'s claimed leads that reached each step. Hover a bar for the counts. Faded rows have fewer than ${SMALL_SAMPLE} claimed leads.</p>`;
   }
@@ -410,6 +410,7 @@
     const calls = d.adoption.daily.reduce((n, x) => n + x.calls, 0);
     const claims = d.adoption.daily.reduce((n, x) => n + x.claims, 0);
     const held = p.funnel.stages.find((s) => s.key === "held");
+    const booked = p.funnel.stages.find((s) => s.key === "booked");
     const q = fr.queues;
     const queueText = [["matchReviews", "possible duplicates"], ["providerChanges", "provider changes"]]
       .filter(([k]) => typeof q[k] === "number").map(([k, l]) => `${num(q[k])} ${l}`).join(" · ");
@@ -442,6 +443,7 @@
           ${kpi("Claims", num(claims), `last ${d.days} days`)}
           ${kpi("Calls", num(taps + calls), `${num(taps)} taps \u00b7 ${num(calls)} logged`)}
           ${kpi("Open leads", num(p.openLeads), `${num(p.overdueCallbacks)} overdue callbacks`)}
+          ${kpi("Meetings booked", num(booked ? booked.count : 0), booked ? `${pct(booked.ofClaimed)} of claimed` : "")}
           ${kpi("Meetings held", num(held ? held.count : 0), held ? `${pct(held.ofClaimed)} of claimed` : "")}
         </div>
         ${sec("Activity per day", chart(d.adoption.daily))}

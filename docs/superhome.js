@@ -166,6 +166,7 @@
           ${kpi("Claims today", num(t.claims), vs(t.claims, y.claims))}
           ${kpi("Calls today", num(calls), vs(calls, callsY))}
           ${kpi("Active today", `${num(activeToday)} of ${num(d.team.total)}`, "people who did anything today")}
+          ${week && week.totals ? kpi("Meetings booked", num(sumOf(week.totals.meetingsBooked)), "this week, since Monday (UTC)") : ""}
           ${kpi("Open leads", num(d.pipeline.openLeads), `${num(d.pipeline.neverContacted)} never contacted`)}
         </div>
 
