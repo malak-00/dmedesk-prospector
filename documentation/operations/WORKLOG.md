@@ -3540,5 +3540,6 @@ follow the page's "Last N days" picker, at Caro's request.
 
 **Database / System Result:** No schema change. One more existing column is read.
 
-**Safety Status:** Read-only. Needs a Worker deploy and a `docs/` deploy, then a manual check of Insights › Overview
-with different "Last N days" choices.
+**Safety Status:** Read-only. Worker deployed 2026-12-07 at Caro's request (`wrangler deploy` from `02c0932`,
+version b3cef9c7; `/health` answers 200). Still needs a manual check of Insights › Overview with different
+"Last N days" choices.
