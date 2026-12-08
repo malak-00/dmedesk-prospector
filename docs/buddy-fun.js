@@ -222,14 +222,15 @@
   }
 
   function onKudos(list) {
+    const unopened = window.dmeAdvent?.receiveCards?.(list) || [];
     list.forEach((k) => {
       // A Christmas card from the advent calendar (advent.js): Caro hands it over, and it opens as a real card.
       const adv = window.dmeAdvent;
       if (adv && adv.parseCard && adv.parseCard(k.body)) {
+        if (!unopened.includes(String(k.id))) return;
         api.say({
           key: `kudos:${k.id}`, kind: "event", pose: "christmas", who: { name: k.from }, title: `${k.from} sent you a Christmas card`, text: "Open it to see what they wrote.",
-          choices: [{ label: "Open the card", value: "open" }], onChoice: () => adv.showCard(k),
-          onSeen: () => { adv.keepCard(k); apiPost("buddy/kudos/seen", { id: k.id }).catch((err) => console.log("[buddy] " + err.message)); },
+          choices: [{ label: "Open the card", value: "open" }], onChoice: () => adv.showCard(k), // opening it is what marks it seen; until then it waits on Today and in the calendar
         });
         return;
       }

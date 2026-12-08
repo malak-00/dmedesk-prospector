@@ -909,6 +909,7 @@
       updateDot();
       renderPanel();
       sayNotes();
+      fun()?.onKudos?.(data.kudos || []); // thank-yous and Christmas cards sent since the page was opened
     } catch (err) {
       console.log("[buddy] " + err.message); // keep what is already shown; try again next minute
     } finally {

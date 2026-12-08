@@ -35,13 +35,23 @@ export async function teamInfo(supabase, session) {
 
 // Thank-yous this person hasn't been shown yet.
 export async function kudosForMe(supabase, session) {
-  const { data, error } = await supabase.from("buddy_kudos").select("id, from_user, body, created_at").eq("to_user", session.id).is("seen_at", null).order("created_at", { ascending: true }).limit(10);
+  const { data, error } = await supabase.from("buddy_kudos").select("id, from_user, body, created_at").eq("to_user", session.id).is("seen_at", null).order("created_at", { ascending: true }).limit(50);
   if (error) {
     if (missingTable(error)) return [];
     throw httpError(500, "Failed to load kudos: " + error.message);
   }
   const nameOf = await nameLookup(supabase, (data || []).map((k) => k.from_user));
   return (data || []).map((k) => ({ id: String(k.id), from: nameOf(k.from_user) || "A teammate", body: k.body, at: k.created_at }));
+}
+
+// Every Christmas card (advent calendar) sent to this person this December, opened or not, so the cards on their
+// calendar follow them to any computer. A problem here never stops the calendar loading.
+export async function cardsForMe(supabase, session, year) {
+  const { data, error } = await supabase.from("buddy_kudos").select("id, from_user, body, created_at, seen_at").eq("to_user", session.id).gte("created_at", `${year}-11-30T00:00:00Z`).order("created_at", { ascending: false }).limit(100);
+  if (error) return [];
+  const cards = (data || []).filter((k) => String(k.body || "").startsWith("\u{1F384} Christmas card")).slice(0, 60);
+  const nameOf = await nameLookup(supabase, cards.map((k) => k.from_user));
+  return cards.map((k) => ({ id: String(k.id), from: nameOf(k.from_user) || "A teammate", body: k.body, at: k.created_at, seen: Boolean(k.seen_at) }));
 }
 
 export async function giveKudos(supabase, session, input, now = new Date()) {

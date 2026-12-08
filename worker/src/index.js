@@ -782,7 +782,12 @@ app.post("/buddy/mood", async (c) => {
 });
 
 // The December advent calendar (sql/058): your month, opening a door, wearing a look, saving what you made.
-app.get("/buddy/advent", async (c) => c.json(ok(await adventRepo.getMonth(supabaseFor(c), c.get("session"), { day: c.req.query("day") }))));
+app.get("/buddy/advent", async (c) => {
+  const supabase = supabaseFor(c);
+  const month = await adventRepo.getMonth(supabase, c.get("session"), { day: c.req.query("day") });
+  if (month.active) month.cards = await buddyTeam.cardsForMe(supabase, c.get("session"), month.year);
+  return c.json(ok(month));
+});
 app.post("/buddy/advent/open", async (c) => {
   const body = await c.req.json().catch(() => ({}));
   return c.json(ok(await adventRepo.openDoor(supabaseFor(c), c.get("session"), body)));

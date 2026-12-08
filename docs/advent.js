@@ -38,6 +38,7 @@
 
   function take(data) {
     month = data || null;
+    if (month && month.cards) receiveCards(month.cards);
     teamWorn = new Map(((month && month.team) || []).map((t) => [t.userId, t]));
     applyAppLooks();
     applyPet();
@@ -273,6 +274,7 @@
     return `<section class="today-card side-card xm-today-card"><header class="today-card-head"><h3>Advent calendar</h3></header>
       <div class="side-body"><div class="xm-card-row">${pic}<div class="xm-card-text"><div>${line}</div>
         <div class="xm-card-meta">${opened} of 31 opened${waiting > (d && !d.opened ? 1 : 0) ? ` · ${waiting} waiting for you` : ""}</div></div></div>
+        ${newCardsHtml()}
         <button type="button" class="btn ${d && !d.opened ? "btn-primary" : "btn-ghost"} btn-small" data-advent="open">${d && !d.opened ? "Open today's present" : "Open the calendar"}</button></div></section>`;
   }
 
@@ -554,7 +556,7 @@
     if (stopGame) { stopGame(); stopGame = null; }
     overlay.querySelector("[data-sub]").textContent = `December ${month.today} · a present a day, each one starring you`;
     overlay.querySelector("[data-stats]").innerHTML = statsHtml();
-    overlay.querySelector("[data-body]").innerHTML = todayBannerHtml() + wallHtml();
+    overlay.querySelector("[data-body]").innerHTML = todayBannerHtml() + newCardsHtml() + wallHtml();
     nextDoorTimer();
   }
 
@@ -695,6 +697,7 @@
         ${d.key === "finale-christmas" && petCharacter() ? `<p class="xm-muted">Your ${PET_NAMES[petCharacter()]} now keeps Caro company in the bottom corner of the app. Tap it for a hop.</p>
           <div class="xm-actions"><button type="button" class="btn ${petOn() ? "btn-ghost" : "btn-primary"}" data-pet-btn>${petOn() ? `Send my ${PET_NAMES[petCharacter()]} home` : `Bring my ${PET_NAMES[petCharacter()]} to Caro`}</button></div>` : ""}
         ${d.key === "finale-newyear" ? `<div class="xm-countdown" data-countdown></div>${recapBlock("Your December")}` : ""}`;
+      playWhenLoaded(stage.querySelector(".xm-cs"));
       if (d.key === "finale-newyear") countdown(stage.querySelector("[data-countdown]"));
     },
     game(stage, d) {
@@ -882,22 +885,61 @@
   function receivedCardsHtml() {
     const list = keptCards().filter((c) => parseCard(c.body));
     if (!list.length) return "";
-    return `<div class="xm-cocoa-table"><div class="xm-extra-title">Cards for you</div><div class="xm-card-shelf">${list.map((c) => `<button type="button" class="xm-card-mini" data-open-card="${esc(c.id)}" title="From ${esc(c.from)}">${cardFrontHtml(parseCard(c.body), me(), c.from)}<span>From ${esc(String(c.from || "").split(" ")[0])}</span></button>`).join("")}</div></div>`;
+    return `<div class="xm-cocoa-table"><div class="xm-extra-title">Cards for you</div><div class="xm-card-shelf">${list.map((c) => `<button type="button" class="xm-card-mini" data-open-card="${esc(c.id)}" title="From ${esc(c.from)}">${cardFrontHtml(parseCard(c.body), me(), c.from)}<span>${c.isNew ? "New! " : ""}From ${esc(String(c.from || "").split(" ")[0])}</span></button>`).join("")}</div></div>`;
   }
 
   // Cards received are kept in this browser so they can be read again from the calendar.
   const CARDS_KEY = "dmeAdventCards";
   const keptCards = () => readJson(CARDS_KEY, []);
-  function keepCard(k) {
-    const list = keptCards().filter((c) => c.id !== String(k.id));
-    list.unshift({ id: String(k.id), from: k.from, body: k.body, at: k.at || new Date().toISOString() });
-    writeJson(CARDS_KEY, list.slice(0, 30));
+  // Cards that have reached this person (from the pop-up check in buddy.js, or with the calendar). A new one waits on
+  // Today and in the calendar until it's opened, whatever Caro's pop-ups are set to. Returns the ids still unopened.
+  const toldSeen = new Set();
+  function tellSeen(id) {
+    if (toldSeen.has(String(id))) return;
+    toldSeen.add(String(id));
+    apiPost("buddy/kudos/seen", { id }).catch((err) => { toldSeen.delete(String(id)); console.log("[advent] " + err.message); });
+  }
+  function receiveCards(incoming) {
+    const list = keptCards(); let changed = false;
+    for (const k of incoming || []) {
+      if (!parseCard(k.body)) continue;
+      const id = String(k.id); const have = list.find((c) => c.id === id);
+      if (!have) { list.push({ id, from: k.from, body: k.body, at: k.at || new Date().toISOString(), isNew: !k.seen }); changed = true; }
+      else if (!have.isNew && !k.seen) tellSeen(id); // opened here, but the server didn't hear
+      else if (have.isNew && k.seen) { have.isNew = false; changed = true; } // opened on another computer
+    }
+    if (changed) {
+      list.sort((x, y) => String(y.at).localeCompare(String(x.at)));
+      writeJson(CARDS_KEY, list.slice(0, 60));
+      window.dmeToday?.rerender?.();
+      window.dmeSuperHome?.rerender?.();
+    }
+    return newCards().map((c) => c.id);
+  }
+  const newCards = () => keptCards().filter((c) => c.isNew && parseCard(c.body));
+  function newCardsHtml() {
+    const list = newCards();
+    if (!list.length) return "";
+    const first = esc(String(list[list.length - 1].from || "A teammate").split(" ")[0]);
+    return `<div class="xm-newcards" data-new-cards><img src="${KIT}cm-env-back.webp" alt=""><span>${list.length === 1 ? `You have a Christmas card from <b>${first}</b>` : `You have <b>${list.length}</b> Christmas cards to open`}</span><button type="button" class="btn btn-primary btn-small" data-open-new-card>Open</button></div>`;
+  }
+  function cardOpened(k) {
+    const list = keptCards(); const have = list.find((c) => c.id === String(k.id));
+    if (have && have.isNew) {
+      have.isNew = false;
+      writeJson(CARDS_KEY, list);
+      document.querySelectorAll(".xm-overlay [data-new-cards]").forEach((el) => { el.outerHTML = newCardsHtml(); });
+      window.dmeToday?.rerender?.();
+      window.dmeSuperHome?.rerender?.();
+      tellSeen(k.id);
+    }
   }
   // Opening a card someone sent: it arrives in its envelope, a tap opens that, and a tap on the card shows their message.
   let cardOverlay = null;
   function showCard(k) {
     const d = parseCard(k.body);
     if (!d) return;
+    cardOpened(k);
     if (cardOverlay) cardOverlay.remove();
     const fromWho = (window.dmeAvatars && window.dmeAvatars.find && window.dmeAvatars.find(k.from)) || { name: k.from };
     cardOverlay = document.createElement("div");
@@ -1323,6 +1365,15 @@
   }
 
   // Tapping a person's scene: replay its moment (open the present again, shake the globe...) and sparkle where tapped.
+  // A painted scene's opening moment waits for its pictures, or on a slow connection it would be over before they appear.
+  function playWhenLoaded(cs) {
+    const pics = cs ? [...cs.querySelectorAll(".xm-cs-stage img")].filter((i) => !i.complete) : [];
+    if (!pics.length) return;
+    cs.classList.remove("is-intro"); cs.classList.add("is-loading");
+    const loaded = pics.map((i) => new Promise((r) => { i.addEventListener("load", r, { once: true }); i.addEventListener("error", r, { once: true }); }));
+    Promise.race([Promise.all(loaded), new Promise((r) => setTimeout(r, 10000))]).then(() => { cs.classList.remove("is-loading"); cs.classList.add("is-intro"); });
+  }
+
   function tapScene(cs, e) {
     if (!cs) return;
     const restart = (cls) => { cs.classList.remove(cls); void cs.offsetWidth; cs.classList.add(cls); };
@@ -1352,6 +1403,7 @@
 
   // The Today card's button (Today redraws itself, so listen at the document).
   document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-open-new-card]")) { const list = newCards(); if (list.length) showCard(list[list.length - 1]); return; }
     if (e.target.closest('[data-advent="open"]')) { const d = todayDoor(); openWall(d && !d.opened ? d.day : 0); }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && overlay) { e.stopPropagation(); closeWall(); } }, true);
@@ -1381,6 +1433,6 @@
   const previousOut = hooks.onSignedOut;
   hooks.onSignedOut = () => { previousOut?.(); stop(); };
 
-  window.dmeAdvent = { todayCardHtml, open: openWall, reload: load, isActive: active, parseCard, showCard, keepCard };
+  window.dmeAdvent = { todayCardHtml, open: openWall, reload: load, isActive: active, parseCard, showCard, receiveCards };
   if (typeof getSession === "function" && getSession()) start();
 })();

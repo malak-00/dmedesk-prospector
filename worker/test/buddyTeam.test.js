@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanKudos, cleanMood, cleanScript, cleanHandover, moodTrend, upcomingOccasions } from '../src/lib/buddy.js';
-import { teamInfo, kudosForMe, giveKudos, markKudosSeen, setMood, listScripts, saveScript, retireScript, adminExtras, getHandover, saveHandover, markHandoverShown } from '../src/repos/buddyTeamRepo.js';
+import { teamInfo, kudosForMe, cardsForMe, giveKudos, markKudosSeen, setMood, listScripts, saveScript, retireScript, adminExtras, getHandover, saveHandover, markHandoverShown } from '../src/repos/buddyTeamRepo.js';
 
 const NOW = new Date('2026-10-08T15:00:00Z'); // a Thursday
 
@@ -149,4 +149,17 @@ test('a note to tomorrow\'s you is limited, shown once, then marked shown; repla
   const missing = fakeDb({ users, missing: true });
   assert.deepEqual(await getHandover(missing, { id: 'a' }), { note: null, unavailable: true });
   await assert.rejects(saveHandover(missing, { id: 'a' }, { body: 'x' }, NOW), { status: 503 });
+});
+
+test('Christmas cards: all of this December\'s come back, opened or not, and nothing else does', async () => {
+  const kudos = [
+    { id: 1, from_user: 'a', to_user: 'b', body: '\u{1F384} Christmas card[0|0|]: hi', created_at: '2026-12-02T10:00:00Z', seen_at: '2026-12-02T11:00:00Z' },
+    { id: 2, from_user: 'a', to_user: 'b', body: 'thanks!', created_at: '2026-12-03T10:00:00Z', seen_at: null },
+    { id: 3, from_user: 'a', to_user: 'b', body: '\u{1F384} Christmas card[r3.2.1.0.ben]: yo', created_at: '2026-12-04T10:00:00Z', seen_at: null },
+    { id: 4, from_user: 'b', to_user: 'a', body: '\u{1F384} Christmas card[0|0|]: for Ana', created_at: '2026-12-04T10:00:00Z', seen_at: null },
+    { id: 5, from_user: 'a', to_user: 'b', body: '\u{1F384} Christmas card[0|0|]: last year', created_at: '2025-12-04T10:00:00Z', seen_at: null },
+  ];
+  const cards = await cardsForMe(fakeDb({ users, kudos }), { id: 'b' }, 2026);
+  assert.deepEqual(cards.map((c) => [c.id, c.from, c.seen]), [['1', 'Ana', true], ['3', 'Ana', false]]);
+  assert.deepEqual(await cardsForMe(fakeDb({ users, missing: true }), { id: 'b' }, 2026), []);
 });
