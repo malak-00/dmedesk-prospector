@@ -170,7 +170,8 @@ export function cleanDesign(input = {}) {
       const trim = KNIT_TRIMS.includes(j.trim) ? j.trim : "";
       // the bobble nose only goes on the reindeer
       const addons = [...new Set(Array.isArray(j.addons) ? j.addons : [])].filter((a) => KNIT_ADDONS.includes(a) && (a !== "bobble" || motif === "reindeer")).slice(0, MAX_ADDONS);
-      const name = String(j.name == null ? "" : j.name).replace(/[^A-Za-z0-9 .'!&-]/g, "").replace(/ +/g, " ").trim().slice(0, MAX_NAME).trim();
+      // knitted from Caro's letters, so A to Z and spaces only
+      const name = String(j.name == null ? "" : j.name).toUpperCase().replace(/[^A-Z ]/g, "").replace(/ +/g, " ").trim().slice(0, MAX_NAME).trim();
       out.jumper = { base, band, motif, thread, motifThread, trim, addons, name };
     } else {
       const sweater = Number(j.sweater);

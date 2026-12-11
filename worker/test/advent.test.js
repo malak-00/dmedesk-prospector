@@ -90,11 +90,11 @@ test('designs keep only a fixed, checked shape', () => {
   assert.throws(() => cleanDesign({ jumper: { sweater: 14 } }), /Pick a jumper/);
   assert.deepEqual(cleanDesign({ jumper: { base: '2', band: 'hearts', motif: 'cat', thread: 'gold', sweater: 3, evil: 1 } }),
     { jumper: { base: 2, band: 'hearts', motif: 'cat', thread: 'gold', motifThread: 'gold', trim: '', addons: [], name: '' } });
-  assert.deepEqual(cleanDesign({ jumper: { base: 0, band: 'lasers', motif: '<b>', thread: 'plaid', motifThread: 'x', trim: 'plaid', addons: 'lights', name: 5 } }),
-    { jumper: { base: 0, band: '', motif: '', thread: 'cream', motifThread: 'cream', trim: '', addons: [], name: '5' } });
+  assert.deepEqual(cleanDesign({ jumper: { base: 0, band: 'lasers', motif: '<b>', thread: 'plaid', motifThread: 'x', trim: 'plaid', addons: 'lights', name: 'x5!' } }),
+    { jumper: { base: 0, band: '', motif: '', thread: 'cream', motifThread: 'cream', trim: '', addons: [], name: 'X' } });
   const full = cleanDesign({ jumper: { base: 1, motif: 'reindeer', motifThread: 'red', trim: 'gold', addons: ['bobble', 'lights', 'lights', 'holly', 'star', 'rocket'], name: '  <Caro>!  the great' } });
   assert.deepEqual(full.jumper.addons, ['bobble', 'lights', 'holly']);
-  assert.equal(full.jumper.name, 'Caro! the');
+  assert.equal(full.jumper.name, 'CARO THE G');
   assert.equal(full.jumper.trim, 'gold');
   assert.deepEqual(cleanDesign({ jumper: { base: 1, motif: 'cat', addons: ['bobble', 'bow'] } }).jumper.addons, ['bow']);
   assert.deepEqual(cleanDesign({ vote: 'abc-123' }), { vote: 'abc-123' });

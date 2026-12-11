@@ -144,6 +144,8 @@
     maxAddons: 3,
     maxName: 10,
   };
+  // The width of each of Caro's knitted letters (knit-letter-*.webp, 72 high).
+  const LETTER_W = { A: 73, B: 58, C: 64, D: 66, E: 51, F: 54, G: 70, H: 64, I: 42, J: 59, K: 69, L: 60, M: 79, N: 68, O: 73, P: 67, Q: 73, R: 66, S: 58, T: 66, U: 70, V: 75, W: 87, X: 72, Y: 64, Z: 70 };
   const isKnit = (j) => Boolean(j && Number.isInteger(j.base) && j.base >= 0 && j.base < KNIT.bases.length);
   const pickOf = (list, v, fallback = "") => (list.some(([k]) => k === v) ? v : fallback);
   // What a saved jumper actually shows (anything unknown is left out).
@@ -156,7 +158,7 @@
       motifThread: pickOf(KNIT.threads, j.motifThread, thread),
       band: pickOf(KNIT.bands, j.band),
       trim: KNIT.trims.find(([k]) => k && k === j.trim) || null,
-      name: String(j.name || "").replace(/[^A-Za-z0-9 .'!&-]/g, "").replace(/ +/g, " ").trim().slice(0, KNIT.maxName).trim(),
+      name: String(j.name || "").toUpperCase().replace(/[^A-Z ]/g, "").replace(/ +/g, " ").trim().slice(0, KNIT.maxName).trim(),
     };
   }
   const MOTIF_BOX = (band) => { const w = band ? 108 : 137; const cy = band ? 211 : 176; return [180 - w / 2, cy - w / 2, w, w]; };
@@ -188,9 +190,11 @@
     }).join("");
     return `<path d="M58 64Q180 132 302 64" fill="none" stroke="#243a2a" stroke-width="2.2" stroke-linecap="round"/>${bulbs}`;
   }
-  function addonsSvg(k) {
+  // Extras round the neck (beads, the bow) go over the collar; the rest sit on the body.
+  const NECK_ADDONS = new Set(["redbeads", "goldbeads", "bow"]);
+  function addonsSvg(k, where = "all") {
     const out = [];
-    for (const a of k.addons) {
+    for (const a of k.addons.filter((x) => where === "all" || (where === "neck") === NECK_ADDONS.has(x))) {
       if (a === "redbeads" || a === "goldbeads") out.push(`<image href="${KIT}garland-gold.webp" x="88" y="38" width="184" height="52" preserveAspectRatio="none"${a === "redbeads" ? ' style="filter:hue-rotate(-50deg) saturate(1.8) brightness(0.9)"' : ""}/>`);
       if (a === "holly") out.push(`<image href="${KIT}cm-holly.webp" x="226" y="86" width="50" height="50"/>`);
       if (a === "star") out.push(`<image href="${KIT}cm-star.webp" x="86" y="88" width="44" height="44"/>`);
@@ -212,9 +216,13 @@
     const pieces = [];
     if (k.band) pieces.push(FULL(`knit-band-${k.band}-${k.thread}`, "xm-knit-band"), FULL(`knit-cuff-${k.band}-${k.thread}`, "xm-knit-band"));
     if (k.motif) { const [x, y, w, h] = MOTIF_BOX(k.band); pieces.push(knitImg(`knit-motif-${k.motif}-${k.motifThread}`, x, y, w, h, ' class="xm-knit-motif"')); }
+    const body = FULL(`knit-jumper-front-${k.base}`, "xm-knit-base") + (k.trim ? tinted(`knit-trim-front-${k.base}`, k.trim[2], k.base) : "") + knitted(pieces, k.base);
     return {
       back: FULL(`knit-jumper-${k.base}`, "xm-knit-base") + (k.trim ? tinted(`knit-trim-${k.base}`, k.trim[2], k.base) : ""),
-      front: FULL(`knit-jumper-front-${k.base}`, "xm-knit-base") + (k.trim ? tinted(`knit-trim-front-${k.base}`, k.trim[2], k.base) : "") + knitted(pieces, k.base) + addonsSvg(k),
+      front: body + addonsSvg(k),
+      // for a painted head with its own neck: the body goes under the head, and just the collar ring over the neck
+      body: body + addonsSvg(k, "body"),
+      collar: FULL(`knit-collar-${k.base}`) + (k.trim ? tinted(`knit-trim-collar-${k.base}`, k.trim[2], k.base) : "") + addonsSvg(k, "neck"),
     };
   }
   const place = (x, y, w, h, inner) => `<g transform="translate(${x} ${y}) scale(${+(w / 360).toFixed(5)} ${+(h / 320).toFixed(5)})">${inner}</g>`;
@@ -228,9 +236,17 @@
     const pieces = [];
     if (k.band) pieces.push(FULL(`knit-band-${k.band}-${k.thread}`, "", MIRROR), FULL(`knit-cuff-${k.band}-${k.thread}`, "", MIRROR));
     if (k.name) {
-      const hex = (KNIT.threads.find(([t]) => t === k.motifThread) || KNIT.threads[0])[2];
-      const size = Math.min(56, Math.floor(290 / Math.max(3, k.name.length * 0.66)));
-      pieces.push(`<text x="180" y="${k.band ? 214 : 178}" text-anchor="middle" dominant-baseline="middle" font-size="${size}" font-weight="900" letter-spacing="2" font-family="'Arial Rounded MT Bold','Nunito','Fredoka',system-ui,sans-serif" fill="${hex}">${esc(k.name.toUpperCase())}</text>`);
+      // Caro's knitted letters, side by side, shrunk to fit across the back
+      let lh = 54; const gap = -3; const space = 20;
+      const widthOf = (h) => [...k.name].reduce((t, c) => t + (c === " " ? space * h / 54 : LETTER_W[c] * h / 72 + gap), 0);
+      const fit = 300 / widthOf(lh); if (fit < 1) lh *= fit;
+      let x = 180 - widthOf(lh) / 2; const y = (k.band ? 214 : 178) - lh / 2;
+      for (const c of k.name) {
+        if (c === " ") { x += space * lh / 54; continue; }
+        const w = LETTER_W[c] * lh / 72;
+        pieces.push(knitImg(`knit-letter-${c}-${k.motifThread}`, +x.toFixed(1), +y.toFixed(1), +w.toFixed(1), +lh.toFixed(1)));
+        x += w + gap;
+      }
     }
     return FULL(`knit-jumper-${k.base}`, "", MIRROR) + (k.trim ? tinted(`knit-trim-${k.base}`, k.trim[2], k.base, true) : "") + knitted(pieces, k.base, true);
   }
@@ -239,20 +255,29 @@
   // A jumper on its own (option buttons, "Your December", the team's washing line), in a 360 x 320 box.
   const knitAlone = (j) => { const l = knitLayersOf(j); return l.back + l.front; };
   const knitBack = (j) => knitBackSvg(j);
-  // A head coming up out of the collar: a painted person's own head, or their photo, softly cut (no ring).
-  function knitHead(who) {
-    const ch = characterOf(who);
-    const p = person(who);
-    if (!ch && !p.image) return face(p, 0, 0, 40);
-    const id = nextId("khead"); const blur = nextId("kblur");
-    const shape = `<filter id="${blur}"><feGaussianBlur stdDeviation="1.6"/></filter><mask id="${id}" maskUnits="userSpaceOnUse" x="-80" y="-80" width="160" height="160"><g filter="url(#${blur})" fill="#fff"><ellipse cx="0" cy="-4" rx="44" ry="50"/><rect x="-31" y="0" width="62" height="56"/></g></mask>`;
-    const img = ch ? `<image href="${charImg(ch, "gingerbread-head")}" x="-46" y="-50" width="92" height="92"/>` : `<image href="${esc(p.image)}" x="-44" y="-46" width="88" height="96" preserveAspectRatio="xMidYMin slice"/>`;
-    return `${shape}<g mask="url(#${id})">${img}</g>`;
-  }
-  // Someone wearing it, as a whole svg (the designer's big picture and the team's jumpers).
+  // Caro's painted heads with their necks (people/<name>/knit-head.webp, 420 high): [width, the middle of the neck].
+  const KNIT_HEADS = { caroline: [451, 212], ben: [385, 191], grant: [369, 191], jane: [445, 225], jasmine: [458, 230], jason: [342, 179], nora: [345, 173], norman: [330, 179], selene: [389, 206] };
+  const HEAD_SCALE = 0.6; // jumper pixels per head pixel
+  // Someone wearing it, as a whole svg (the designer's big picture). A painted person stands in it: their head and
+  // neck sit on the jumper's body and the collar ring goes round the neck. Anyone else's photo comes up out of the collar.
   const knitWorn = (who, j, width = 240) => {
-    const k = knitSvg(j, ...KNIT_ON);
-    return `<svg class="xm-knit-worn" viewBox="-66 -58 132 184" width="${width}" height="${Math.round(width * 184 / 132)}" aria-hidden="true"><g class="xm-knit-on">${k.back}</g><g class="xm-knit-head">${knitHead(who)}</g><g class="xm-knit-on">${k.front}</g></svg>`;
+    const l = knitLayersOf(j);
+    const ch = characterOf(who);
+    const svg = (inner) => `<svg class="xm-knit-worn" viewBox="-66 -52 132 178" width="${width}" height="${Math.round(width * 178 / 132)}" aria-hidden="true">${inner}</svg>`;
+    const at = (inner) => place(...KNIT_ON, inner);
+    if (ch && KNIT_HEADS[ch]) {
+      const [w, neck] = KNIT_HEADS[ch];
+      const head = `<image href="${PEOPLE}${ch}/knit-head.webp?v=${ART_V}" x="${+(180 - neck * HEAD_SCALE).toFixed(1)}" y="${+(68 - 420 * HEAD_SCALE).toFixed(1)}" width="${+(w * HEAD_SCALE).toFixed(1)}" height="${420 * HEAD_SCALE}"/>`;
+      return svg(`<g class="xm-knit-on">${at(l.back + l.body)}</g><g class="xm-knit-head">${at(head)}</g><g class="xm-knit-on">${at(l.collar)}</g>`);
+    }
+    const p = person(who);
+    let face_ = face(p, 0, 0, 40);
+    if (p.image) {
+      const id = nextId("khead"); const blur = nextId("kblur");
+      face_ = `<filter id="${blur}"><feGaussianBlur stdDeviation="1.6"/></filter><mask id="${id}" maskUnits="userSpaceOnUse" x="-80" y="-80" width="160" height="160"><g filter="url(#${blur})" fill="#fff"><ellipse cx="0" cy="-4" rx="44" ry="50"/><rect x="-31" y="0" width="62" height="56"/></g></mask>
+        <g mask="url(#${id})"><image href="${esc(p.image)}" x="-44" y="-46" width="88" height="96" preserveAspectRatio="xMidYMin slice"/></g>`;
+    }
+    return svg(`<g class="xm-knit-on">${at(l.back)}</g><g class="xm-knit-head">${face_}</g><g class="xm-knit-on">${at(l.front)}</g>`);
   };
 
   const LOOKS = {

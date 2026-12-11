@@ -1083,7 +1083,7 @@
             const off = k === "bobble" && knit.motif !== "reindeer";
             return pick("knit-addon", k, knit.addons.includes(k), off ? `${label} (needs the reindeer)` : label, mini({ ...knit, addons: [k], band: k === "bobble" ? knit.band : "", motif: k === "bobble" ? "reindeer" : "" }), off);
           }).join("")}</div><div class="xm-muted">The bobble nose goes on the reindeer. The fairy lights twinkle.</div>`;
-        return `<div class="xm-extra-title">A name on the back <span>up to ${K.maxName} letters</span></div>
+        return `<div class="xm-extra-title">A name on the back <span>up to ${K.maxName} letters, A to Z</span></div>
           <input class="xm-knit-name" data-knit-name maxlength="${K.maxName}" value="${esc(knit.name)}" placeholder="${esc(String(myPerson().name || "").split(" ")[0].slice(0, K.maxName))}" autocomplete="off" spellcheck="false">
           <div class="xm-muted">Knitted across the back in the picture thread. Turn around to see it.</div>`;
       };
@@ -1102,7 +1102,7 @@
       stage.oninput = (e) => {
         const n = e.target.closest("[data-knit-name]");
         if (!n) return;
-        const clean = n.value.replace(/[^A-Za-z0-9 .'!&-]/g, "").slice(0, K.maxName);
+        const clean = n.value.toUpperCase().replace(/[^A-Z ]/g, "").slice(0, K.maxName);
         if (clean !== n.value) n.value = clean;
         knit.name = clean.trim(); back = true; refresh();
       };
