@@ -379,7 +379,7 @@
     const extras = [];
     const cocoa = month.design && month.design.cocoa; const jumper = month.design && month.design.jumper;
     if (cocoa && cocoa.mug) extras.push(["Your cocoa", `<image href="${ART}kit/mug-${esc(cocoa.mug)}.webp" x="-26" y="-28" width="52" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
-    if (jumper && (jumper.sweater || A.isKnit(jumper))) extras.push(["Your jumper", A.isKnit(jumper) ? `<g transform="translate(-28 -26) scale(${56 / 360})">${A.knitLayersSvg(jumper, 360, 320)}</g>` : `<image href="${ART}kit/sweater-${Number(jumper.sweater)}.webp" x="-28" y="-28" width="56" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
+    if (jumper && (jumper.sweater || A.isKnit(jumper))) extras.push(["Your jumper", A.isKnit(jumper) ? `<g transform="translate(-28 -26) scale(${56 / 360})">${A.knitAlone(jumper)}</g>` : `<image href="${ART}kit/sweater-${Number(jumper.sweater)}.webp" x="-28" y="-28" width="56" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
     if (month.worn && month.worn !== "gingerbread-me") extras.push(["Your look", `<g transform="translate(-24 -30)">${A.wearing(p, month.worn, month.wornVariant, month.design, 48)}</g>`]);
     const pet = petCharacter();
     if (pet) extras.push([`Your ${PET_NAMES[pet]}`, `<image href="${A.charImg(pet, "pet")}" x="-26" y="-30" width="52" height="56" preserveAspectRatio="xMidYMax meet"/>`]);
@@ -1018,20 +1018,19 @@
       let classic = Number(saved && saved.sweater) || 2;
       let busy = false;
       const current = () => (tab === "knit" ? { ...knit } : { sweater: classic });
-      const p = myPerson();
       const preview = (j, cls = "") => `<div class="xm-knit-stage${cls ? ` ${cls}` : ""}" data-knit-stage>
-          ${A.isKnit(j) ? A.knitHtml(j, "is-big") : `<span class="xm-knit is-big">${kimg(`sweater-${j.sweater}`, "", "xm-knit-base")}</span>`}
-          <svg class="xm-knit-face" viewBox="-42 -42 84 84" aria-hidden="true">${A.face(p, 0, 0, 40)}</svg>
+          ${A.isKnit(j) ? A.knitWorn(me(), j, 240) : A.wearing(me(), "jumper-own", 0, { jumper: j }, 300).replace('class="xm-wearing"', 'class="xm-wearing xm-knit-classic"')}
           <span class="xm-knit-needles" aria-hidden="true"><i></i><i></i></span><span class="xm-knit-yarn" aria-hidden="true"></span>
           <span class="xm-knit-sparkle" aria-hidden="true">${"<i></i>".repeat(8)}</span></div>`;
+      const mini = (j) => `<svg class="xm-knit" viewBox="0 0 360 320" aria-hidden="true">${A.knitAlone(j)}</svg>`;
       const pick = (attr, value, on, label, art) => `<button type="button" class="xm-pick xm-knit-pick${on ? " is-on" : ""}" data-${attr}="${esc(value)}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${on}">${art}</button>`;
       const none = (attr, on) => pick(attr, "", on, "None", `<span class="xm-knit-none">None</span>`);
       const draw = () => {
         const j = current();
         const controls = tab === "knit" ? `
-            <div class="xm-extra-title">Jumper colour</div><div class="xm-picks">${K.bases.map(([, label], i) => pick("knit-base", i, knit.base === i, label, A.knitHtml({ base: i }))).join("")}</div>
-            <div class="xm-extra-title">Pattern band</div><div class="xm-picks">${none("knit-band", !knit.band)}${K.bands.map(([k, label]) => pick("knit-band", k, knit.band === k, label, A.knitHtml({ ...knit, band: k, motif: "" }))).join("")}</div>
-            <div class="xm-extra-title">Picture</div><div class="xm-picks">${none("knit-motif", !knit.motif)}${K.motifs.map(([k, label]) => pick("knit-motif", k, knit.motif === k, label, A.knitHtml({ ...knit, band: "", motif: k }))).join("")}</div>
+            <div class="xm-extra-title">Jumper colour</div><div class="xm-picks">${K.bases.map(([, label], i) => pick("knit-base", i, knit.base === i, label, mini({ base: i }))).join("")}</div>
+            <div class="xm-extra-title">Pattern band</div><div class="xm-picks">${none("knit-band", !knit.band)}${K.bands.map(([k, label]) => pick("knit-band", k, knit.band === k, label, mini({ ...knit, band: k, motif: "" }))).join("")}</div>
+            <div class="xm-extra-title">Picture</div><div class="xm-picks">${none("knit-motif", !knit.motif)}${K.motifs.map(([k, label]) => pick("knit-motif", k, knit.motif === k, label, mini({ ...knit, band: "", motif: k }))).join("")}</div>
             <div class="xm-extra-title">Thread</div><div class="xm-picks">${K.threads.map(([k, label, hex]) => `<button type="button" class="xm-knit-thread${knit.thread === k ? " is-on" : ""}" data-knit-thread="${k}" title="${label}" aria-label="${label} thread" aria-pressed="${knit.thread === k}" style="--c:${hex}"></button>`).join("")}</div>`
           : `<div class="xm-extra-title">Caro's classics</div><div class="xm-picks">${Array.from({ length: 13 }, (_, i) => i + 1).map((n) => pick("sweater", n, classic === n, `Jumper ${n}`, kimg(`sweater-${n}`, "width:58px"))).join("")}</div>`;
         stage.innerHTML = `<div class="xm-make xm-knitter"><div class="xm-make-preview">${preview(j)}</div>

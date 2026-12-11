@@ -202,31 +202,29 @@
 /* the kit-built makers */
 .xm-wide-controls { max-width: 400px; }
 /* the jumper designer (advent.js MAKE["jumper-design"]); a knitted jumper is its parts stacked (advent-art.js knitHtml) */
-.xm-knit { position: relative; display: block; width: 54px; aspect-ratio: 360 / 320; }
-.xm-knit img { position: absolute; display: block; }
+.xm-knit { display: block; width: 54px; aspect-ratio: 360 / 320; }
 .xm-knit-pick { padding: 4px; }
 .xm-knit-none { display: grid; place-items: center; width: 54px; aspect-ratio: 360 / 320; font: 600 11px/1 Inter, system-ui, sans-serif; color: var(--muted); }
 .xm-knit-tabs { display: flex; gap: 6px; margin-bottom: 4px; }
 .xm-knit-tabs .xm-pill.is-on { border-color: var(--accent); background: var(--accent-soft); }
 .xm-knit-thread { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--surface-2); background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.45), transparent 45%), var(--c); box-shadow: 0 0 0 2px var(--hairline); cursor: pointer; }
 .xm-knit-thread.is-on { box-shadow: 0 0 0 3px var(--accent); }
-.xm-knit-stage { position: relative; width: 240px; height: 352px; }
-.xm-knit-stage .xm-knit.is-big { position: absolute; left: 0; bottom: 0; width: 240px; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.35)); }
-.xm-knit-stage .xm-knit.is-big > img.xm-knit-base { left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 0; }
-.xm-knit-face { position: absolute; left: 50%; top: 0; width: 170px; height: 170px; margin-left: -85px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3)); }
+.xm-knit-stage { position: relative; width: 240px; }
+.xm-knit-stage > svg { display: block; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.35)); }
+.xm-knit-stage > svg.xm-knit-classic { width: 300px; height: auto; margin: -40px -30px 0; }
 .xm-knit-needles, .xm-knit-yarn, .xm-knit-sparkle { display: none; }
 /* knitting: the jumper grows up from the hem a row at a time, then the band is stitched across and the picture pops on */
 .xm-knit-stage.is-knitting .xm-knit-base { animation: xm-knit-rows 1.9s steps(12, end) both; }
 .xm-knit-stage.is-knitting .xm-knit-band { animation: xm-knit-across 0.7s steps(10, end) 1.9s both; }
-.xm-knit-stage.is-knitting .xm-knit-motif { animation: xm-knit-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 2.6s both; }
-.xm-knit-stage.is-knitting .xm-knit-face { animation: xm-knit-bob 0.5s ease-in-out 6 alternate; }
+.xm-knit-stage.is-knitting .xm-knit-motif { animation: xm-knit-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 2.6s both; transform-box: fill-box; transform-origin: 50% 50%; }
+.xm-knit-stage.is-knitting .xm-knit-head { animation: xm-knit-bob 0.5s ease-in-out 6 alternate; transform-box: fill-box; transform-origin: 50% 100%; }
 .xm-knit-stage.is-knitting .xm-knit-needles { display: block; position: absolute; left: 50%; bottom: 20px; width: 120px; height: 30px; margin-left: -60px; animation: xm-knit-climb 1.9s linear both, xm-knit-gone 0.3s 2.9s both; }
 .xm-knit-needles i { position: absolute; top: 12px; left: 0; width: 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #f6c945, #c99a2e); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); transform-origin: 50% 50%; }
 .xm-knit-needles i:first-child { animation: xm-knit-click 0.32s ease-in-out infinite alternate; }
 .xm-knit-needles i:last-child { animation: xm-knit-click 0.32s ease-in-out infinite alternate-reverse; }
 .xm-knit-needles i::after { content: ""; position: absolute; right: -6px; top: -3px; width: 12px; height: 12px; border-radius: 50%; background: #d62f3a; }
 .xm-knit-stage.is-knitting .xm-knit-yarn { display: block; position: absolute; right: -14px; bottom: 6px; width: 40px; height: 40px; border-radius: 50%; background: repeating-linear-gradient(35deg, #d62f3a 0 4px, #b5222c 4px 7px); box-shadow: inset -4px -5px 0 rgba(0, 0, 0, 0.2), 0 3px 5px rgba(0, 0, 0, 0.3); animation: xm-knit-unwind 2.9s ease-in both; }
-.xm-knit-stage.is-knitting .xm-knit-sparkle { display: block; position: absolute; inset: 140px 0 0; pointer-events: none; }
+.xm-knit-stage.is-knitting .xm-knit-sparkle { display: block; position: absolute; inset: 120px 0 0; pointer-events: none; }
 .xm-knit-sparkle i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; background: #f6c945; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: 0; animation: xm-knit-spark 0.9s ease-out 2.9s both; }
 .xm-knit-sparkle i:nth-child(1) { --dx: -110px; --dy: -60px; } .xm-knit-sparkle i:nth-child(2) { --dx: 110px; --dy: -50px; } .xm-knit-sparkle i:nth-child(3) { --dx: -90px; --dy: 40px; } .xm-knit-sparkle i:nth-child(4) { --dx: 95px; --dy: 50px; }
 .xm-knit-sparkle i:nth-child(5) { --dx: -30px; --dy: -95px; } .xm-knit-sparkle i:nth-child(6) { --dx: 40px; --dy: -90px; } .xm-knit-sparkle i:nth-child(7) { --dx: -60px; --dy: 85px; } .xm-knit-sparkle i:nth-child(8) { --dx: 60px; --dy: 90px; }
