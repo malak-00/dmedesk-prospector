@@ -219,6 +219,7 @@
 .xm-knit-stage.is-back > svg { animation: xm-knit-turn 0.45s ease-out both; }
 .xm-knit-turn { font-size: 12px; }
 .xm-knit-bulb { animation: xm-twinkle 1.6s ease-in-out infinite; }
+.xm-knit-collar { filter: drop-shadow(0 -0.6px 0.8px rgba(40, 14, 6, 0.55)); }
 .xm-knit-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
 .xm-knit-step { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px 5px 5px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--surface-2); color: var(--text); font: 600 12px/1 Inter, system-ui, sans-serif; cursor: pointer; }
 .xm-knit-step b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--hairline); font-size: 11px; }
@@ -230,12 +231,13 @@
 .xm-knit-name { width: 100%; max-width: 260px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--hairline); background: var(--surface-2); color: var(--text); font: 800 18px/1.1 'Arial Rounded MT Bold', Nunito, system-ui, sans-serif; letter-spacing: 2px; text-transform: uppercase; }
 /* the team's jumper line on the calendar page (advent.js jumperLineHtml) */
 .xm-jumperline { position: relative; margin: 18px 0 6px; }
-.xm-jl-line { position: absolute; left: 0; right: 0; top: 40px; height: 2px; background: linear-gradient(90deg, transparent, #c9b48a 6%, #c9b48a 94%, transparent); border-radius: 2px; }
-.xm-jl-row { display: flex; gap: 14px; overflow-x: auto; padding: 14px 6px 6px; scrollbar-width: thin; }
+.xm-jl-line { display: none; }
+.xm-jl-row { display: flex; gap: 14px; overflow-x: auto; padding: 22px 10px 6px; scrollbar-width: thin; background: linear-gradient(#e2cc9c, #9c7f4f) 0 25px / 100% 2px no-repeat local; }
 .xm-jl-item { flex: 0 0 auto; width: 112px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .xm-jl-jumper { position: relative; width: 104px; aspect-ratio: 360 / 320; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 0; animation: xm-jl-sway 3.2s ease-in-out var(--d) infinite alternate; }
-.xm-jl-peg { position: absolute; top: 4px; width: 7px; height: 16px; border-radius: 2px; background: linear-gradient(#e7c98f, #b98d4d); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); z-index: 2; left: 30%; }
-.xm-jl-peg + .xm-jl-peg { left: auto; right: 30%; }
+.xm-jl-peg { position: absolute; top: -9px; left: 27%; width: 9px; height: 26px; z-index: 2; filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.45));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 26'%3E%3Crect x='0.5' y='0.5' width='3.7' height='25' rx='1.7' fill='%23e0b980' stroke='%238f6430' stroke-width='0.7'/%3E%3Crect x='4.8' y='0.5' width='3.7' height='25' rx='1.7' fill='%23c99a5c' stroke='%238f6430' stroke-width='0.7'/%3E%3Crect x='0.2' y='8.5' width='8.6' height='3.4' rx='1.2' fill='%23c4c8d0' stroke='%23697080' stroke-width='0.6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.xm-jl-peg + .xm-jl-peg { left: auto; right: 27%; }
 .xm-jl-card { position: absolute; inset: 0; transition: transform 0.55s ease; transform-style: preserve-3d; }
 .xm-jl-jumper.is-turned .xm-jl-card { transform: rotateY(180deg); }
 .xm-jl-face { position: absolute; inset: 0; backface-visibility: hidden; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.35)); }
