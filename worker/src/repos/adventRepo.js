@@ -59,7 +59,7 @@ export async function getMonth(supabase, session, { day } = {}, now = new Date()
     wornVariant: mine && mine.worn ? variantFor(session.id, at.year, mine.worn) : 0,
     design,
     unlocked: unlockedLooks(opened.rows, design),
-    team: people.filter((p) => p.worn || (p.design && (p.design.jumper || p.design.cocoa || p.design.scores))).map((p) => ({ userId: p.user_id, worn: p.worn || null, variant: p.worn ? variantFor(p.user_id, at.year, p.worn) : 0, design: p.design || {} })),
+    team: people.filter((p) => p.worn || (p.design && (p.design.jumper || p.design.cocoa || p.design.scores || p.design.vote))).map((p) => ({ userId: p.user_id, worn: p.worn || null, variant: p.worn ? variantFor(p.user_id, at.year, p.worn) : 0, design: p.design || {} })),
     unavailable: opened.unavailable,
   };
 }
@@ -108,6 +108,7 @@ export async function wear(supabase, session, input = {}, now = new Date()) {
 export async function saveDesign(supabase, session, input = {}, now = new Date()) {
   const at = dayOrThrow(input.today, now);
   const clean = cleanDesign(input);
+  if (clean.vote && String(clean.vote) === String(session.id)) throw httpError(400, "Vote for someone else's jumper");
   await savePerson(supabase, session, at.year, (cur) => ({ design: { ...(cur.design || {}), ...clean } }));
   return getMonth(supabase, session, { day: input.today }, now);
 }

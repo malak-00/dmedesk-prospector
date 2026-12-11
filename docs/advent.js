@@ -518,6 +518,7 @@
       ${month.unavailable ? `<p class="xm-note">The calendar's table isn't set up yet, so doors can't be opened. An admin needs to run sql/058_advent_calendar.sql.</p>` : ""}
       <div class="xm-foot">Missed a day? Its present waits for you; tomorrow's stays wrapped.</div>
       ${month.doors.some((d) => d.opened) ? `<div class="xm-recap-cta"><button type="button" class="btn btn-ghost" data-adv="recap">✨ Your December so far</button></div>` : ""}
+      ${jumperLineHtml()}
       ${cocoaTableHtml()}
       ${receivedCardsHtml()}
       ${shelfHtml()}`;
@@ -772,6 +773,46 @@
   }
   const wornFor = (userId) => teamWorn.get(userId) || null;
 
+  // The team's jumper line: every jumper a teammate has knitted or picked, pegged on a washing line. Tap one to turn it
+  // round (the name on the back), give your vote for the best jumper (one vote, not your own; the most votes wins the
+  // rosette), or copy it into your own designer to make it yours.
+  let knitCopy = null;
+  function jumperOf(userId) {
+    const mine = myPerson();
+    const d = userId === mine.userId ? month.design : (wornFor(userId) || {}).design;
+    const j = d && d.jumper;
+    return j && (A.isKnit(j) || j.sweater) ? j : null;
+  }
+  function jumperVotes() {
+    const mine = myPerson(); const votes = new Map();
+    for (const p of teamPeople()) {
+      const d = p.userId === mine.userId ? month.design : (wornFor(p.userId) || {}).design;
+      const v = d && d.vote;
+      if (v && v !== p.userId && jumperOf(v)) votes.set(v, (votes.get(v) || 0) + 1);
+    }
+    return votes;
+  }
+  function jumperLineHtml() {
+    const mine = myPerson();
+    const people = teamPeople().filter((p) => jumperOf(p.userId));
+    if (!people.length) return "";
+    const votes = jumperVotes(); const top = Math.max(0, ...votes.values());
+    const myVote = month.design && month.design.vote;
+    const designer = month.doors.find((d) => d.key === "jumper-design");
+    return `<div class="xm-jumperline"><div class="xm-extra-title">The team's jumper line <span>vote for the best one</span></div>
+      <div class="xm-jl-line" aria-hidden="true"></div><div class="xm-jl-row">${people.map((p, i) => {
+        const j = jumperOf(p.userId); const knit = A.isKnit(j); const me = p.userId === mine.userId; const n = votes.get(p.userId) || 0;
+        const front = knit ? `<svg viewBox="0 0 360 320" aria-hidden="true">${A.knitAlone(j)}</svg>` : kimg(`sweater-${j.sweater}`, "width:100%");
+        const backSide = knit ? `<svg viewBox="0 0 360 320" aria-hidden="true">${A.knitBack(j)}</svg>` : front;
+        return `<div class="xm-jl-item" style="--sway:${(((i * 7) % 5) - 2) * 0.8}deg;--d:-${(i * 0.45) % 3}s">
+          <button type="button" class="xm-jl-jumper" data-jl-turn title="Turn it round" aria-label="${esc(p.name)}'s jumper, turn it round"><span class="xm-jl-peg"></span><span class="xm-jl-peg"></span>
+            <span class="xm-jl-card"><span class="xm-jl-face">${front}</span><span class="xm-jl-face is-back">${backSide}</span></span>${n && n === top ? '<span class="xm-jl-rosette" title="Team favourite">🏅</span>' : ""}</button>
+          <span class="xm-jl-who">${window.dmeAvatars.html(p, 22)}${esc(String(p.name || "").split(" ")[0])}${me ? " (you)" : ""}</span>
+          <span class="xm-jl-acts">${me ? `<span class="xm-jl-count">${n ? `♥ ${n}` : ""}</span>` : `<button type="button" class="xm-jl-vote${myVote === p.userId ? " is-on" : ""}" data-jl-vote="${esc(p.userId)}" aria-pressed="${myVote === p.userId}" title="${myVote === p.userId ? "Your vote" : "Vote for this one"}">♥ ${n || ""}</button>`}
+            ${knit && !me && designer && designer.opened ? `<button type="button" class="link-btn" data-jl-copy="${esc(p.userId)}">Copy</button>` : ""}</span></div>`;
+      }).join("")}</div></div>`;
+  }
+
   // The team's game stars for one game: everyone's best (kept on the server once they finish a round), most stars
   // first and, on a tie, whoever got there first. Shown on the game's intro and its result screen.
   function teamBoardHtml(key) {
@@ -1008,60 +1049,97 @@
       };
     },
 
-    // The jumper designer: knit your own from Caro's parts (a jumper colour, a band across the chest, a big motif, the
-    // thread colour), watch it knitted row by row onto you, and wear it. Her 13 finished jumpers are under Classics.
+    // The jumper designer: knit your own from Caro's parts, step by step (colour and trim, a band, a picture, extras,
+    // a name on the back), then watch it knitted and pulled on over your head. Her 13 painted jumpers are under Classics.
     "jumper-design"(stage) {
       const K = A.KNIT;
       const saved = month.design.jumper || null;
-      let tab = saved && saved.sweater && !A.isKnit(saved) ? "classic" : "knit";
-      let knit = A.isKnit(saved) ? { base: saved.base, band: saved.band || "", motif: saved.motif || "", thread: saved.thread || "cream" } : { base: 0, band: "zigzag", motif: "reindeer", thread: "cream" };
+      const fresh = { base: 0, trim: "cream", band: "zigzag", thread: "cream", motif: "reindeer", motifThread: "cream", addons: ["bobble"], name: "" };
+      const fromSaved = (j) => { const k = A.knitParts(j); return { base: k.base, trim: k.trim ? k.trim[0] : "", band: k.band, thread: k.thread, motif: k.motif, motifThread: k.motifThread, addons: k.addons, name: k.name }; };
+      let knit = knitCopy ? fromSaved(knitCopy) : A.isKnit(saved) ? fromSaved(saved) : { ...fresh };
+      let tab = !knitCopy && saved && saved.sweater && !A.isKnit(saved) ? "classic" : "knit";
+      knitCopy = null;
       let classic = Number(saved && saved.sweater) || 2;
-      let busy = false;
-      const current = () => (tab === "knit" ? { ...knit } : { sweater: classic });
-      const preview = (j, cls = "") => `<div class="xm-knit-stage${cls ? ` ${cls}` : ""}" data-knit-stage>
-          ${A.isKnit(j) ? A.knitWorn(me(), j, 240) : A.wearing(me(), "jumper-own", 0, { jumper: j }, 300).replace('class="xm-wearing"', 'class="xm-wearing xm-knit-classic"')}
-          <span class="xm-knit-needles" aria-hidden="true"><i></i><i></i></span><span class="xm-knit-yarn" aria-hidden="true"></span>
-          <span class="xm-knit-sparkle" aria-hidden="true">${"<i></i>".repeat(8)}</span></div>`;
+      let step = "colour"; let back = false; let busy = false;
+      const current = () => (tab === "knit" ? { ...knit, addons: [...knit.addons] } : { sweater: classic });
+      const STEPS = [["colour", "Colour"], ["band", "Band"], ["picture", "Picture"], ["extras", "Extras"], ["name", "Name"]];
+      const view = (j) => (tab !== "knit" ? A.wearing(me(), "jumper-own", 0, { jumper: j }, 300).replace('class="xm-wearing"', 'class="xm-wearing xm-knit-classic"')
+        : back ? `<svg class="xm-knit-backview" viewBox="0 0 360 320" width="250" aria-hidden="true">${A.knitBack(j)}</svg>` : A.knitWorn(me(), j, 240));
+      const preview = () => `<div class="xm-knit-stage${back && tab === "knit" ? " is-back" : ""}" data-knit-stage>${view(current())}</div>
+        ${tab === "knit" ? `<button type="button" class="xm-pill xm-knit-turn" data-knit-turn>${back ? "↻ Turn back round" : "↻ Turn around"}</button>` : ""}`;
       const mini = (j) => `<svg class="xm-knit" viewBox="0 0 360 320" aria-hidden="true">${A.knitAlone(j)}</svg>`;
-      const pick = (attr, value, on, label, art) => `<button type="button" class="xm-pick xm-knit-pick${on ? " is-on" : ""}" data-${attr}="${esc(value)}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${on}">${art}</button>`;
+      const pick = (attr, value, on, label, art, off = false) => `<button type="button" class="xm-pick xm-knit-pick${on ? " is-on" : ""}" data-${attr}="${esc(value)}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${on}"${off ? " disabled" : ""}>${art}</button>`;
       const none = (attr, on) => pick(attr, "", on, "None", `<span class="xm-knit-none">None</span>`);
+      const swatches = (attr, list, on) => `<div class="xm-picks xm-knit-swatches">${list.map(([k, label, hex]) => `<button type="button" class="xm-knit-thread${on === k ? " is-on" : ""}${k ? "" : " is-same"}" data-${attr}="${k}" title="${label}" aria-label="${label}" aria-pressed="${on === k}" style="--c:${hex || "transparent"}">${k ? "" : "Same"}</button>`).join("")}</div>`;
+      const plain = () => ({ base: knit.base, trim: knit.trim, band: "", motif: "", addons: [], name: "" });
+      const stepHtml = () => {
+        if (step === "colour") return `<div class="xm-extra-title">Jumper colour</div><div class="xm-picks">${K.bases.map(([, label], i) => pick("knit-base", i, knit.base === i, label, mini({ ...plain(), base: i }))).join("")}</div>
+          <div class="xm-extra-title">Collar, cuffs and hem</div>${swatches("knit-trim", K.trims, knit.trim)}`;
+        if (step === "band") return `<div class="xm-extra-title">Pattern band <span>round the chest and above the cuffs</span></div><div class="xm-picks">${none("knit-band", !knit.band)}${K.bands.map(([k, label]) => pick("knit-band", k, knit.band === k, label, mini({ ...plain(), band: k, thread: knit.thread }))).join("")}</div>
+          <div class="xm-extra-title">Band thread</div>${swatches("knit-thread", K.threads, knit.thread)}`;
+        if (step === "picture") return `<div class="xm-extra-title">Picture</div><div class="xm-picks">${none("knit-motif", !knit.motif)}${K.motifs.map(([k, label]) => pick("knit-motif", k, knit.motif === k, label, mini({ ...plain(), motif: k, motifThread: knit.motifThread }))).join("")}</div>
+          <div class="xm-extra-title">Picture thread</div>${swatches("knit-motif-thread", K.threads, knit.motifThread)}`;
+        if (step === "extras") return `<div class="xm-extra-title">Extras <span>${knit.addons.length} of ${K.maxAddons}</span></div><div class="xm-picks">${K.addons.map(([k, label]) => {
+            const off = k === "bobble" && knit.motif !== "reindeer";
+            return pick("knit-addon", k, knit.addons.includes(k), off ? `${label} (needs the reindeer)` : label, mini({ ...knit, addons: [k], band: k === "bobble" ? knit.band : "", motif: k === "bobble" ? "reindeer" : "" }), off);
+          }).join("")}</div><div class="xm-muted">The bobble nose goes on the reindeer. The fairy lights twinkle.</div>`;
+        return `<div class="xm-extra-title">A name on the back <span>up to ${K.maxName} letters</span></div>
+          <input class="xm-knit-name" data-knit-name maxlength="${K.maxName}" value="${esc(knit.name)}" placeholder="${esc(String(myPerson().name || "").split(" ")[0].slice(0, K.maxName))}" autocomplete="off" spellcheck="false">
+          <div class="xm-muted">Knitted across the back in the picture thread. Turn around to see it.</div>`;
+      };
       const draw = () => {
-        const j = current();
-        const controls = tab === "knit" ? `
-            <div class="xm-extra-title">Jumper colour</div><div class="xm-picks">${K.bases.map(([, label], i) => pick("knit-base", i, knit.base === i, label, mini({ base: i }))).join("")}</div>
-            <div class="xm-extra-title">Pattern band</div><div class="xm-picks">${none("knit-band", !knit.band)}${K.bands.map(([k, label]) => pick("knit-band", k, knit.band === k, label, mini({ ...knit, band: k, motif: "" }))).join("")}</div>
-            <div class="xm-extra-title">Picture</div><div class="xm-picks">${none("knit-motif", !knit.motif)}${K.motifs.map(([k, label]) => pick("knit-motif", k, knit.motif === k, label, mini({ ...knit, band: "", motif: k }))).join("")}</div>
-            <div class="xm-extra-title">Thread</div><div class="xm-picks">${K.threads.map(([k, label, hex]) => `<button type="button" class="xm-knit-thread${knit.thread === k ? " is-on" : ""}" data-knit-thread="${k}" title="${label}" aria-label="${label} thread" aria-pressed="${knit.thread === k}" style="--c:${hex}"></button>`).join("")}</div>`
+        const controls = tab === "knit" ? `<div class="xm-knit-steps" role="tablist">${STEPS.map(([k, label], i) => `<button type="button" role="tab" class="xm-knit-step${step === k ? " is-on" : ""}" aria-selected="${step === k}" data-knit-step="${k}"><b>${i + 1}</b>${label}</button>`).join("")}</div>${stepHtml()}`
           : `<div class="xm-extra-title">Caro's classics</div><div class="xm-picks">${Array.from({ length: 13 }, (_, i) => i + 1).map((n) => pick("sweater", n, classic === n, `Jumper ${n}`, kimg(`sweater-${n}`, "width:58px"))).join("")}</div>`;
-        stage.innerHTML = `<div class="xm-make xm-knitter"><div class="xm-make-preview">${preview(j)}</div>
+        stage.innerHTML = `<div class="xm-make xm-knitter"><div class="xm-make-preview xm-knit-col">${preview()}</div>
           <div class="xm-make-controls xm-wide-controls">
             <div class="xm-knit-tabs" role="tablist"><button type="button" role="tab" class="xm-pill${tab === "knit" ? " is-on" : ""}" aria-selected="${tab === "knit"}" data-knit-tab="knit">Knit your own</button><button type="button" role="tab" class="xm-pill${tab === "classic" ? " is-on" : ""}" aria-selected="${tab === "classic"}" data-knit-tab="classic">Classics</button></div>
             ${controls}
             <div class="xm-actions">${tab === "knit" ? '<button type="button" class="btn btn-ghost" data-knit-random>Surprise me</button>' : ""}<button type="button" class="btn btn-primary" data-save-jumper>${tab === "knit" ? "Knit it and wear it" : "Wear it"}</button></div>
-            <div class="xm-muted">The team sees it under your picture all month.</div></div></div>`;
+            <div class="xm-muted">The team sees it under your picture all month, and on the jumper line on the calendar page.</div></div></div>`;
       };
-      const refresh = () => { const box = stage.querySelector("[data-knit-stage]"); if (box) box.outerHTML = preview(current()); };
+      const refresh = () => { const col = stage.querySelector(".xm-knit-col"); if (col) col.innerHTML = preview(); };
       draw();
+      stage.oninput = (e) => {
+        const n = e.target.closest("[data-knit-name]");
+        if (!n) return;
+        const clean = n.value.replace(/[^A-Za-z0-9 .'!&-]/g, "").slice(0, K.maxName);
+        if (clean !== n.value) n.value = clean;
+        knit.name = clean.trim(); back = true; refresh();
+      };
       stage.onclick = async (e) => {
         if (busy) return;
-        const t = e.target.closest("[data-knit-tab],[data-knit-base],[data-knit-band],[data-knit-motif],[data-knit-thread],[data-sweater]");
+        const t = e.target.closest("[data-knit-tab],[data-knit-step],[data-knit-base],[data-knit-trim],[data-knit-band],[data-knit-thread],[data-knit-motif],[data-knit-motif-thread],[data-knit-addon],[data-sweater]");
         if (t) {
           const d = t.dataset;
-          if (d.knitTab) tab = d.knitTab;
+          if (d.knitTab) { tab = d.knitTab; back = false; }
+          else if (d.knitStep) { step = d.knitStep; back = step === "name"; }
           else if (d.knitBase !== undefined) knit.base = Number(d.knitBase);
+          else if (d.knitTrim !== undefined) knit.trim = d.knitTrim;
           else if (d.knitBand !== undefined) knit.band = d.knitBand;
-          else if (d.knitMotif !== undefined) knit.motif = d.knitMotif;
-          else if (d.knitThread) knit.thread = d.knitThread;
-          else if (d.sweater) classic = Number(d.sweater);
+          else if (d.knitThread !== undefined) knit.thread = d.knitThread;
+          else if (d.knitMotifThread !== undefined) knit.motifThread = d.knitMotifThread;
+          else if (d.knitMotif !== undefined) { knit.motif = d.knitMotif; if (knit.motif !== "reindeer") knit.addons = knit.addons.filter((a) => a !== "bobble"); }
+          else if (d.knitAddon !== undefined) {
+            const a = d.knitAddon;
+            if (knit.addons.includes(a)) knit.addons = knit.addons.filter((x) => x !== a);
+            else if (knit.addons.length >= K.maxAddons) { showToast(`Up to ${K.maxAddons} extras. Take one off first`); return; }
+            else knit.addons = [...knit.addons, a];
+          } else if (d.sweater) classic = Number(d.sweater);
+          if (!d.knitStep && !d.knitTab && step !== "name") back = false;
           draw();
           return;
         }
+        if (e.target.closest("[data-knit-turn]")) { back = !back; refresh(); return; }
         if (e.target.closest("[data-knit-random]")) {
           const any = (list) => list[Math.floor(Math.random() * list.length)][0];
-          knit = { base: Math.floor(Math.random() * K.bases.length), band: Math.random() < 0.8 ? any(K.bands) : "", motif: Math.random() < 0.85 ? any(K.motifs) : "", thread: any(K.threads) };
-          // a thread that shows up on the jumper
-          if ((knit.base === 3 && knit.thread === "cream") || (knit.base === 2 && knit.thread === "navy") || (knit.base === 0 && knit.thread === "red") || (knit.base === 1 && knit.thread === "green")) knit.thread = knit.base === 3 ? "red" : "cream";
-          draw();
+          const base = Math.floor(Math.random() * K.bases.length);
+          // a thread that shows up on the jumper's colour
+          const shows = (t) => !((base === 3 && t === "cream") || (base === 2 && t === "navy") || (base === 0 && t === "red") || (base === 1 && t === "green"));
+          const thread = () => { let t = any(K.threads); while (!shows(t)) t = any(K.threads); return t; };
+          const motif = Math.random() < 0.85 ? any(K.motifs) : "";
+          const extras = K.addons.map(([k]) => k).filter((k) => k !== "bobble" || motif === "reindeer").sort(() => Math.random() - 0.5).slice(0, Math.floor(Math.random() * 3));
+          knit = { base, trim: Math.random() < 0.6 ? any(K.trims.slice(1)) : "", band: Math.random() < 0.8 ? any(K.bands) : "", thread: thread(), motif, motifThread: thread(), addons: extras, name: knit.name };
+          back = false; draw();
           return;
         }
         if (e.target.closest("[data-save-jumper]")) {
@@ -1069,15 +1147,22 @@
           const j = current();
           try {
             const saving = apiPost("buddy/advent/design", { jumper: j, today: localDay() });
-            if (tab === "knit" && !reduced()) {
-              const box = stage.querySelector("[data-knit-stage]");
-              if (box) box.outerHTML = preview(j, "is-knitting");
-              await new Promise((r) => setTimeout(r, 3300));
+            const box = stage.querySelector("[data-knit-stage]");
+            if (tab === "knit" && !reduced() && box) {
+              // knitted on its own first, row by row...
+              box.className = "xm-knit-stage is-knitting";
+              box.innerHTML = `<svg class="xm-knit-solo" viewBox="0 0 360 320" width="240" aria-hidden="true">${A.knitAlone(j)}</svg>
+                <span class="xm-knit-needles" aria-hidden="true"><i></i><i></i></span><span class="xm-knit-yarn" aria-hidden="true"></span>`;
+              await new Promise((r) => setTimeout(r, 3200));
+              // ...then pulled on over your head, with a happy wiggle and sparkles
+              box.className = "xm-knit-stage is-landing";
+              box.innerHTML = `${A.knitWorn(me(), j, 240)}<span class="xm-knit-sparkle" aria-hidden="true">${"<i></i>".repeat(8)}</span>`;
+              await new Promise((r) => setTimeout(r, 1700));
             }
             take(await saving);
             take(await apiPost("buddy/advent/wear", { look: "jumper-own", today: localDay() }));
-            showToast(tab === "knit" ? "Knitted! You're wearing it, and the team can see it" : "You're wearing your jumper. The team can see it");
-          } catch (err) { showToast(err.message, true); refresh(); } finally { busy = false; }
+            showToast(tab === "knit" ? "Knitted! You're wearing it, and it's on the team's jumper line" : "You're wearing your jumper. The team can see it");
+          } catch (err) { showToast(err.message, true); } finally { busy = false; back = false; refresh(); }
         }
       };
     },
@@ -1345,6 +1430,23 @@
     if (jump) { showDoor(door(Number(jump.dataset.dayOpen)), false); return; }
     const oc = e.target.closest("[data-open-card]");
     if (oc) { const c = keptCards().find((x) => x.id === oc.dataset.openCard); if (c) showCard(c); return; }
+    const jt = e.target.closest("[data-jl-turn]");
+    if (jt) { jt.classList.toggle("is-turned"); return; }
+    const jv = e.target.closest("[data-jl-vote]");
+    if (jv) {
+      const id = jv.dataset.jlVote; const undo = month.design && month.design.vote === id;
+      apiPost("buddy/advent/design", { vote: undo ? "" : id, today: localDay() })
+        .then((m) => { take(m); showToast(undo ? "Vote taken back" : "Voted! You can change it any time"); if (overlay && !currentDay) showWall(); })
+        .catch((err) => showToast(err.message, true));
+      return;
+    }
+    const jc = e.target.closest("[data-jl-copy]");
+    if (jc) {
+      const designer = month.doors.find((d) => d.key === "jumper-design");
+      const j = jumperOf(jc.dataset.jlCopy);
+      if (designer && j) { knitCopy = j; showDoor(designer, false); }
+      return;
+    }
     const tap = e.target.closest("[data-cs-tap]");
     if (tap) { tapScene(tap.closest(".xm-cs"), e); return; }
     const item = e.target.closest(".xm-shelf-item");

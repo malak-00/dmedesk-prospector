@@ -128,51 +128,131 @@
     return p.back ? { back: img } : { front: img };
   }
 
-  // The knitted jumper's parts (docs/avatar/advent/knit, cut from Caro's sheets): eight plain jumpers of one shape, a
-  // patterned band across the chest and a big motif, both knitted in one of five threads. Every part is laid over the
-  // jumper as a fraction of it (left, top, width, height); the band's picture is the whole jumper's size.
+  // The knitted jumper (docs/avatar/advent/knit, cut from Caro's sheets): eight plain jumpers of one shape; a trim
+  // colour for the collar, cuffs and hem; a patterned band round the chest (with matching bands above the cuffs) and a
+  // big picture, each in its own thread; up to three add-ons; and a name knitted on the back. Everything is drawn in
+  // the jumper's own 360 x 320 pixels. The colourful parts are shaded with that jumper's stitches and folds
+  // (knit-shade, hard-light) so they look knitted in, not printed on.
   const KNIT_DIR = "avatar/advent/knit/";
   const KNIT = {
     bases: [["red", "Red"], ["green", "Forest green"], ["navy", "Navy"], ["cream", "Cream"], ["pink", "Pink"], ["black", "Charcoal"], ["lilac", "Lilac"], ["sky", "Sky blue"]],
+    trims: [["", "Same as the jumper"], ["cream", "Cream", "#efe4cc"], ["red", "Red", "#c8262f"], ["green", "Green", "#2c7a45"], ["navy", "Navy", "#243868"], ["gold", "Gold", "#e0ad3a"], ["black", "Charcoal", "#2c2b30"]],
     bands: [["zigzag", "Zigzag"], ["hearts", "Hearts"], ["snowflakes", "Snowflakes"], ["trees", "Trees"], ["dots", "Dots"], ["stripes", "Stripes"]],
     motifs: [["reindeer", "Reindeer"], ["tree", "Tree"], ["snowflake", "Snowflake"], ["star", "Star"], ["heart", "Heart"], ["bow", "Bow"], ["cat", "Cat"], ["gingerbread", "Gingerbread"], ["candycane", "Candy cane"], ["snowman", "Snowman"], ["pudding", "Pudding"], ["present", "Present"]],
     threads: [["cream", "Cream", "#f3e9d2"], ["red", "Red", "#cc2834"], ["gold", "Gold", "#ecb83e"], ["green", "Green", "#2c8048"], ["navy", "Navy", "#243868"]],
+    addons: [["lights", "Fairy lights"], ["redbeads", "Red beads"], ["goldbeads", "Gold beads"], ["holly", "Holly"], ["bow", "Bow"], ["star", "Star"], ["bobble", "Bobble nose"]],
+    maxAddons: 3,
+    maxName: 10,
   };
   const isKnit = (j) => Boolean(j && Number.isInteger(j.base) && j.base >= 0 && j.base < KNIT.bases.length);
-  // A knitted jumper in the box x, y, w x h, as two svg layers: "back" (the whole jumper, under the face) and "front"
-  // (the jumper again with its neck opening cut out, so the head comes up out of the collar, then the band and the
-  // picture). The band and picture are shaded with that jumper's own stitches and folds (knit-shade, hard-light), so
-  // they look knitted in, not printed on. Classes let the designer animate the knitting (advent.css .xm-knit-*).
-  function knitSvg(j, x, y, w, h) {
-    const thread = (KNIT.threads.find(([k]) => k === j.thread) || KNIT.threads[0])[0];
-    const at = (fx, fy, fw, fh) => `x="${+(x + fx * w).toFixed(2)}" y="${+(y + fy * h).toFixed(2)}" width="${+(fw * w).toFixed(2)}" height="${+(fh * h).toFixed(2)}"`;
-    const box = at(0, 0, 1, 1);
-    const pats = [];
-    const band = KNIT.bands.some(([k]) => k === j.band) ? j.band : "";
-    if (band) pats.push(`<image class="xm-knit-band" href="${KNIT_DIR}knit-band-${band}-${thread}.webp" ${box}/>`);
-    if (KNIT.motifs.some(([k]) => k === j.motif)) {
-      const mw = band ? 0.3 : 0.38; const mh = mw * 360 / 320; const cy = band ? 0.66 : 0.55;
-      pats.push(`<image class="xm-knit-motif" href="${KNIT_DIR}knit-motif-${j.motif}-${thread}.webp" ${at(0.5 - mw / 2, cy - mh / 2, mw, mh)}/>`);
-    }
-    let knitted = "";
-    if (pats.length) {
-      const id = nextId("knit");
-      knitted = `<g style="isolation:isolate"><mask id="${id}" style="mask-type:alpha" maskUnits="userSpaceOnUse">${pats.join("")}</mask>${pats.join("")}
-        <image href="${KNIT_DIR}knit-shade-${j.base}.webp" ${box} mask="url(#${id})" style="mix-blend-mode:hard-light"/></g>`;
-    }
+  const pickOf = (list, v, fallback = "") => (list.some(([k]) => k === v) ? v : fallback);
+  // What a saved jumper actually shows (anything unknown is left out).
+  function knitParts(j) {
+    const thread = pickOf(KNIT.threads, j.thread, "cream");
+    const motif = pickOf(KNIT.motifs, j.motif);
+    const addons = [...new Set(Array.isArray(j.addons) ? j.addons : [])].filter((k) => KNIT.addons.some(([a]) => a === k) && (k !== "bobble" || motif === "reindeer")).slice(0, KNIT.maxAddons);
     return {
-      back: `<image class="xm-knit-base" href="${KNIT_DIR}knit-jumper-${j.base}.webp" ${box}/>`,
-      front: `<image class="xm-knit-base" href="${KNIT_DIR}knit-jumper-front-${j.base}.webp" ${box}/>${knitted}`,
+      base: j.base, thread, motif, addons,
+      motifThread: pickOf(KNIT.threads, j.motifThread, thread),
+      band: pickOf(KNIT.bands, j.band),
+      trim: KNIT.trims.find(([k]) => k && k === j.trim) || null,
+      name: String(j.name || "").replace(/[^A-Za-z0-9 .'!&-]/g, "").replace(/ +/g, " ").trim().slice(0, KNIT.maxName).trim(),
     };
   }
-  // Where the jumper sits round a face of radius 40 at 0,0: the face's chin goes down inside the collar.
+  const MOTIF_BOX = (band) => { const w = band ? 108 : 137; const cy = band ? 211 : 176; return [180 - w / 2, cy - w / 2, w, w]; };
+  const knitImg = (file, x, y, w, h, extra = "") => `<image href="${KNIT_DIR}${file}.webp" x="${x}" y="${y}" width="${w}" height="${h}"${extra}/>`;
+  const FULL = (file, cls = "", extra = "") => knitImg(file, 0, 0, 360, 320, `${cls ? ` class="${cls}"` : ""}${extra}`);
+  const MIRROR = ' transform="matrix(-1 0 0 1 360 0)"';
+  // A coloured part (the trim) laid over the jumper through a mask picture, shaded with the jumper's stitches.
+  function tinted(maskFile, hex, base, mirror = false) {
+    const id = nextId("ktm");
+    return `<g style="isolation:isolate"><mask id="${id}" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="320">${FULL(maskFile, "", mirror ? MIRROR : "")}</mask>
+      <rect class="xm-knit-trim" width="360" height="320" fill="${hex}" mask="url(#${id})"/>${FULL(`knit-shade-${base}`, "", `${mirror ? MIRROR : ""} mask="url(#${id})" style="mix-blend-mode:hard-light"`)}</g>`;
+  }
+  // The pattern pieces (already in their thread colours), shaded with the jumper's stitches.
+  function knitted(pieces, base, mirror = false) {
+    if (!pieces.length) return "";
+    const id = nextId("knit");
+    const wobble = nextId("kwob");
+    return `<g class="xm-knit-pattern" style="isolation:isolate"><filter id="${wobble}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.35" numOctaves="1" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.6"/></filter>
+      <mask id="${id}" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="360" height="320">${pieces.join("")}</mask>
+      <g filter="url(#${wobble})">${pieces.join("")}</g>${FULL(`knit-shade-${base}`, "", `${mirror ? MIRROR : ""} mask="url(#${id})" style="mix-blend-mode:hard-light"`)}</g>`;
+  }
+  // Fairy lights across the shoulders: a wire and painted bulbs that twinkle (advent.css .xm-knit-bulb).
+  function fairyLights() {
+    const at = (t) => { const u = 1 - t; return [u * u * 58 + 2 * u * t * 180 + t * t * 302, u * u * 64 + 2 * u * t * 132 + t * t * 64]; };
+    const colours = ["red", "green", "yellow", "blue", "amber"];
+    const bulbs = Array.from({ length: 9 }, (_, i) => {
+      const t = (i + 0.5) / 9; const [x, y] = at(t); const tilt = (t - 0.5) * -40;
+      return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})"><image class="xm-knit-bulb" style="animation-delay:-${((i * 0.37) % 1.6).toFixed(2)}s" href="${KIT}bulb-${colours[i % colours.length]}.webp" x="-8" y="-3" width="16" height="27"/></g>`;
+    }).join("");
+    return `<path d="M58 64Q180 132 302 64" fill="none" stroke="#243a2a" stroke-width="2.2" stroke-linecap="round"/>${bulbs}`;
+  }
+  function addonsSvg(k) {
+    const out = [];
+    for (const a of k.addons) {
+      if (a === "redbeads" || a === "goldbeads") out.push(`<image href="${KIT}garland-gold.webp" x="88" y="38" width="184" height="52" preserveAspectRatio="none"${a === "redbeads" ? ' style="filter:hue-rotate(-50deg) saturate(1.8) brightness(0.9)"' : ""}/>`);
+      if (a === "holly") out.push(`<image href="${KIT}cm-holly.webp" x="226" y="86" width="50" height="50"/>`);
+      if (a === "star") out.push(`<image href="${KIT}cm-star.webp" x="86" y="88" width="44" height="44"/>`);
+      if (a === "bow") out.push(`<image href="${KIT}cm-bow-red.webp" x="155" y="62" width="50" height="50"/>`);
+      if (a === "lights") out.push(fairyLights());
+      if (a === "bobble") {
+        const [mx, my, mw] = MOTIF_BOX(k.band); const id = nextId("kbob");
+        const r = mw * 0.085; const cx = mx + mw * 0.5; const cy = my + mw * 0.72;
+        out.push(`<radialGradient id="${id}" cx="0.38" cy="0.35" r="0.7"><stop offset="0" stop-color="#ff8a8a"/><stop offset="0.45" stop-color="#e0262f"/><stop offset="1" stop-color="#8a0f16"/></radialGradient>
+          <circle cx="${cx}" cy="${cy + r * 0.25}" r="${r}" fill="rgba(0,0,0,0.25)"/><circle class="xm-knit-bobble" cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})"/>`);
+      }
+    }
+    return out.length ? `<g class="xm-knit-addons">${out.join("")}</g>` : "";
+  }
+  // A knitted jumper as two svg layers in the jumper's own pixels: "back" (under the face) and "front" (the jumper
+  // with its neck opening cut out, so the head comes up out of the collar, then everything on it).
+  function knitLayersOf(j) {
+    const k = knitParts(j);
+    const pieces = [];
+    if (k.band) pieces.push(FULL(`knit-band-${k.band}-${k.thread}`, "xm-knit-band"), FULL(`knit-cuff-${k.band}-${k.thread}`, "xm-knit-band"));
+    if (k.motif) { const [x, y, w, h] = MOTIF_BOX(k.band); pieces.push(knitImg(`knit-motif-${k.motif}-${k.motifThread}`, x, y, w, h, ' class="xm-knit-motif"')); }
+    return {
+      back: FULL(`knit-jumper-${k.base}`, "xm-knit-base") + (k.trim ? tinted(`knit-trim-${k.base}`, k.trim[2], k.base) : ""),
+      front: FULL(`knit-jumper-front-${k.base}`, "xm-knit-base") + (k.trim ? tinted(`knit-trim-front-${k.base}`, k.trim[2], k.base) : "") + knitted(pieces, k.base) + addonsSvg(k),
+    };
+  }
+  const place = (x, y, w, h, inner) => `<g transform="translate(${x} ${y}) scale(${+(w / 360).toFixed(5)} ${+(h / 320).toFixed(5)})">${inner}</g>`;
+  function knitSvg(j, x, y, w, h) {
+    const l = knitLayersOf(j);
+    return { back: place(x, y, w, h, l.back), front: place(x, y, w, h, l.front) };
+  }
+  // The back of it: the jumper turned round, with the band and the name knitted across it.
+  function knitBackSvg(j) {
+    const k = knitParts(j);
+    const pieces = [];
+    if (k.band) pieces.push(FULL(`knit-band-${k.band}-${k.thread}`, "", MIRROR), FULL(`knit-cuff-${k.band}-${k.thread}`, "", MIRROR));
+    if (k.name) {
+      const hex = (KNIT.threads.find(([t]) => t === k.motifThread) || KNIT.threads[0])[2];
+      const size = Math.min(56, Math.floor(290 / Math.max(3, k.name.length * 0.66)));
+      pieces.push(`<text x="180" y="${k.band ? 214 : 178}" text-anchor="middle" dominant-baseline="middle" font-size="${size}" font-weight="900" letter-spacing="2" font-family="'Arial Rounded MT Bold','Nunito','Fredoka',system-ui,sans-serif" fill="${hex}">${esc(k.name.toUpperCase())}</text>`);
+    }
+    return FULL(`knit-jumper-${k.base}`, "", MIRROR) + (k.trim ? tinted(`knit-trim-${k.base}`, k.trim[2], k.base, true) : "") + knitted(pieces, k.base, true);
+  }
+  // Where the jumper sits round a face of radius 40 at 0,0: the chin goes down inside the collar.
   const KNIT_ON = [-60, 17, 120, 120 * 320 / 360];
-  // A jumper on its own (the designer's option buttons, "Your December"), in a 360 x 320 box.
-  const knitAlone = (j) => { const k = knitSvg(j, 0, 0, 360, 320); return k.back + k.front; };
-  // The designer's big picture: you, wearing it.
+  // A jumper on its own (option buttons, "Your December", the team's washing line), in a 360 x 320 box.
+  const knitAlone = (j) => { const l = knitLayersOf(j); return l.back + l.front; };
+  const knitBack = (j) => knitBackSvg(j);
+  // A head coming up out of the collar: a painted person's own head, or their photo, softly cut (no ring).
+  function knitHead(who) {
+    const ch = characterOf(who);
+    const p = person(who);
+    if (!ch && !p.image) return face(p, 0, 0, 40);
+    const id = nextId("khead"); const blur = nextId("kblur");
+    const shape = `<filter id="${blur}"><feGaussianBlur stdDeviation="1.6"/></filter><mask id="${id}" maskUnits="userSpaceOnUse" x="-80" y="-80" width="160" height="160"><g filter="url(#${blur})" fill="#fff"><ellipse cx="0" cy="-4" rx="44" ry="50"/><rect x="-31" y="0" width="62" height="56"/></g></mask>`;
+    const img = ch ? `<image href="${charImg(ch, "gingerbread-head")}" x="-46" y="-50" width="92" height="92"/>` : `<image href="${esc(p.image)}" x="-44" y="-46" width="88" height="96" preserveAspectRatio="xMidYMin slice"/>`;
+    return `${shape}<g mask="url(#${id})">${img}</g>`;
+  }
+  // Someone wearing it, as a whole svg (the designer's big picture and the team's jumpers).
   const knitWorn = (who, j, width = 240) => {
     const k = knitSvg(j, ...KNIT_ON);
-    return `<svg class="xm-knit-worn" viewBox="-66 -46 132 172" width="${width}" height="${Math.round(width * 172 / 132)}" aria-hidden="true">${k.back}<g class="xm-knit-head">${face(person(who), 0, 0, 40)}</g>${k.front}</svg>`;
+    return `<svg class="xm-knit-worn" viewBox="-66 -58 132 184" width="${width}" height="${Math.round(width * 184 / 132)}" aria-hidden="true"><g class="xm-knit-on">${k.back}</g><g class="xm-knit-head">${knitHead(who)}</g><g class="xm-knit-on">${k.front}</g></svg>`;
   };
 
   const LOOKS = {
@@ -470,5 +550,5 @@
     return { c, html: `<path d="${d}" fill="none" stroke="#1d3626" stroke-width="1.4"/>${bulbs}` };
   }
 
-  window.dmeAdventArt = { KNIT, isKnit, knitAlone, knitWorn, person, characterOf, paintedScene: (who, key) => Boolean(sceneArtist(who, key)), charImg, face, wearing, decor, scene, teamFace, flake, LOOK_KEYS, SCENE_KEYS: [...Object.keys(SCENES), ...Object.keys(PAINTED_SCENES)], jumperArt, KIT, TREE, BEADS, treeRoom, garlandOn, lightsOn };
+  window.dmeAdventArt = { KNIT, isKnit, knitParts, knitAlone, knitBack, knitWorn, person, characterOf, paintedScene: (who, key) => Boolean(sceneArtist(who, key)), charImg, face, wearing, decor, scene, teamFace, flake, LOOK_KEYS, SCENE_KEYS: [...Object.keys(SCENES), ...Object.keys(PAINTED_SCENES)], jumperArt, KIT, TREE, BEADS, treeRoom, garlandOn, lightsOn };
 })();

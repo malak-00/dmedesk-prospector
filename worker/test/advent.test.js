@@ -88,8 +88,18 @@ test('looks are unlocked by opening them; the designed jumper is wearable', () =
 test('designs keep only a fixed, checked shape', () => {
   assert.deepEqual(cleanDesign({ jumper: { sweater: '4', evil: 1 } }), { jumper: { sweater: 4 } });
   assert.throws(() => cleanDesign({ jumper: { sweater: 14 } }), /Pick a jumper/);
-  assert.deepEqual(cleanDesign({ jumper: { base: '2', band: 'hearts', motif: 'cat', thread: 'gold', sweater: 3, evil: 1 } }), { jumper: { base: 2, band: 'hearts', motif: 'cat', thread: 'gold' } });
-  assert.deepEqual(cleanDesign({ jumper: { base: 0, band: 'lasers', motif: '<b>', thread: 'plaid' } }), { jumper: { base: 0, band: '', motif: '', thread: 'cream' } });
+  assert.deepEqual(cleanDesign({ jumper: { base: '2', band: 'hearts', motif: 'cat', thread: 'gold', sweater: 3, evil: 1 } }),
+    { jumper: { base: 2, band: 'hearts', motif: 'cat', thread: 'gold', motifThread: 'gold', trim: '', addons: [], name: '' } });
+  assert.deepEqual(cleanDesign({ jumper: { base: 0, band: 'lasers', motif: '<b>', thread: 'plaid', motifThread: 'x', trim: 'plaid', addons: 'lights', name: 5 } }),
+    { jumper: { base: 0, band: '', motif: '', thread: 'cream', motifThread: 'cream', trim: '', addons: [], name: '5' } });
+  const full = cleanDesign({ jumper: { base: 1, motif: 'reindeer', motifThread: 'red', trim: 'gold', addons: ['bobble', 'lights', 'lights', 'holly', 'star', 'rocket'], name: '  <Caro>!  the great' } });
+  assert.deepEqual(full.jumper.addons, ['bobble', 'lights', 'holly']);
+  assert.equal(full.jumper.name, 'Caro! the');
+  assert.equal(full.jumper.trim, 'gold');
+  assert.deepEqual(cleanDesign({ jumper: { base: 1, motif: 'cat', addons: ['bobble', 'bow'] } }).jumper.addons, ['bow']);
+  assert.deepEqual(cleanDesign({ vote: 'abc-123' }), { vote: 'abc-123' });
+  assert.deepEqual(cleanDesign({ vote: '' }), { vote: '' });
+  assert.throws(() => cleanDesign({ vote: 'x; drop' }), /Pick a jumper to vote for/);
   assert.throws(() => cleanDesign({ jumper: { base: 8 } }), /Pick a jumper colour/);
   assert.deepEqual(cleanDesign({ cocoa: { mug: 'navy', toppings: ['cream', 'cream', 'rocks'] } }), { cocoa: { mug: 'navy', toppings: ['cream'] } });
   const many = cleanDesign({ cocoa: { mug: 'red', toppings: ['cream', 'choc', 'caramel', 'pink', 'green', 'sprinkles', 'star', 'holly'] } });

@@ -150,6 +150,10 @@ const KNIT_BASES = 8;
 const KNIT_BANDS = ["zigzag", "hearts", "snowflakes", "trees", "dots", "stripes"];
 const KNIT_MOTIFS = ["reindeer", "tree", "snowflake", "star", "heart", "bow", "cat", "gingerbread", "candycane", "snowman", "pudding", "present"];
 const KNIT_THREADS = ["cream", "red", "gold", "green", "navy"];
+const KNIT_TRIMS = ["cream", "red", "green", "navy", "gold", "black"];
+const KNIT_ADDONS = ["lights", "redbeads", "goldbeads", "holly", "bow", "star", "bobble"];
+const MAX_ADDONS = 3;
+const MAX_NAME = 10;
 
 // The jumper designer and the cocoa builder save a small, fixed shape; anything else is dropped.
 export function cleanDesign(input = {}) {
@@ -162,7 +166,12 @@ export function cleanDesign(input = {}) {
       const band = KNIT_BANDS.includes(j.band) ? j.band : "";
       const motif = KNIT_MOTIFS.includes(j.motif) ? j.motif : "";
       const thread = KNIT_THREADS.includes(j.thread) ? j.thread : "cream";
-      out.jumper = { base, band, motif, thread };
+      const motifThread = KNIT_THREADS.includes(j.motifThread) ? j.motifThread : thread;
+      const trim = KNIT_TRIMS.includes(j.trim) ? j.trim : "";
+      // the bobble nose only goes on the reindeer
+      const addons = [...new Set(Array.isArray(j.addons) ? j.addons : [])].filter((a) => KNIT_ADDONS.includes(a) && (a !== "bobble" || motif === "reindeer")).slice(0, MAX_ADDONS);
+      const name = String(j.name == null ? "" : j.name).replace(/[^A-Za-z0-9 .'!&-]/g, "").replace(/ +/g, " ").trim().slice(0, MAX_NAME).trim();
+      out.jumper = { base, band, motif, thread, motifThread, trim, addons, name };
     } else {
       const sweater = Number(j.sweater);
       if (!Number.isInteger(sweater) || sweater < 1 || sweater > SWEATERS) throw Object.assign(new Error("Pick a jumper"), { status: 400 });
@@ -175,7 +184,13 @@ export function cleanDesign(input = {}) {
     const toppings = [...new Set((Array.isArray(c.toppings) ? c.toppings : []).filter((t) => TOPPINGS.includes(t)))].slice(0, MAX_TOPPINGS);
     out.cocoa = { mug: c.mug, toppings };
   }
-  if (!out.jumper && !out.cocoa) throw Object.assign(new Error("Nothing to save"), { status: 400 });
+  // A vote for a teammate's jumper (their user id), or "" to take it back.
+  if (input.vote !== undefined) {
+    const vote = String(input.vote == null ? "" : input.vote);
+    if (vote && !/^[A-Za-z0-9-]{1,64}$/.test(vote)) throw Object.assign(new Error("Pick a jumper to vote for"), { status: 400 });
+    out.vote = vote;
+  }
+  if (!out.jumper && !out.cocoa && out.vote === undefined) throw Object.assign(new Error("Nothing to save"), { status: 400 });
   return out;
 }
 
