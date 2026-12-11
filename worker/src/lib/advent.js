@@ -139,21 +139,35 @@ export function unlockedLooks(opened = [], design = null) {
   return [...keys];
 }
 
-// The jumper designer picks one of Caro's painted sweaters; the cocoa builder one of her mugs and up to six toppings.
+// The jumper designer knits one from Caro's parts (a jumper colour, an optional band and picture, a thread colour), or picks
+// one of her painted classics; the cocoa builder one of her mugs and up to six toppings.
 const SWEATERS = 13;
 const MUGS = ["red", "green", "sky", "cream", "navy", "pink", "mint"];
 const TOPPINGS = ["cream", "choc", "caramel", "pink", "green", "sprinkles", "candycane", "wafer", "wafer-green", "cinnamon", "gingerbread", "star",
   "snowflake", "peppermint", "chips", "holly", "heart", "marsh-star", "hearts", "stars"];
 const MAX_TOPPINGS = 6;
+const KNIT_BASES = 8;
+const KNIT_BANDS = ["zigzag", "hearts", "snowflakes", "trees", "dots", "stripes"];
+const KNIT_MOTIFS = ["reindeer", "tree", "snowflake", "star", "heart", "bow", "cat", "gingerbread", "candycane", "snowman", "pudding", "present"];
+const KNIT_THREADS = ["cream", "red", "gold", "green", "navy"];
 
 // The jumper designer and the cocoa builder save a small, fixed shape; anything else is dropped.
 export function cleanDesign(input = {}) {
   const out = {};
   const j = input.jumper;
   if (j && typeof j === "object") {
-    const sweater = Number(j.sweater);
-    if (!Number.isInteger(sweater) || sweater < 1 || sweater > SWEATERS) throw Object.assign(new Error("Pick a jumper"), { status: 400 });
-    out.jumper = { sweater };
+    if (j.base !== undefined && j.base !== null) {
+      const base = Number(j.base);
+      if (!Number.isInteger(base) || base < 0 || base >= KNIT_BASES) throw Object.assign(new Error("Pick a jumper colour"), { status: 400 });
+      const band = KNIT_BANDS.includes(j.band) ? j.band : "";
+      const motif = KNIT_MOTIFS.includes(j.motif) ? j.motif : "";
+      const thread = KNIT_THREADS.includes(j.thread) ? j.thread : "cream";
+      out.jumper = { base, band, motif, thread };
+    } else {
+      const sweater = Number(j.sweater);
+      if (!Number.isInteger(sweater) || sweater < 1 || sweater > SWEATERS) throw Object.assign(new Error("Pick a jumper"), { status: 400 });
+      out.jumper = { sweater };
+    }
   }
   const c = input.cocoa;
   if (c && typeof c === "object") {

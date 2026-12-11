@@ -88,6 +88,9 @@ test('looks are unlocked by opening them; the designed jumper is wearable', () =
 test('designs keep only a fixed, checked shape', () => {
   assert.deepEqual(cleanDesign({ jumper: { sweater: '4', evil: 1 } }), { jumper: { sweater: 4 } });
   assert.throws(() => cleanDesign({ jumper: { sweater: 14 } }), /Pick a jumper/);
+  assert.deepEqual(cleanDesign({ jumper: { base: '2', band: 'hearts', motif: 'cat', thread: 'gold', sweater: 3, evil: 1 } }), { jumper: { base: 2, band: 'hearts', motif: 'cat', thread: 'gold' } });
+  assert.deepEqual(cleanDesign({ jumper: { base: 0, band: 'lasers', motif: '<b>', thread: 'plaid' } }), { jumper: { base: 0, band: '', motif: '', thread: 'cream' } });
+  assert.throws(() => cleanDesign({ jumper: { base: 8 } }), /Pick a jumper colour/);
   assert.deepEqual(cleanDesign({ cocoa: { mug: 'navy', toppings: ['cream', 'cream', 'rocks'] } }), { cocoa: { mug: 'navy', toppings: ['cream'] } });
   const many = cleanDesign({ cocoa: { mug: 'red', toppings: ['cream', 'choc', 'caramel', 'pink', 'green', 'sprinkles', 'star', 'holly'] } });
   assert.equal(many.cocoa.toppings.length, 6);

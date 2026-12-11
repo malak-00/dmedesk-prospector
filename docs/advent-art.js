@@ -128,10 +128,42 @@
     return p.back ? { back: img } : { front: img };
   }
 
+  // The knitted jumper's parts (docs/avatar/advent/knit, cut from Caro's sheets): eight plain jumpers of one shape, a
+  // patterned band across the chest and a big motif, both knitted in one of five threads. Every part is laid over the
+  // jumper as a fraction of it (left, top, width, height); the band's picture is the whole jumper's size.
+  const KNIT_DIR = "avatar/advent/knit/";
+  const KNIT = {
+    bases: [["red", "Red"], ["green", "Forest green"], ["navy", "Navy"], ["cream", "Cream"], ["pink", "Pink"], ["black", "Charcoal"], ["lilac", "Lilac"], ["sky", "Sky blue"]],
+    bands: [["zigzag", "Zigzag"], ["hearts", "Hearts"], ["snowflakes", "Snowflakes"], ["trees", "Trees"], ["dots", "Dots"], ["stripes", "Stripes"]],
+    motifs: [["reindeer", "Reindeer"], ["tree", "Tree"], ["snowflake", "Snowflake"], ["star", "Star"], ["heart", "Heart"], ["bow", "Bow"], ["cat", "Cat"], ["gingerbread", "Gingerbread"], ["candycane", "Candy cane"], ["snowman", "Snowman"], ["pudding", "Pudding"], ["present", "Present"]],
+    threads: [["cream", "Cream", "#f3e9d2"], ["red", "Red", "#cc2834"], ["gold", "Gold", "#ecb83e"], ["green", "Green", "#2c8048"], ["navy", "Navy", "#243868"]],
+  };
+  const isKnit = (j) => Boolean(j && Number.isInteger(j.base) && j.base >= 0 && j.base < KNIT.bases.length);
+  function knitLayers(j) {
+    const thread = (KNIT.threads.find(([k]) => k === j.thread) || KNIT.threads[0])[0];
+    const out = [[`${KNIT_DIR}knit-jumper-${j.base}.webp`, 0, 0, 1, 1, "base"]];
+    const band = KNIT.bands.some(([k]) => k === j.band) ? j.band : "";
+    if (band) out.push([`${KNIT_DIR}knit-band-${band}-${thread}.webp`, 0, 0, 1, 1, "band"]);
+    if (KNIT.motifs.some(([k]) => k === j.motif)) {
+      const w = band ? 0.3 : 0.38; const h = w * 360 / 320; const cy = band ? 0.66 : 0.55;
+      out.push([`${KNIT_DIR}knit-motif-${j.motif}-${thread}.webp`, 0.5 - w / 2, cy - h / 2, w, h, "motif"]);
+    }
+    return out;
+  }
+  // ... and as svg images in a box w x h (the "Your December" picture).
+  const knitLayersSvg = (j, w, h) => knitLayers(j).map(([src, x, y, lw, lh]) => `<image href="${src}" x="${x * w}" y="${y * h}" width="${lw * w}" height="${lh * h}"/>`).join("");
+  // A knitted jumper on its own, as html layers (the designer's picks and its big preview animate these).
+  const knitHtml = (j, cls = "") => `<span class="xm-knit${cls ? ` ${cls}` : ""}">${knitLayers(j).map(([src, x, y, w, h, part]) => `<img class="xm-knit-${part}" src="${src}" alt="" draggable="false" style="left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%;height:${(h * 100).toFixed(2)}%">`).join("")}</span>`;
+
   const LOOKS = {
     ...Object.fromEntries(Object.keys(PAINTED).map((k) => [k, (v) => painted(k, v)])),
-    // The jumper designer: one of Caro's 13 painted sweaters, under the face.
-    "jumper-own": (v, design) => { const n = Math.min(13, Math.max(1, Number(design && design.jumper && design.jumper.sweater) || 2)); return { back: `<image href="avatar/advent/kit/sweater-${n}.webp" x="-54" y="27" width="108" height="96" preserveAspectRatio="xMidYMin meet"/>` }; },
+    // The jumper designer: a jumper knitted from Caro's parts, or one of her 13 painted classics, under the face.
+    "jumper-own": (v, design) => {
+      const j = design && design.jumper;
+      if (isKnit(j)) return { back: knitLayers(j).map(([src, x, y, w, h]) => `<image href="${src}" x="${-54 + x * 108}" y="${27 + y * 96}" width="${w * 108}" height="${h * 96}"/>`).join("") };
+      const n = Math.min(13, Math.max(1, Number(j && j.sweater) || 2));
+      return { back: `<image href="avatar/advent/kit/sweater-${n}.webp" x="-54" y="27" width="108" height="96" preserveAspectRatio="xMidYMin meet"/>` };
+    },
   };
   const LOOK_KEYS = Object.keys(LOOKS);
 
@@ -418,5 +450,5 @@
     return { c, html: `<path d="${d}" fill="none" stroke="#1d3626" stroke-width="1.4"/>${bulbs}` };
   }
 
-  window.dmeAdventArt = { person, characterOf, paintedScene: (who, key) => Boolean(sceneArtist(who, key)), charImg, face, wearing, decor, scene, teamFace, flake, LOOK_KEYS, SCENE_KEYS: [...Object.keys(SCENES), ...Object.keys(PAINTED_SCENES)], jumperArt, KIT, TREE, BEADS, treeRoom, garlandOn, lightsOn };
+  window.dmeAdventArt = { KNIT, isKnit, knitHtml, knitLayersSvg, person, characterOf, paintedScene: (who, key) => Boolean(sceneArtist(who, key)), charImg, face, wearing, decor, scene, teamFace, flake, LOOK_KEYS, SCENE_KEYS: [...Object.keys(SCENES), ...Object.keys(PAINTED_SCENES)], jumperArt, KIT, TREE, BEADS, treeRoom, garlandOn, lightsOn };
 })();

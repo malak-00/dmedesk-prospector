@@ -311,7 +311,7 @@
   const REWARD = {
     snowman: "kit/snowman-1", sled: "kit/sb-pile", globe: "kit/sb-ice", bauble: "kit/orn-red", giftbox: "present", fireplace: "cocoa", sleigh: "kit/orn-reindeer",
     "finale-christmas": "kit/star-top", "finale-newyear": "partyhat", catch: "kit/st-gift", snowball: "kit/sb-pyramid", tree: "kit/st-tree", findme: "kit/snowman-5",
-    teammatch: "kit/st-gingerbread", slide: "kit/st-star", cocoa: "kit/full-1", card: "kit/cm-env-back", "jumper-design": "kit/sweater-2", teamtree: "kit/tree",
+    teammatch: "kit/st-gingerbread", slide: "kit/st-star", cocoa: "kit/full-1", card: "kit/cm-env-back", "jumper-design": "knit/knit-jumper-0", teamtree: "kit/tree",
     photowall: "wreath", stockings: "stocking", snowfall: "kit/snowflake", lights: "kit/lights", knit: "kit/knit-fairisle", frost: "window", fireglow: "kit/hearth",
   };
   // Your own gingerbread (Caro painted the six of us); anyone else gets their photo in the gingerbread frame.
@@ -379,7 +379,7 @@
     const extras = [];
     const cocoa = month.design && month.design.cocoa; const jumper = month.design && month.design.jumper;
     if (cocoa && cocoa.mug) extras.push(["Your cocoa", `<image href="${ART}kit/mug-${esc(cocoa.mug)}.webp" x="-26" y="-28" width="52" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
-    if (jumper && jumper.sweater) extras.push(["Your jumper", `<image href="${ART}kit/sweater-${Number(jumper.sweater)}.webp" x="-28" y="-28" width="56" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
+    if (jumper && (jumper.sweater || A.isKnit(jumper))) extras.push(["Your jumper", A.isKnit(jumper) ? `<g transform="translate(-28 -26) scale(${56 / 360})">${A.knitLayersSvg(jumper, 360, 320)}</g>` : `<image href="${ART}kit/sweater-${Number(jumper.sweater)}.webp" x="-28" y="-28" width="56" height="52" preserveAspectRatio="xMidYMid meet"/>`]);
     if (month.worn && month.worn !== "gingerbread-me") extras.push(["Your look", `<g transform="translate(-24 -30)">${A.wearing(p, month.worn, month.wornVariant, month.design, 48)}</g>`]);
     const pet = petCharacter();
     if (pet) extras.push([`Your ${PET_NAMES[pet]}`, `<image href="${A.charImg(pet, "pet")}" x="-26" y="-30" width="52" height="56" preserveAspectRatio="xMidYMax meet"/>`]);
@@ -1008,25 +1008,77 @@
       };
     },
 
+    // The jumper designer: knit your own from Caro's parts (a jumper colour, a band across the chest, a big motif, the
+    // thread colour), watch it knitted row by row onto you, and wear it. Her 13 finished jumpers are under Classics.
     "jumper-design"(stage) {
-      let pick = Number(month.design.jumper && month.design.jumper.sweater) || 2;
+      const K = A.KNIT;
+      const saved = month.design.jumper || null;
+      let tab = saved && saved.sweater && !A.isKnit(saved) ? "classic" : "knit";
+      let knit = A.isKnit(saved) ? { base: saved.base, band: saved.band || "", motif: saved.motif || "", thread: saved.thread || "cream" } : { base: 0, band: "zigzag", motif: "reindeer", thread: "cream" };
+      let classic = Number(saved && saved.sweater) || 2;
+      let busy = false;
+      const current = () => (tab === "knit" ? { ...knit } : { sweater: classic });
+      const p = myPerson();
+      const preview = (j, cls = "") => `<div class="xm-knit-stage${cls ? ` ${cls}` : ""}" data-knit-stage>
+          ${A.isKnit(j) ? A.knitHtml(j, "is-big") : `<span class="xm-knit is-big">${kimg(`sweater-${j.sweater}`, "", "xm-knit-base")}</span>`}
+          <svg class="xm-knit-face" viewBox="-42 -42 84 84" aria-hidden="true">${A.face(p, 0, 0, 40)}</svg>
+          <span class="xm-knit-needles" aria-hidden="true"><i></i><i></i></span><span class="xm-knit-yarn" aria-hidden="true"></span>
+          <span class="xm-knit-sparkle" aria-hidden="true">${"<i></i>".repeat(8)}</span></div>`;
+      const pick = (attr, value, on, label, art) => `<button type="button" class="xm-pick xm-knit-pick${on ? " is-on" : ""}" data-${attr}="${esc(value)}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${on}">${art}</button>`;
+      const none = (attr, on) => pick(attr, "", on, "None", `<span class="xm-knit-none">None</span>`);
       const draw = () => {
-        stage.innerHTML = `<div class="xm-make"><div class="xm-make-preview">${A.wearing(me(), "jumper-own", 0, { jumper: { sweater: pick } }, 200)}</div>
-          <div class="xm-make-controls xm-wide-controls"><div class="xm-extra-title">Pick your Christmas jumper</div>
-          <div class="xm-picks">${Array.from({ length: 13 }, (_, i) => i + 1).map((n) => `<button type="button" class="xm-pick${pick === n ? " is-on" : ""}" data-sweater="${n}" aria-label="Jumper ${n}">${kimg(`sweater-${n}`, "width:58px")}</button>`).join("")}</div>
-          <div class="xm-actions"><button type="button" class="btn btn-primary" data-save-jumper>Wear it</button></div>
-          <div class="xm-muted">The team sees it under your picture all month.</div></div></div>`;
+        const j = current();
+        const controls = tab === "knit" ? `
+            <div class="xm-extra-title">Jumper colour</div><div class="xm-picks">${K.bases.map(([, label], i) => pick("knit-base", i, knit.base === i, label, A.knitHtml({ base: i }))).join("")}</div>
+            <div class="xm-extra-title">Pattern band</div><div class="xm-picks">${none("knit-band", !knit.band)}${K.bands.map(([k, label]) => pick("knit-band", k, knit.band === k, label, A.knitHtml({ ...knit, band: k, motif: "" }))).join("")}</div>
+            <div class="xm-extra-title">Picture</div><div class="xm-picks">${none("knit-motif", !knit.motif)}${K.motifs.map(([k, label]) => pick("knit-motif", k, knit.motif === k, label, A.knitHtml({ ...knit, band: "", motif: k }))).join("")}</div>
+            <div class="xm-extra-title">Thread</div><div class="xm-picks">${K.threads.map(([k, label, hex]) => `<button type="button" class="xm-knit-thread${knit.thread === k ? " is-on" : ""}" data-knit-thread="${k}" title="${label}" aria-label="${label} thread" aria-pressed="${knit.thread === k}" style="--c:${hex}"></button>`).join("")}</div>`
+          : `<div class="xm-extra-title">Caro's classics</div><div class="xm-picks">${Array.from({ length: 13 }, (_, i) => i + 1).map((n) => pick("sweater", n, classic === n, `Jumper ${n}`, kimg(`sweater-${n}`, "width:58px"))).join("")}</div>`;
+        stage.innerHTML = `<div class="xm-make xm-knitter"><div class="xm-make-preview">${preview(j)}</div>
+          <div class="xm-make-controls xm-wide-controls">
+            <div class="xm-knit-tabs" role="tablist"><button type="button" role="tab" class="xm-pill${tab === "knit" ? " is-on" : ""}" aria-selected="${tab === "knit"}" data-knit-tab="knit">Knit your own</button><button type="button" role="tab" class="xm-pill${tab === "classic" ? " is-on" : ""}" aria-selected="${tab === "classic"}" data-knit-tab="classic">Classics</button></div>
+            ${controls}
+            <div class="xm-actions">${tab === "knit" ? '<button type="button" class="btn btn-ghost" data-knit-random>Surprise me</button>' : ""}<button type="button" class="btn btn-primary" data-save-jumper>${tab === "knit" ? "Knit it and wear it" : "Wear it"}</button></div>
+            <div class="xm-muted">The team sees it under your picture all month.</div></div></div>`;
       };
+      const refresh = () => { const box = stage.querySelector("[data-knit-stage]"); if (box) box.outerHTML = preview(current()); };
       draw();
       stage.onclick = async (e) => {
-        const b = e.target.closest("[data-sweater]");
-        if (b) { pick = Number(b.dataset.sweater); draw(); return; }
+        if (busy) return;
+        const t = e.target.closest("[data-knit-tab],[data-knit-base],[data-knit-band],[data-knit-motif],[data-knit-thread],[data-sweater]");
+        if (t) {
+          const d = t.dataset;
+          if (d.knitTab) tab = d.knitTab;
+          else if (d.knitBase !== undefined) knit.base = Number(d.knitBase);
+          else if (d.knitBand !== undefined) knit.band = d.knitBand;
+          else if (d.knitMotif !== undefined) knit.motif = d.knitMotif;
+          else if (d.knitThread) knit.thread = d.knitThread;
+          else if (d.sweater) classic = Number(d.sweater);
+          draw();
+          return;
+        }
+        if (e.target.closest("[data-knit-random]")) {
+          const any = (list) => list[Math.floor(Math.random() * list.length)][0];
+          knit = { base: Math.floor(Math.random() * K.bases.length), band: Math.random() < 0.8 ? any(K.bands) : "", motif: Math.random() < 0.85 ? any(K.motifs) : "", thread: any(K.threads) };
+          // a thread that shows up on the jumper
+          if ((knit.base === 3 && knit.thread === "cream") || (knit.base === 2 && knit.thread === "navy") || (knit.base === 0 && knit.thread === "red") || (knit.base === 1 && knit.thread === "green")) knit.thread = knit.base === 3 ? "red" : "cream";
+          draw();
+          return;
+        }
         if (e.target.closest("[data-save-jumper]")) {
+          busy = true;
+          const j = current();
           try {
-            take(await apiPost("buddy/advent/design", { jumper: { sweater: pick }, today: localDay() }));
+            const saving = apiPost("buddy/advent/design", { jumper: j, today: localDay() });
+            if (tab === "knit" && !reduced()) {
+              const box = stage.querySelector("[data-knit-stage]");
+              if (box) box.outerHTML = preview(j, "is-knitting");
+              await new Promise((r) => setTimeout(r, 3300));
+            }
+            take(await saving);
             take(await apiPost("buddy/advent/wear", { look: "jumper-own", today: localDay() }));
-            showToast("You're wearing your jumper. The team can see it");
-          } catch (err) { showToast(err.message, true); }
+            showToast(tab === "knit" ? "Knitted! You're wearing it, and the team can see it" : "You're wearing your jumper. The team can see it");
+          } catch (err) { showToast(err.message, true); refresh(); } finally { busy = false; }
         }
       };
     },
