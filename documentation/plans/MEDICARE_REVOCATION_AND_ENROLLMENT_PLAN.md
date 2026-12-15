@@ -1,7 +1,6 @@
 # Medicare revocation flag and enrollment badge — plan
 
-**Status.** Phase 1 built 2026-12-15, not live: `sql/063` not run, nothing loaded,
-Worker and frontend not deployed. Phase 2 not started.
+**Status.** Phase 1 built and its list loaded 2026-12-15 (`sql/063`); Worker not deployed yet. Phase 2 not started.
 **Author.** Caro (with Claude).
 
 Two free CMS datasets on data.cms.gov, loaded beside the existing CMS

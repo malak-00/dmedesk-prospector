@@ -68,7 +68,7 @@ Production write at Ben's request, after a dry run and a review of the pair list
 
 **Safety Status.** Production write with Ben's explicit approval. The records as they were before are saved outside the repo in `D:\dmedesk-prospector-backups\2026-12-15-restore-merged-groups`.
 
-## 2026-12-15 — Medicare-revoked flag built (phase 1; sql/063 written, not run)
+## 2026-12-15 — Medicare-revoked flag built and loaded (phase 1; Worker not deployed)
 
 **Author.** Caro (with Claude).
 
@@ -83,11 +83,13 @@ Production write at Ben's request, after a dry run and a review of the pair list
 
 **Checks.** Ingest tests 107 OK; Worker tests 460 OK. SQL run on a throwaway local PostgreSQL 18 with `sql/001` and `sql/019`: first load silent, additions, reinstatements, changed dates, alerts (claimed and not disconnected only), rerun, all four refusals, grants. Loader dry run against CMS: 8,620 rows, 7,377 providers, 128 without a valid NPI, 1,115 older revocations of the same NPI. Read-only check: 4 of our 1,535 revoked providers are still enrolled as DME suppliers. Not checked in a browser.
 
-**Database / System Result.** None: `sql/063` not run, nothing loaded, Worker not deployed. Until the table exists the app behaves as before.
+**Database / System Result.** Two tables and one function added, 7,377 rows loaded (see the update below). Worker not deployed, so searches and leads do not use them yet.
 
 **Safety Status.** Adds two tables and one function; nothing existing is altered. The apply deletes only rows of its own list that CMS dropped, with history kept, and refuses a list under 90% of the current one. No lead is released, regrouped or changed.
 
-**To go live.** 1) Run `sql/063` in the Supabase SQL editor. 2) `python -m nppes_ingest.revocations --apply --no-alerts`. 3) Deploy the Worker and push `docs/`. 4) Check by hand: a revoked NPI looked up in Prospect, the switch, a claimed lead with the tag. 5) Give admins the list of claimed leads already revoked (query at the end of `sql/063`).
+**Update 2026-12-15, live data.** The migration was written as `sql/062` and renumbered to `063` because `sql/062_restore_merged_groups.sql` landed the same day; Caro ran it in the Supabase SQL editor. First load, run `fa94f8e0-f539-4115-92f0-2c501fc85206` (`--apply --no-alerts`): 7,377 inserted, 0 alerts, staging empty. 1,535 are in `npi_records`; 191 are claimed leads, of which 72 are not disconnected (7 owners). Code pushed to `main` (`2e0e98e`); tests after the rebase: 108 ingest, 460 Worker, all OK. During the load and the checks, single reads took 3 to 36 seconds at random, on several tables; connecting to the host was fast. Cause not found.
+
+**Still to do.** Deploy the Worker, check by hand in the browser, and give admins the list of the 72 active claimed leads (query at the end of `sql/063`).
 
 ## 2026-12-14 — December 2026 NPPES + deactivation + CMS Medicare loaded; retry-safe staging
 

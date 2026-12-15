@@ -51,7 +51,7 @@ While [`architecture/`](../architecture/) documents the system as it currently r
 - **[`BD_MAIN_MIGRATION_PLAN.md`](BD_MAIN_MIGRATION_PLAN.md)** `[🟡 Staging Ready]`  
   Migration blueprint for ingesting historical BD Main lead archives through `sql/008_lead_import_staging.sql` and `scripts/lead-intake/upload_august.py`.
 
-- **[`MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md`](MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md)** `[Phase 1 built, not live]`
+- **[`MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md`](MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md)** `[Phase 1 loaded, Worker not deployed]`
   Flag suppliers whose Medicare billing was revoked and leave them out of searches (phase 1); enrollment badge (phase 2, not started).
 - **[`LEAD_OUTCOMES_PLAN.md`](LEAD_OUTCOMES_PLAN.md)** `[📝 Draft / RFC]`  
   Read-only `lead_outcomes` table fed from the BD MEETINGS tabs (Onboarded, Contract Sent, Dead, Disqualified): real conversion labels for lead chips, funnel checks, and later score calibration and prediction.
@@ -80,7 +80,7 @@ While [`architecture/`](../architecture/) documents the system as it currently r
 | [`NAME_CHANGE_OWNERSHIP_PLAN_DRAFT.md`](NAME_CHANGE_OWNERSHIP_PLAN_DRAFT.md) | Name change handling and successor entity links | **📝 Draft / RFC** |
 | [`MASTER_PLAN_NAME_HISTORY_ADDENDUM.md`](MASTER_PLAN_NAME_HISTORY_ADDENDUM.md) | Addendum to Master Plan for aliases and name history | **📝 Draft / RFC** |
 | [`UNIFIED_DISCONNECTED_AND_KEYWORD_EXEMPTION_TRACKING_PLAN.md`](UNIFIED_DISCONNECTED_AND_KEYWORD_EXEMPTION_TRACKING_PLAN.md) | Unified call-mode disconnected flow & keyword exemption tracking | **📋 Ready for Review** |
-| [`MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md`](MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md) | Medicare-revoked flag and enrollment badge | **Phase 1 built, not live** |
+| [`MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md`](MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md) | Medicare-revoked flag and enrollment badge | **Phase 1 loaded, Worker not deployed** |
 | [`LEAD_OUTCOMES_PLAN.md`](LEAD_OUTCOMES_PLAN.md) | BD MEETINGS outcomes as per-NPI conversion labels | **📝 Draft / RFC** |
 | [`ADVENT_CALENDAR_ART_LIST.md`](ADVENT_CALENDAR_ART_LIST.md) | Pictures still to paint for the December advent calendar | **🟡 In progress** |
 | [`UNCONFIRMED_SUGGESTIONS.md`](UNCONFIRMED_SUGGESTIONS.md) | Backlog of feature ideas and 2-way sheets sync concepts | **💡 Backlog** |
