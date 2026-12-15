@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-15 — Supabase egress 5 GB over: background refreshes cut (built, not deployed)
+## 2026-12-15 — Supabase egress 5 GB over: background refreshes cut (deployed)
 
 **Author.** Caro (with Claude).
 
@@ -19,6 +19,8 @@
 **Database / System Result.** None. Read-only measurements.
 
 **Safety Status.** No schema or data change. A teammate's change can take up to 5 minutes to show on an open Today or Admin screen, 90 seconds on Claimed.
+
+**Deployed 2026-12-15.** Pushed to `main` as `5a88a81`; Worker version `8764230f-250d-49ae-9c9e-6b600fc7e168`. Tabs already open keep the 30-second refresh until they are reloaded. The effect has not been measured yet: compare daily egress on the Supabase usage page before and after this date.
 
 ## 2026-12-15 — Merged 23 same-name duplicate pairs after the December NPPES import (script, production)
 
