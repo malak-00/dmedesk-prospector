@@ -1,5 +1,25 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-15 — Supabase egress 5 GB over: background refreshes cut (built, not deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** The Supabase project is over its monthly egress allowance by 5 GB. Find the likely cause and reduce it.
+
+**Actions Completed.**
+
+- Measured response sizes read-only with small samples. The Supabase usage page was not available here, so the split by source is an estimate, not a reading.
+- Likely main cause: Today read every column of all of a rep's leads every 30 seconds, including while the browser tab was in the background. A lead is about 234 bytes gzipped (1,261 plain). For 1,859 leads that is about 435 KB per refresh, about 52 MB per hour the tab stays open. Three reps hold 1,859, 1,599 and 956 active leads. Claimed and Admin also refreshed every 30 seconds in the background.
+- `docs/app.js`, `docs/today.js`: nothing on those three screens refreshes while the tab is hidden; coming back refreshes at once if one was missed. Today and Admin every 5 minutes, Claimed every 90 seconds (all were 30 seconds). Refreshes after a rep's own change are unchanged.
+- `worker/src/repos/leadsRepo.js`: Today selects only the columns `toLeadDTO` reads (154 bytes per lead gzipped, 34% less). `worker/test/leadColumns.test.js` fails if the two lists drift apart.
+- Estimate for the same rep with the tab in view: about 52 MB to about 3.4 MB per hour.
+
+**Checks.** Worker tests 461 OK; `node --check` on both scripts. Not checked in a browser.
+
+**Database / System Result.** None. Read-only measurements.
+
+**Safety Status.** No schema or data change. A teammate's change can take up to 5 minutes to show on an open Today or Admin screen, 90 seconds on Claimed.
+
 ## 2026-12-15 — Merged 23 same-name duplicate pairs after the December NPPES import (script, production)
 
 ### Objective
@@ -68,7 +88,7 @@ Production write at Ben's request, after a dry run and a review of the pair list
 
 **Safety Status.** Production write with Ben's explicit approval. The records as they were before are saved outside the repo in `D:\dmedesk-prospector-backups\2026-12-15-restore-merged-groups`.
 
-## 2026-12-15 — Medicare-revoked flag built and loaded (phase 1; Worker not deployed)
+## 2026-12-15 — Medicare-revoked flag built, loaded and deployed (phase 1)
 
 **Author.** Caro (with Claude).
 
@@ -83,13 +103,15 @@ Production write at Ben's request, after a dry run and a review of the pair list
 
 **Checks.** Ingest tests 107 OK; Worker tests 460 OK. SQL run on a throwaway local PostgreSQL 18 with `sql/001` and `sql/019`: first load silent, additions, reinstatements, changed dates, alerts (claimed and not disconnected only), rerun, all four refusals, grants. Loader dry run against CMS: 8,620 rows, 7,377 providers, 128 without a valid NPI, 1,115 older revocations of the same NPI. Read-only check: 4 of our 1,535 revoked providers are still enrolled as DME suppliers. Not checked in a browser.
 
-**Database / System Result.** Two tables and one function added, 7,377 rows loaded (see the update below). Worker not deployed, so searches and leads do not use them yet.
+**Database / System Result.** Two tables and one function added, 7,377 rows loaded and the Worker deployed (see the updates below).
 
 **Safety Status.** Adds two tables and one function; nothing existing is altered. The apply deletes only rows of its own list that CMS dropped, with history kept, and refuses a list under 90% of the current one. No lead is released, regrouped or changed.
 
 **Update 2026-12-15, live data.** The migration was written as `sql/062` and renumbered to `063` because `sql/062_restore_merged_groups.sql` landed the same day; Caro ran it in the Supabase SQL editor. First load, run `fa94f8e0-f539-4115-92f0-2c501fc85206` (`--apply --no-alerts`): 7,377 inserted, 0 alerts, staging empty. 1,535 are in `npi_records`; 191 are claimed leads, of which 72 are not disconnected (7 owners). Code pushed to `main` (`2e0e98e`); tests after the rebase: 108 ingest, 460 Worker, all OK. During the load and the checks, single reads took 3 to 36 seconds at random, on several tables; connecting to the host was fast. Cause not found.
 
-**Still to do.** Deploy the Worker, check by hand in the browser, and give admins the list of the 72 active claimed leads (query at the end of `sql/063`).
+**Deployed 2026-12-15.** Worker version `8029333b-1734-44f5-af81-262dadef4add`, from `main` at `01b47bb`. This also carries Ben's "Add a teammate's keywords" Worker code if it was not live before.
+
+**Still to do.** Check by hand in the browser, and give admins the list of the 72 active claimed leads (query at the end of `sql/063`).
 
 ## 2026-12-14 — December 2026 NPPES + deactivation + CMS Medicare loaded; retry-safe staging
 

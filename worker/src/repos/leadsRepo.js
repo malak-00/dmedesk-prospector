@@ -174,13 +174,13 @@ export async function getKnownStatuses(supabase) {
 const CLAIMED_LEADS_PAGE_SIZE = 1000;
 const MAX_CLAIMED_LEADS_PAGES = 200; // 200k+ rows even at a pessimistic 1k/page cap -- a real safety net, not an expected ceiling
 
-async function fetchAllClaimedRows(supabase, matchColumn, matchValue) {
+async function fetchAllClaimedRows(supabase, matchColumn, matchValue, columns = "*") {
   const rows = [];
   let offset = 0;
   for (let page = 0; page < MAX_CLAIMED_LEADS_PAGES; page++) {
     const { data, error } = await supabase
       .from("leads")
-      .select("*")
+      .select(columns)
       .eq(matchColumn, matchValue)
       .eq("is_disconnected", false)
       .order("status_updated_at", { ascending: false, nullsFirst: false })
@@ -1224,9 +1224,22 @@ async function attachEnumerationDates(supabase, leads) {
   }
 }
 
+// Exactly the columns toLeadDTO reads. Today loads every lead of the rep each time, and the ids and
+// bookkeeping columns it never shows were a third of the traffic out of the database.
+export const LEAD_DTO_COLUMNS = [
+  "npi", "company_name", "address_line1", "city", "state", "postal_code", "specialty", "website", "email",
+  "contact_name", "contact_title", "contact_role", "contact_source", "additional_contacts_found", "contact_phone",
+  "phone", "rating", "data_sources", "medicare_claims", "medicare_beneficiaries", "medicare_payment",
+  "nppes_last_updated", "claimed_at", "status", "status_updated_at", "notes", "reminder_at", "meeting_at",
+  "meeting_duration_min", "meeting_remind_before_min", "meeting_email", "meeting_opener_notes",
+].join(",");
+
 // The Today screen, built here from all of the rep's leads and sent as just the lists it shows.
 export async function getTodayView(supabase, session, opts) {
-  const [rows, taps] = await Promise.all([fetchAllClaimedRows(supabase, "claimed_by", session.id), getRecentTaps(supabase, session.id)]);
+  const [rows, taps] = await Promise.all([
+    fetchAllClaimedRows(supabase, "claimed_by", session.id, LEAD_DTO_COLUMNS),
+    getRecentTaps(supabase, session.id),
+  ]);
   const leads = rows.map((row) => toLeadDTO(row, session.displayName));
   const view = buildTodayView(leads, { ...opts, me: session.displayName, taps });
   // Only the leads the screen shows, so call mode started from Today carries the Medicare-revoked flag too.

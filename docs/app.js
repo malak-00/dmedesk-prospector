@@ -1508,7 +1508,17 @@ function closeAdminUserLeads() {
 // either tab now re-fetches unconditionally, and a light interval keeps
 // it current even while just sitting on the tab, without needing a real
 // realtime/websocket subscription.
-const AUTO_REFRESH_INTERVAL_MS = 30000;
+//
+// Every refresh is read from the database and counts against its monthly egress
+// allowance, so these are minutes, not seconds, and nothing refreshes while the
+// browser tab is in the background (see refreshOnReturn).
+const CLAIMED_REFRESH_MS = 90 * 1000; // under STALE_AFTER_MS, so the "refresh" nudge stays away
+const SLOW_REFRESH_MS = 5 * 60 * 1000; // Today and Admin, which read every lead each time
+
+// Back on the tab after it was in the background: catch up at once if a refresh was missed.
+function refreshOnReturn(isDue, run) {
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && isDue()) run(); });
+}
 
 function stopClaimedAutoRefresh() {
   if (state.claimedRefreshInterval) {
@@ -1629,18 +1639,22 @@ function switchView(view) {
     // The interval (not this initial load) skips refreshing while focus is
     // inside the table or a row is checked -- claimedBody has
     // live-editable notes/status inputs, and wiping an in-progress edit
-    // or a pending bulk-action selection out from under someone every 30s
+    // or a pending bulk-action selection out from under someone every time
     // would be worse than the staleness this is fixing.
-    state.claimedRefreshInterval = setInterval(() => {
-      if (els.claimedBody.contains(document.activeElement)) return;
-      if (state.claimedSelected.size > 0) return;
-      loadClaimedLeads(true);
-    }, AUTO_REFRESH_INTERVAL_MS);
+    state.claimedRefreshInterval = setInterval(autoRefreshClaimed, CLAIMED_REFRESH_MS);
   } else if (view === "admin") {
     loadAdminOverview();
-    state.adminRefreshInterval = setInterval(() => loadAdminOverview(true), AUTO_REFRESH_INTERVAL_MS);
+    state.adminRefreshInterval = setInterval(() => { if (!document.hidden) loadAdminOverview(true); }, SLOW_REFRESH_MS);
   }
 }
+
+function autoRefreshClaimed() {
+  if (document.hidden) return;
+  if (els.claimedBody.contains(document.activeElement)) return;
+  if (state.claimedSelected.size > 0) return;
+  loadClaimedLeads(true);
+}
+refreshOnReturn(() => state.view === "claimed" && Date.now() - (state.claimedLoadedAt || 0) >= CLAIMED_REFRESH_MS, autoRefreshClaimed);
 
 /* ---------- UI helpers ---------- */
 

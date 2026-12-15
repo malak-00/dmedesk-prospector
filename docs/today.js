@@ -20,6 +20,7 @@
   ];
 
   let refreshTimer = null;
+  let loadedAt = 0; // when the lists last arrived
   let loadFailed = false;
   let outcomeOverlay = null;
   const outcome = { npi: "", kind: "", status: "", days: null, busy: false };
@@ -429,6 +430,7 @@
       const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       const [v, fu] = await Promise.all([apiGet("leads/today", todayQuery()), apiGet("leads/follow-ups", { today: day }).catch(() => ({ items: [] }))]);
       view = v;
+      loadedAt = Date.now();
       followUps = (fu && fu.items) || [];
       loadFailed = false;
       window.dmeBuddy?.onToday(view, dailyGoal());
@@ -655,12 +657,15 @@
 
   function startTimer() {
     stopTimer();
-    refreshTimer = setInterval(() => {
-      const drawerOpen = document.documentElement.classList.contains("call-open");
-      if (state.view !== "today" || drawerOpen || (outcomeOverlay && !outcomeOverlay.hidden)) return;
-      refresh();
-    }, AUTO_REFRESH_INTERVAL_MS);
+    refreshTimer = setInterval(autoRefresh, SLOW_REFRESH_MS);
   }
+
+  function autoRefresh() {
+    const drawerOpen = document.documentElement.classList.contains("call-open");
+    if (document.hidden || state.view !== "today" || drawerOpen || (outcomeOverlay && !outcomeOverlay.hidden)) return;
+    refresh();
+  }
+  refreshOnReturn(() => state.view === "today" && Boolean(view) && Date.now() - loadedAt >= SLOW_REFRESH_MS, autoRefresh);
 
   panel?.addEventListener("click", onPanelClick);
 
