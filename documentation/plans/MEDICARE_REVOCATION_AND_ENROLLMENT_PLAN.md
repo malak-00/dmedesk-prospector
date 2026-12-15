@@ -1,6 +1,7 @@
 # Medicare revocation flag and enrollment badge — plan
 
-**Status.** Draft for review, 2026-12-14. Nothing built yet.
+**Status.** Phase 1 built 2026-12-15, not live: `sql/063` not run, nothing loaded,
+Worker and frontend not deployed. Phase 2 not started.
 **Author.** Caro (with Claude).
 
 Two free CMS datasets on data.cms.gov, loaded beside the existing CMS
@@ -36,9 +37,35 @@ Measured read-only against production on 2026-12-14:
   a different NPI, `MULTIPLE_NPI_FLAG`), so "not enrolled" must not be shown
   as fact until phase 2's sample check is done.
 
-## Phase 1 — Revoked-by-Medicare flag (build first)
+## Phase 1 — Revoked-by-Medicare flag (built 2026-12-15)
 
-### Database — `sql/062_medicare_revocations.sql` (reviewed, run manually)
+### As built, where it differs from the text below
+
+- **Hiding happens in the Worker, not in SQL.** `search_providers_v2` and
+  `provider_filter_sql` are untouched. A search bookmark counts rows, so removing
+  rows in the query would have moved every rep's saved position, and the filter
+  would have switched default searches to the one-query path. `companyService`
+  passes over revoked NPIs as it does claimed ones and reports `excludedAsRevoked`.
+  The "leads available" counts therefore still include revoked suppliers until a
+  search has passed them.
+- **The switch is "Include Medicare-revoked", off by default** (`showRevoked`), the
+  same default as planned; every other pill there is off by default too, and the
+  form's reset relies on it. NPI, phone and name lookups always show the supplier.
+- **Alerts use `event_type = 'provider_data_changed'`** with
+  `source = 'medicare_revocations'`, and **runs use `source = 'medicare'`** with
+  `metadata.run_type = 'medicare-revocations'`: the CHECK constraints in `sql/001`
+  allow nothing else, and this avoids dropping them.
+- The first load never alerts, enforced in the database as well as by `--no-alerts`.
+- The red tag also shows on claimed leads, in call mode and in the call brief.
+- The whole list is kept, not just NPIs in `npi_records`, so later additions are flagged.
+
+Checked 2026-12-15 against the CMS enrollment file: of the 1,535 revoked providers
+in `npi_records`, 4 are still enrolled as a DME supplier (3 of 1,058 revoked as DME,
+1 of 477 revoked under another type), so hiding by default loses almost nothing.
+
+### Original plan
+
+### Database — `sql/063_medicare_revocations.sql` (reviewed, run manually)
 
 - `public.medicare_revocations` — one row per NPI (keep the latest revocation
   when an NPI has several): `npi text primary key`, `enrollment_id`,
@@ -101,7 +128,12 @@ and look them up by name/state in the full enrollment file. Decide from the
 result whether the badge can say "Not Medicare-enrolled" or only shows the
 positive case.
 
-### Database — `sql/063_medicare_enrollment.sql`
+**Note 2026-12-15.** An "Enrolled" chip already exists since 2026-10-27: it asks CMS's
+enrollment file live, one NPI at a time, when a card opens
+(`worker/src/services/productMix.js`), and already says "Not in Medicare's enrollment
+file". Phase 2 would add search filters and speed, not the badge itself.
+
+### Database — `sql/064_medicare_enrollment.sql`
 
 - `public.medicare_enrollment` — `npi`, `enrollment_id`, `provider_type_code`,
   `provider_type`, `state`, `multiple_npi bool`, `refresh_run_id`; primary key
@@ -137,6 +169,6 @@ wording only if the sample check supports it.
 
 ## Open questions
 
-- Hide revoked providers from search by default, or only badge them?
-- Should a newly revoked claimed lead go to the rep, the admin, or both?
+- ~~Hide revoked providers from search by default, or only badge them?~~ Hidden by default, with a switch.
+- ~~Should a newly revoked claimed lead go to the rep, the admin, or both?~~ Both: red tag for the rep, review queue for admins.
 - Phase 2 wording, after the sample check.

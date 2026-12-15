@@ -112,6 +112,8 @@
     add("Trend", trendText(input.trend));
     const why = root.dmeWhyCall || (typeof require === "function" ? require("./whycall.js") : null);
     if (why) {
+      const revoked = why.revokedItem(c.medicareRevocation, now);
+      if (revoked) add("Medicare status", `${revoked.text}. ${revoked.title}`);
       const enrolled = why.describeEnrollment(input.enrollment);
       if (enrolled) add("Enrolled", enrolled.text);
     }

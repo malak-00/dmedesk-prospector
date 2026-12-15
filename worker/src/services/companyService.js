@@ -30,6 +30,7 @@ import { attachCallRecords } from "../repos/callLogRepo.js";
 import * as leadsRepo from "../repos/leadsRepo.js";
 import * as searchProgressRepo from "../repos/searchProgressRepo.js";
 import * as leadShownRepo from "../repos/leadShownRepo.js";
+import { revocationsAmong } from "../repos/revocationsRepo.js";
 import * as ProviderSource from "./providerSource.js";
 import * as taxonomiesRepo from "../repos/taxonomiesRepo.js";
 import { isLookup, usesAdvancedSearch } from "../lib/searchFilters.js";
@@ -355,6 +356,12 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
   const fresh = [];
   let totalScanned = 0;
   let excludedAsClaimed = 0;
+  // Suppliers whose Medicare billing was revoked (sql/063) are passed over like claimed ones, unless the rep asked
+  // to see them or is looking up one business. Done here rather than in the query so every saved position, which
+  // counts rows, still points at the same place.
+  const hideRevoked = !criteria.showRevoked && !isLookup(criteria);
+  const revocations = new Map();
+  let excludedAsRevoked = 0;
   const seenNpis = {};
   (criteria.excludeNpis || []).forEach((npi) => (seenNpis[String(npi)] = true));
   // Shown to this rep by any other search (sql/059 lead_shown): skipped, but not
@@ -466,6 +473,7 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
       }
     }
     const ownedThisRound = await getOwnedGroupNpisAmongSafe(supabase, userId, unclaimedProviders);
+    (await revocationsAmong(supabase, unclaimedProviders.map((p) => p.npi))).forEach((value, npi) => revocations.set(npi, value));
 
     for (const pr of pageResults) {
       if (acceptedCount() >= desiredLimit) break;
@@ -505,6 +513,8 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
           const isClaimed = provider.npi && (claimedThisRound.has(String(provider.npi)) || ownedThisRound.has(String(provider.npi)));
           if (isClaimed) {
             excludedAsClaimed++;
+          } else if (hideRevoked && revocations.has(String(provider.npi))) {
+            excludedAsRevoked++;
           } else {
             fresh.push(provider);
             if (mergeBranches) merger.add(fromNppesProvider(provider));
@@ -530,10 +540,14 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
     }
   }
 
+  const companies = mergeBranches ? merger.list() : fresh.map(fromNppesProvider);
   return {
-    companies: mergeBranches ? merger.list() : fresh.map(fromNppesProvider),
+    companies: companies.map((company) => (revocations.has(String(company.npi))
+      ? Object.assign({}, company, { medicareRevocation: revocations.get(String(company.npi)) })
+      : company)),
     totalScanned,
     excludedAsClaimed,
+    excludedAsRevoked,
     variantSkips,
     hitScanBudget,
     allVariantsExhausted: variantExhausted.every(Boolean),
@@ -630,6 +644,7 @@ export async function searchCompanies(config, supabase, criteria = {}, options =
     count: companies.length,
     scannedFromRegistry: totalScanned,
     excludedAsClaimed,
+    excludedAsRevoked: fetchResult.excludedAsRevoked,
     // Done only when every query has run out of rows. (Counting the leads shown
     // would call a search finished whenever a filter trimmed a page.)
     exhaustedRegistry: fetchResult.allVariantsExhausted && !fetchResult.hitScanBudget,

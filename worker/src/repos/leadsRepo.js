@@ -5,6 +5,7 @@
 // MIGRATION_TO_VERCEL_SUPABASE.md's schema notes for why.
 import { createCompany } from "../lib/companyModel.js";
 import { enumerationDatesFor } from "./enumerationRepo.js";
+import { revocationsAmong } from "./revocationsRepo.js";
 import { classifyRole } from "../lib/roleClassifier.js";
 import { findUserByUsernameExact } from "../lib/users.js";
 import { normalizeMeetingInput } from "../lib/meetings.js";
@@ -278,14 +279,16 @@ async function attachProviderChanges(supabase, leads, ownerId) {
   }
   if (!data || data.length === 0) return leads;
 
-  const byNpi = new Map(data.map((row) => [String(row.npi), row]));
+  // A lead can have more than one open alert (a registry change and a Medicare revocation, say): show them all.
+  const byNpi = new Map();
+  data.forEach((row) => byNpi.set(String(row.npi), [...(byNpi.get(String(row.npi)) || []), row]));
   leads.forEach((lead) => {
-    const row = byNpi.get(String(lead.npi));
-    if (!row) return;
+    const rows = byNpi.get(String(lead.npi));
+    if (!rows) return;
     lead.providerChange = {
-      changedAt: row.created_at || "",
-      groupReview: row.group_review === true,
-      fields: (row.changes || []).map((change) => change.field),
+      changedAt: rows.map((row) => row.created_at || "").sort().pop(),
+      groupReview: rows.some((row) => row.group_review === true),
+      fields: [...new Set(rows.flatMap((row) => (row.changes || []).map((change) => change.field)))],
     };
   });
   return leads;
@@ -1177,6 +1180,7 @@ async function listClaimedPageGrouped(supabase, session, params) {
   });
   await attachProviderChanges(supabase, leads, session.id);
   await attachEnumerationDates(supabase, leads);
+  await attachRevocations(supabase, leads);
   return {
     leads, total: keys.length, page: pageNumber, pageSize: params.pageSize,
     pages: Math.max(1, pages.length), groups, grouped: true, counts, statuses,
@@ -1199,8 +1203,15 @@ export async function listClaimedPage(supabase, session, params) {
   await attachGroupBranches(supabase, rows, leads, session.id);
   await attachProviderChanges(supabase, leads, session.id);
   await attachEnumerationDates(supabase, leads);
+  await attachRevocations(supabase, leads);
   const total = count ?? leads.length;
   return { leads, total, page: params.page, pageSize: params.pageSize, pages: Math.max(1, Math.ceil(total / params.pageSize)), counts, statuses };
+}
+
+// Leads whose Medicare billing CMS has revoked (sql/063), for the red badge. Nothing is attached without sql/063.
+async function attachRevocations(supabase, leads) {
+  const found = await revocationsAmong(supabase, leads.map((l) => l.npi));
+  leads.forEach((l) => { if (found.has(String(l.npi))) l.medicareRevocation = found.get(String(l.npi)); });
 }
 
 // When each claimed lead got its NPI (for the New / Established badge). Best-effort.
@@ -1217,7 +1228,11 @@ async function attachEnumerationDates(supabase, leads) {
 export async function getTodayView(supabase, session, opts) {
   const [rows, taps] = await Promise.all([fetchAllClaimedRows(supabase, "claimed_by", session.id), getRecentTaps(supabase, session.id)]);
   const leads = rows.map((row) => toLeadDTO(row, session.displayName));
-  return buildTodayView(leads, { ...opts, me: session.displayName, taps });
+  const view = buildTodayView(leads, { ...opts, me: session.displayName, taps });
+  // Only the leads the screen shows, so call mode started from Today carries the Medicare-revoked flag too.
+  const shown = Object.values(view).flatMap((v) => (Array.isArray(v) ? v : (v && v.items) || [])).filter((l) => l && l.npi);
+  await attachRevocations(supabase, shown);
+  return view;
 }
 
 // Just enough to notify about: callbacks that are due and meetings starting soon.

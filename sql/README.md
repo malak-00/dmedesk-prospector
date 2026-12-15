@@ -53,6 +53,7 @@ Required manual sequence:
 059_lead_shown.sql               (one "already shown" list per rep: lead_shown table, backfilled from search_progress; per-rep "left for you")
 060_clear_applied_staging.sql    (frees NPPES staging rows of applied runs; then run: select public.clear_applied_nppes_staging();)
 061_clear_applied_medicare_staging.sql (same cleanup also frees medicare_refresh_staging; run after 060, then the same select)
+063_medicare_revocations.sql     (suppliers whose Medicare billing was revoked: list, staging table, apply function; two new tables, nothing existing touched)
 ```
 
 **Outstanding: `017` and `018`.** The bundle described next always holds
@@ -132,6 +133,7 @@ in `003`); save their output with the run.
 | `059_lead_shown.sql` | Creates `lead_shown (user_id, npi, first_shown_at)`, RLS on, backfilled from every `search_progress.seen_npis` (~110k rows, ~15 MB); adds `lead_shown_among`, `record_leads_shown`, `search_insights_for_user`. Nothing existing changed; rerun-safe | **Run 2026-12-02 by the user; 111,132 rows backfilled** |
 | `060_clear_applied_staging.sql` | Adds `clear_applied_nppes_staging()`: TRUNCATEs `nppes_refresh_staging` when every row belongs to an `applied` run, otherwise deletes only applied runs' rows. The loader calls it after each apply. Then run `select public.clear_applied_nppes_staging();` once | **Run 2026-12-02 by the user; NPPES staging now empty** |
 | `061_clear_applied_medicare_staging.sql` | Replaces `clear_applied_nppes_staging()` so it applies the same rule to `medicare_refresh_staging` (truncate when every row belongs to an applied run, else delete only applied runs' rows). Same name and grants; the Medicare loader now calls it too. Then run `select public.clear_applied_nppes_staging();` once | **Run 2026-12-02 by the user; Medicare staging now empty** |
+| `063_medicare_revocations.sql` | Creates `medicare_revocations` (one row per NPI) and `medicare_revocation_staging`, RLS on, no grants to anon/authenticated; adds `apply_medicare_revocations(run, alerts)`. Nothing existing changed; rerun-safe | **Not yet run. Until it is, nobody is flagged and nothing is hidden. Tested on a local PostgreSQL 18 on 2026-12-15** |
 
 ## Notes on individual files
 

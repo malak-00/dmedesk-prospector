@@ -70,6 +70,7 @@ stops for a YES before anything is written:
 # the release date is read from the file name (override with -ReleaseDate 2026-10-11)
 # add -ExpectRows <last release's row count> to refuse a truncated file
 # add -DeactivationFile "<path>\NPPES_Deactivated_NPI_Report.csv" to load that file too
+# add -Revocations to refresh the Medicare revoked-supplier list as well (needs sql/063)
 # add -DeleteExtracted to remove the extracted ~11 GB CSV at the end
 # add -Python "C:\full\path\python.exe" if python is not on PATH
 ```
@@ -198,6 +199,27 @@ are now in `npi_records` but weren't loaded before — so run it **after** the
 NPPES refresh each month, and suppliers for newly added providers get their
 Medicare data. Install `sql/012_medicare_refresh.sql` first.
 
+### Medicare revoked suppliers
+
+```powershell
+python -m nppes_ingest.revocations --dry-run              # read + validate, writes nothing
+python -m nppes_ingest.revocations --apply --no-alerts    # the first load
+python -m nppes_ingest.revocations --apply                # every month after that
+```
+
+Reads CMS's "Revoked Medicare Providers and Suppliers" list (about 8,600 rows,
+updated monthly, no file to download) into `medicare_revocation_staging`, then
+`apply_medicare_revocations()` makes `medicare_revocations` match it: new NPIs
+added, changed ones updated, and NPIs CMS dropped removed (reinstated). Each
+change to a provider we hold is kept in `provider_field_history`
+(`medicare_revoked`). An NPI listed more than once keeps its latest revocation.
+
+A claimed lead that is newly on the list gets an alert in Admin > Provider
+changes. The first load never alerts. The run stops when fewer rows arrive than
+CMS reports, and the database refuses a list under 90% of the current one.
+`monthly_refresh.ps1 -Revocations` runs it with the rest, or alone. Install
+`sql/063_medicare_revocations.sql` first.
+
 ### What happens to claimed leads
 
 Applying a release updates `npi_records` and records every changed field in
@@ -319,6 +341,7 @@ nppes_ingest/
   ingest.py          streaming stage into refresh_runs/staging
   apply.py           drives the batched SQL apply
   medicare.py        CMS DMEPOS by-Supplier loader (python -m nppes_ingest.medicare)
+  revocations.py     CMS revoked-supplier loader (python -m nppes_ingest.revocations)
   mapping.py         NPPES headers -> staging columns
   normalize.py       canonical values (phone, name, dates, postal)
   supabase_rest.py   minimal PostgREST client (stdlib only)
@@ -329,5 +352,6 @@ nppes_ingest/
 tests/
   test_ingest.py     ingest/apply suite
   test_medicare.py   Medicare loader suite
+  test_revocations.py  Revoked-supplier loader suite
   fixtures/          small NPPES-shaped CSVs
 ```

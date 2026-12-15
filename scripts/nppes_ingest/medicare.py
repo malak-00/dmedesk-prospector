@@ -94,8 +94,8 @@ def parse_number(value: Any) -> float | None:
         return None
 
 
-def discover_latest_dataset(fetch_json: FetchJson) -> tuple[str, str] | None:
-    """Newest data-API version of the DMEPOS by-Supplier dataset in the CMS catalog.
+def discover_latest_dataset(fetch_json: FetchJson, title: str = DATASET_TITLE) -> tuple[str, str] | None:
+    """Newest data-API version of a dataset (by default DMEPOS by Supplier) in the CMS catalog.
 
     Returns (dataset_id, label) or None if the catalog can't be read or the
     dataset isn't found; the caller falls back to a known version.
@@ -107,7 +107,7 @@ def discover_latest_dataset(fetch_json: FetchJson) -> tuple[str, str] | None:
     best: tuple[int, bool, str, str] | None = None
     for dataset in (catalog or {}).get("dataset", []) or []:
         # Since 2026 each year is its own catalog entry titled "<title> : <date>".
-        if str(dataset.get("title", "")).split(" : ")[0].strip().lower() != DATASET_TITLE.lower():
+        if str(dataset.get("title", "")).split(" : ")[0].strip().lower() != title.lower():
             continue
         for dist in dataset.get("distribution", []) or []:
             url = str(dist.get("accessURL") or dist.get("downloadURL") or "")

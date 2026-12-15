@@ -30,6 +30,49 @@
     return { key: "medicare", tone, label: "Medicare", text: `${money(pay)} paid · ${claims}${medicare.totalBeneficiaries != null ? ` · ${Number(medicare.totalBeneficiaries).toLocaleString()} patients` : ""}`, title: `${tier}: $${Math.round(pay).toLocaleString()} paid by Medicare` };
   }
 
+  // CMS's reason codes (42 CFR 424.535(a)) in plain words. A revocation can carry several, joined by ";".
+  const REVOKED_REASONS = {
+    1: "didn't meet Medicare's supplier or enrollment standards",
+    2: "excluded from a federal health program, or other conduct",
+    3: "a felony conviction",
+    4: "false or misleading information on the application",
+    5: "failed an on-site review",
+    8: "abuse of billing privileges",
+    9: "didn't report a change to Medicare",
+    10: "didn't keep or hand over required records",
+    12: "terminated by Medicaid or another federal program",
+    13: "lost the authority to prescribe",
+    14: "improper prescribing",
+    17: "a debt sent to the Treasury for collection",
+    18: "already revoked under another name or number",
+    19: "ties to a provider CMS considers a risk",
+    22: "patient harm",
+    23: "didn't meet provider and supplier standards",
+  };
+
+  function revokedReasons(raw) {
+    const out = String(raw || "").split(";").map((part) => part.trim()).filter(Boolean).map((part) => {
+      const code = /^424\.535\(a\)\((\d+)\)/i.exec(part);
+      if (code && code[1] === "1" && /licen/i.test(part)) return "not properly licensed";
+      return (code && REVOKED_REASONS[code[1]]) || part.replace(/^[\d.]+(\([^)]*\))*\s*/, "") || part;
+    });
+    return [...new Set(out)].join("; ");
+  }
+
+  // Medicare took away this supplier's right to bill (CMS's monthly revoked list). First on the card: it changes the call.
+  function revokedItem(r, now) {
+    if (!r) return null;
+    const bar = Date.parse(r.barExpiresOn);
+    const until = Number.isNaN(bar) ? "" : bar > (now != null ? now : Date.now()) ? ` · can re-enroll ${dayText(r.barExpiresOn)}` : ` · could re-enroll since ${dayText(r.barExpiresOn)}`;
+    const reasons = revokedReasons(r.reason);
+    const as = [r.providerType, r.state].filter(Boolean).join(", ");
+    return {
+      key: "revoked", tone: "alert", label: "Medicare status",
+      text: `Revoked${r.revokedOn ? ` ${dayText(r.revokedOn)}` : ""}${until}`,
+      title: `On CMS's list of suppliers whose Medicare billing privileges were revoked${reasons ? `. Reason: ${reasons}` : ""}${as ? `. Enrollment: ${as}` : ""}`,
+    };
+  }
+
   function entityItem(isOrganization) {
     if (isOrganization === true) return { key: "entity", tone: "high", label: "Type", text: "Company (NPI-2)", title: "Registered as an organization" };
     if (isOrganization === false) {
@@ -84,7 +127,7 @@
   function buildWhyCall(company, opts = {}) {
     const now = opts.now != null ? opts.now : Date.now();
     const c = company || {};
-    const items = [medicareItem(c.medicare), entityItem(c.isOrganization), freshnessItem(c.lastUpdated, now), ageItem(c.enumerationDate, now), pickupItem(c.pickup)].filter(Boolean);
+    const items = [revokedItem(c.medicareRevocation, now), medicareItem(c.medicare), entityItem(c.isOrganization), freshnessItem(c.lastUpdated, now), ageItem(c.enumerationDate, now), pickupItem(c.pickup)].filter(Boolean);
     const prior = opts.priorLine ? { text: opts.priorLine, note: opts.priorNote || "" } : null;
     return { items, prior };
   }
@@ -187,7 +230,7 @@
     return out;
   }
 
-  const api = { buildWhyCall, describeMix, describeTrend, describeTraits, describeEnrollment, describeShifts, describeTouch, describeStatePattern, money };
+  const api = { buildWhyCall, describeMix, describeTrend, describeTraits, describeEnrollment, describeShifts, describeTouch, describeStatePattern, revokedItem, money };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.dmeWhyCall = api;
 
@@ -195,6 +238,12 @@
   if (typeof document === "undefined" || !root.dmeHooks) return;
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+  // The red tag beside a company name in the Prospect and Claimed lists.
+  root.dmeHooks.revokedBadge = (revocation) => {
+    const it = revokedItem(revocation);
+    return it ? ` <span class="revoked-badge" title="${esc(`${it.text}. ${it.title}`)}">Medicare revoked</span>` : "";
+  };
 
   // opts.compact: the narrow call panel (no category list, no top items).
   root.dmeHooks.whyCallBlock = (company, opts) => {
@@ -221,7 +270,7 @@
   // join it when the CMS answer arrives. Everything else lives under "More about this lead".
   root.dmeHooks.whyCallSnapshot = (company, opts) => {
     const { items, prior } = buildWhyCall(company, opts);
-    const chips = items.filter((i) => i.key === "medicare" || i.key === "pickup" || (i.key === "age" && i.tone === "high"));
+    const chips = items.filter((i) => i.key === "revoked" || i.key === "medicare" || i.key === "pickup" || (i.key === "age" && i.tone === "high"));
     if (prior) chips.push({ tone: "mid", label: "Before", text: "Contacted before", title: prior.text });
     return `<div class="cm-snap" aria-label="Lead snapshot">${chips.map((it) =>
       `<span class="why-chip why-${it.tone}" title="${esc(it.title)}"><span class="why-label">${esc(it.label)}</span>${esc(it.text)}</span>`).join("")}<span class="why-snap" data-snap-npi="${esc(company && company.npi)}"></span>${(opts && opts.extraHtml) || ""}</div>`;

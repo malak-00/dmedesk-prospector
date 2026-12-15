@@ -1124,6 +1124,7 @@ const PROVIDER_CHANGE_FIELD_LABELS = {
   status: "NPPES status",
   deactivation_date: "Deactivation date",
   replacement_npi: "Replacement NPI",
+  medicare_revoked: "Medicare billing privileges",
 };
 const PROVIDER_CHANGES_PAGE = 25;
 
@@ -1739,7 +1740,7 @@ function buildSearchParams(formData) {
 // filters are dropped for them. Phone, ZIP and name-by-owner need the DME Desk
 // provider table (sql/021); without it a name still works the old way.
 const LOOKUP_IGNORED_PARAMS = ["nameContainsTerms", "excludeKeywords", "states", "taxonomyDescriptions", "lastUpdatedYears", "city", "minMedicareClaims",
-  "hasPhone", "hasDecisionMaker", "activeMedicare", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection"];
+  "hasPhone", "hasDecisionMaker", "activeMedicare", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection", "showRevoked"];
 const ADVANCED_PARAMS = ["hasPhone", "hasDecisionMaker", "activeMedicare", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection"];
 
 function isNpiLookupValue(value) {
@@ -2045,7 +2046,7 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
           : "No more leads found for this search");
       }
     } else {
-      const page = { companies: data.companies, excludedAsClaimed: data.excludedAsClaimed || 0 };
+      const page = { companies: data.companies, excludedAsClaimed: data.excludedAsClaimed || 0, excludedAsRevoked: data.excludedAsRevoked || 0 };
       if (isMore) {
         // Appends a new page instead of overwriting -- earlier pages stay
         // exactly as they were, one click away via the page-nav below.
@@ -2174,7 +2175,9 @@ function renderResults(excludedAsClaimed) {
   if (excludedAsClaimed !== undefined) state.excludedAsClaimed = excludedAsClaimed; // remembered across re-renders (e.g. a sort click)
   const { companies } = state;
   const excludedNote = state.excludedAsClaimed > 0 ? ` (${state.excludedAsClaimed} already claimed or owned by a teammate, filtered out)` : "";
-  els.resultsCount.textContent = `${companies.length} lead${companies.length === 1 ? "" : "s"} found${excludedNote}`;
+  const revokedHidden = state.resultPages[state.currentPage]?.excludedAsRevoked || 0;
+  const revokedNote = revokedHidden > 0 ? ` (${revokedHidden} revoked by Medicare, hidden)` : "";
+  els.resultsCount.textContent = `${companies.length} lead${companies.length === 1 ? "" : "s"} found${excludedNote}${revokedNote}`;
   els.selectAll.checked = companies.length > 0 && state.selected.size === companies.length;
 
   if (companies.length === 0) {
@@ -2251,7 +2254,7 @@ function leadRowHtml(company, index) {
     <tr class="lead-row ${isSelected ? "is-selected" : ""}" data-index="${index}" tabindex="0" aria-expanded="false" style="--i:${Math.min(index, 12)}">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" data-index="${index}" ${isSelected ? "checked" : ""}></td>
       <td>
-        <div class="company-name">${escapeHtml(company.name)}${locationsBadge(company.locations)}${window.dmeHooks.ageBadge?.(company.enumerationDate) || ""}${priorContactBadgeHtml(company.priorContact)}${window.dmeHooks.rowTags?.(company) || ""}${window.dmeHooks.relatedChip?.("prospect", index) || ""}</div>
+        <div class="company-name">${escapeHtml(company.name)}${window.dmeHooks.revokedBadge?.(company.medicareRevocation) || ""}${locationsBadge(company.locations)}${window.dmeHooks.ageBadge?.(company.enumerationDate) || ""}${priorContactBadgeHtml(company.priorContact)}${window.dmeHooks.rowTags?.(company) || ""}${window.dmeHooks.relatedChip?.("prospect", index) || ""}</div>
         ${sourceBadges(company.sources)}
         ${leadSignalsHtml({
           phone: primaryContact?.phone || company.phone,
@@ -3720,7 +3723,10 @@ const BRANCH_OWNERSHIP_LABELS = {
 // It clears when an admin has decided on every open alert for the lead.
 function providerChangeBadge(change) {
   if (!change) return "";
-  const fields = (change.fields || []).map((field) => providerChangeFieldLabel(field).toLowerCase());
+  // A Medicare revocation has its own red tag (whycall.js); this one is about the registry record.
+  const registry = (change.fields || []).filter((field) => field !== "medicare_revoked");
+  if (!registry.length && (change.fields || []).length) return "";
+  const fields = registry.map((field) => providerChangeFieldLabel(field).toLowerCase());
   const title = fields.length
     ? `NPPES changed ${fields.join(", ")} since this was claimed`
     : "NPPES data changed since this was claimed";
@@ -3729,10 +3735,13 @@ function providerChangeBadge(change) {
 
 function providerChangeDetailHtml(change) {
   if (!change) return "";
-  const fields = (change.fields || []).map((field) => `<li>${escapeHtml(providerChangeFieldLabel(field))}</li>`).join("");
+  const all = change.fields || [];
+  const revoked = all.includes("medicare_revoked");
+  const fields = all.map((field) => `<li>${escapeHtml(field === "medicare_revoked" ? "Medicare billing privileges revoked" : providerChangeFieldLabel(field))}</li>`).join("");
+  const heading = !revoked ? "NPPES changed this provider" : all.length === 1 ? "Medicare revoked this provider" : "This provider changed";
   return `
     <div class="detail-block">
-      <h4>NPPES changed this provider</h4>
+      <h4>${heading}</h4>
       <ul class="provider-change-fields">${fields}</ul>
       <div class="claim-result-detail">
         ${change.groupReview
@@ -3805,7 +3814,7 @@ function claimedLeadRowHtml(lead, index) {
     <tr class="lead-row ${isSelected ? "is-selected" : ""}" data-claimed-index="${index}" tabindex="0" aria-expanded="false" style="--i:${Math.min(index, 12)}">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="claimed-row-check" data-index="${index}" ${isSelected ? "checked" : ""}></td>
       <td>
-        <div class="company-name">${escapeHtml(lead.name)}${window.dmeGroups?.inShownGroup("claimed", index) ? "" : claimedBranchesBadge(lead.branches)}${window.dmeHooks.ageBadge?.(lead.enumerationDate) || ""}${quietChip(lead)}${providerChangeBadge(lead.providerChange)}${window.dmeHooks.relatedChip?.("claimed", index) || ""}</div>
+        <div class="company-name">${escapeHtml(lead.name)}${window.dmeHooks.revokedBadge?.(lead.medicareRevocation) || ""}${window.dmeGroups?.inShownGroup("claimed", index) ? "" : claimedBranchesBadge(lead.branches)}${window.dmeHooks.ageBadge?.(lead.enumerationDate) || ""}${quietChip(lead)}${providerChangeBadge(lead.providerChange)}${window.dmeHooks.relatedChip?.("claimed", index) || ""}</div>
         ${contactLine ? `<div class="company-taxonomy">${contactLine}</div>` : ""}
         ${lastTouchHtml(lead)}
         ${lead.taxonomy ? specialtyPillHtml(lead.taxonomy) : ""}
@@ -5301,6 +5310,7 @@ function renderFilterChips() {
   if (form.elements.newSupplier && form.elements.newSupplier.checked) chips.push({ key: "newSupplier", label: "New supplier" });
   if (form.elements.establishedSupplier && form.elements.establishedSupplier.checked) chips.push({ key: "establishedSupplier", label: "Established supplier" });
   if (form.elements.untouched && form.elements.untouched.checked) chips.push({ key: "untouched", label: "Nobody has contacted" });
+  if (form.elements.showRevoked && form.elements.showRevoked.checked) chips.push({ key: "showRevoked", label: "Including Medicare-revoked" });
   if (form.elements.tag && String(form.elements.tag.value || "").trim()) chips.push({ key: "tag", label: `Tag: ${String(form.elements.tag.value).trim()}` });
   if (form.elements.objection && form.elements.objection.value) chips.push({ key: "objection", label: `Objection: ${form.elements.objection.value}` });
   const states = checked("states").map((cb) => cb.value);
@@ -5323,7 +5333,7 @@ function renderFilterChips() {
 function removeFilterChip(key) {
   const form = els.form;
   if (["npi", "city", "minMedicareClaims"].includes(key)) form.elements[key].value = "";
-  else if (["hasPhone", "hasDecisionMaker", "activeMedicare", "newSupplier", "establishedSupplier", "untouched"].includes(key)) form.elements[key].checked = false;
+  else if (["hasPhone", "hasDecisionMaker", "activeMedicare", "newSupplier", "establishedSupplier", "untouched", "showRevoked"].includes(key)) form.elements[key].checked = false;
   else if (key === "tag" || key === "objection") form.elements[key].value = "";
   else if (key === "states") document.getElementById("stateClearBtn").click();
   else if (key === "taxonomy") document.getElementById("taxonomyClearBtn").click();
@@ -5852,7 +5862,7 @@ function savedSearchSummary(values) {
 // restoring only touches what a preset names -- so put them back to their
 // defaults first, or the new search would inherit whatever was set before.
 function resetAdvancedFields() {
-  ["hasPhone", "hasDecisionMaker", "activeMedicare", "newSupplier", "establishedSupplier", "untouched"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].checked = false; });
+  ["hasPhone", "hasDecisionMaker", "activeMedicare", "newSupplier", "establishedSupplier", "untouched", "showRevoked"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].checked = false; });
   ["tag", "objection"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].value = ""; });
   if (els.form.elements.sortBy) els.form.elements.sortBy.value = "";
 }

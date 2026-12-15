@@ -10,7 +10,10 @@
   4. Stage + apply to npi_records, sync claimed leads, rebuild registry matches,
      and flag providers renamed into the exclusion keyword list.
   5. Optional deactivation file (status / deactivation date only).
-  6. Preview of flagged providers that could now be deleted. It never deletes;
+  6. With -Revocations: CMS's list of suppliers whose Medicare billing was revoked
+     (read from data.cms.gov, no file needed). Claimed leads that are newly on it
+     go to Admin > Provider changes.
+  7. Preview of flagged providers that could now be deleted. It never deletes;
      that stays a separate, explicit command (see the last lines of output).
 
   Never replaces leads or groups: leads only get their provider snapshot fields
@@ -37,6 +40,7 @@ param(
   [string]$Label,               # default: <ReleaseDate>-full
   [int]$ExpectRows,             # guards against a truncated file (previous release's row count)
   [string]$DeactivationFile,
+  [switch]$Revocations,         # also refresh the Medicare revoked-supplier list (needs sql/063)
   [string]$Python = "python",   # full path to python.exe if PATH is not set
   [string]$EnvFile,             # optional dotenv with the Supabase keys
   [switch]$DeleteExtracted      # remove the extracted CSV (about 11 GB) when everything succeeded
@@ -45,8 +49,8 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
-if (-not $Zip -and -not $Source -and -not $DeactivationFile) {
-  throw "Give -Zip (the downloaded monthly zip), -Source (the extracted CSV), -DeactivationFile, or a combination."
+if (-not $Zip -and -not $Source -and -not $DeactivationFile -and -not $Revocations) {
+  throw "Give -Zip (the downloaded monthly zip), -Source (the extracted CSV), -DeactivationFile, -Revocations, or a combination."
 }
 if ($Zip -and $Source) { throw "Use -Zip or -Source, not both." }
 if ($Zip -and -not (Test-Path -LiteralPath $Zip)) { throw "Zip not found: $Zip" }
@@ -77,8 +81,9 @@ if (-not $ReleaseDate -and $Source) {
     Write-Host "Release date from the file name: $ReleaseDate"
   }
 }
-if (-not $ReleaseDate) { throw "Pass -ReleaseDate (e.g. 2026-10-11); it could not be read from a file name." }
-if ($ReleaseDate -notmatch '^\d{4}-\d{2}-\d{2}$') { throw "-ReleaseDate must look like 2026-10-11." }
+$registryFiles = $Source -or $DeactivationFile   # -Revocations alone needs no release date
+if ($registryFiles -and -not $ReleaseDate) { throw "Pass -ReleaseDate (e.g. 2026-10-11); it could not be read from a file name." }
+if ($registryFiles -and $ReleaseDate -notmatch '^\d{4}-\d{2}-\d{2}$') { throw "-ReleaseDate must look like 2026-10-11." }
 if (-not $Label) { $Label = "$ReleaseDate-full" }
 
 $common = @()
@@ -114,6 +119,13 @@ if ($Source) {
 if ($DeactivationFile) {
   Write-Host "`nDeactivation file (status and deactivation date only)" -ForegroundColor Yellow
   Invoke-Ingest (@($DeactivationFile, "--run-type", "deactivation", "--release-date", $ReleaseDate, "--apply") + $common)
+}
+
+if ($Revocations) {
+  Write-Host "`nMedicare revoked-supplier list" -ForegroundColor Yellow
+  & $Python -m nppes_ingest.revocations --apply --output-dir out @common
+  if ($LASTEXITCODE -ne 0) { throw "nppes_ingest.revocations failed (exit code $LASTEXITCODE). Nothing further was run." }
+  if (-not $registryFiles) { return }
 }
 
 Write-Host "`nStep 3/3: flagged providers that could now be deleted (preview only)" -ForegroundColor Yellow

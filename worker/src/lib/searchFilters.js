@@ -26,6 +26,10 @@ export function readAdvancedCriteria(q) {
   const objection = String(q("objection") || "").toLowerCase().trim();
   if (OBJECTION_FILTERS.includes(objection)) out.objection = objection;
 
+  // Suppliers Medicare has revoked (sql/063) are left out unless asked for. Applied by the Worker while it reads
+  // (companyService), not by the database, so it is not one of the options usesAdvancedSearch looks for.
+  if (truthy(q("showRevoked"))) out.showRevoked = true;
+
   const zip = digits(q("zip"));
   if (zip.length >= 3) out.zip = zip.slice(0, 5);
 

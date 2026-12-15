@@ -68,6 +68,27 @@ Production write at Ben's request, after a dry run and a review of the pair list
 
 **Safety Status.** Production write with Ben's explicit approval. The records as they were before are saved outside the repo in `D:\dmedesk-prospector-backups\2026-12-15-restore-merged-groups`.
 
+## 2026-12-15 — Medicare-revoked flag built (phase 1; sql/063 written, not run)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Flag suppliers whose Medicare billing privileges were revoked, keep them out of searches, and alert on claimed leads that become revoked. Plan: [`MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md`](../plans/MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md), which lists where the build differs.
+
+**Actions Completed.**
+
+- `sql/063_medicare_revocations.sql`: `medicare_revocations`, `medicare_revocation_staging`, `apply_medicare_revocations(run, alerts)`.
+- `scripts/nppes_ingest/revocations.py` and `monthly_refresh.ps1 -Revocations`. `discover_latest_dataset` takes a title.
+- Worker: `repos/revocationsRepo.js`; searches pass over revoked NPIs unless `showRevoked`; claimed leads and Today carry `medicareRevocation`. A lead with two open provider alerts now lists both (only one was shown before).
+- Frontend: red "Medicare revoked" tag in Prospect and Claimed, first item on the card with the dates and reason in plain words, same line in call mode and the call brief, "Include Medicare-revoked" switch, "N revoked by Medicare, hidden" beside the result count, own wording in Provider changes.
+
+**Checks.** Ingest tests 107 OK; Worker tests 460 OK. SQL run on a throwaway local PostgreSQL 18 with `sql/001` and `sql/019`: first load silent, additions, reinstatements, changed dates, alerts (claimed and not disconnected only), rerun, all four refusals, grants. Loader dry run against CMS: 8,620 rows, 7,377 providers, 128 without a valid NPI, 1,115 older revocations of the same NPI. Read-only check: 4 of our 1,535 revoked providers are still enrolled as DME suppliers. Not checked in a browser.
+
+**Database / System Result.** None: `sql/063` not run, nothing loaded, Worker not deployed. Until the table exists the app behaves as before.
+
+**Safety Status.** Adds two tables and one function; nothing existing is altered. The apply deletes only rows of its own list that CMS dropped, with history kept, and refuses a list under 90% of the current one. No lead is released, regrouped or changed.
+
+**To go live.** 1) Run `sql/063` in the Supabase SQL editor. 2) `python -m nppes_ingest.revocations --apply --no-alerts`. 3) Deploy the Worker and push `docs/`. 4) Check by hand: a revoked NPI looked up in Prospect, the switch, a claimed lead with the tag. 5) Give admins the list of claimed leads already revoked (query at the end of `sql/063`).
+
 ## 2026-12-14 — December 2026 NPPES + deactivation + CMS Medicare loaded; retry-safe staging
 
 **Author.** Caro (with Claude).

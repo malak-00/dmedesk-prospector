@@ -558,6 +558,19 @@ th.sort-desc .sort-arrow::after { content: "↓"; }
   vertical-align: middle;
 }
 
+.revoked-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink);
+  background: var(--glow-low);
+  border: 1px solid var(--score-low);
+  vertical-align: middle;
+}
+
 .provider-change-fields {
   margin: 4px 0 6px;
   padding-left: 18px;
@@ -3208,6 +3221,8 @@ html.game-open .buddy { display: none; }
 .why-mid { background: var(--glow-mid); border-color: var(--score-mid); }
 .why-low { background: var(--glow-low); border-color: var(--score-low); }
 .why-none { color: var(--muted); }
+.why-alert { background: var(--glow-low); border: 1.5px solid var(--score-low); font-weight: 600; }
+.why-alert .why-label { color: var(--score-low); }
 .why-prior { margin-top: 10px; font-size: 13px; color: var(--ink); }
 .why-prior strong { color: var(--score-mid); }
 .why-prior-note { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
