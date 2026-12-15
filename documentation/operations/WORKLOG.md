@@ -1,5 +1,73 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-15 — Merged 23 same-name duplicate pairs after the December NPPES import (script, production)
+
+### Objective
+
+Check whether the providers added by the 2026-12-14 import were cleaned for duplicates, and merge the clear duplicates that were left.
+
+### Actions Completed
+
+- Checked read-only: the 2026-12-13 full release (run 0966620f) inserted 1,946 providers. The match list was rebuilt after it, and 493 pairs were merged under Caroline Richards on 2026-12-14.
+- Still pending before today's merges: 2 lead pairs and 70 provider pairs (the four `AUTO_MERGE_KEYS` matches only).
+- Merged the same-name pairs only, through `merge_identity_pair_if_safe`: 22 recorded under Ben Arthur (one-off script using the helpers in `scripts/merge_duplicates.py`).
+- Ben also ran `scripts/merge_duplicates.py --apply` at the same time. It merged 1 pair (TRISTATE DME LLC, recorded under Caroline Richards), then stopped on a connection timeout during the provider merges.
+- Not merged: SOUNDVIEW MEDICAL SUPPLY, LLC (different agents own the NPIs or others in their groups); 3 MEIJER pairs and 1 TIDALHEALTH ATLANTIC pair (the merge function reports them as already decided, though they still appear in the pending batch).
+- Not attempted by the one-off script: 44 provider pairs with different business names but the same official and phone.
+
+### Database / System Result
+
+23 merges written by `resolve_identity_match` (decision rows and group membership). No schema change. Checked afterwards: 1 lead pair and 48 provider pairs still pending.
+
+### Safety Status
+
+Production write at Ben's request, after a dry run and a review of the pair list. Merges cannot be undone from the app. No DROP/DELETE/TRUNCATE.
+
+### Update 2026-12-15 — different-name pairs merged; 24 pairs found split after an earlier merge
+
+- At Ben's request, ran the 44 different-name pairs through the same function, recorded under Ben Arthur: 20 merged, 24 skipped as already decided, 0 failed. Total for the day: 43 merges (42 Ben Arthur, 1 Caroline Richards).
+- Checked afterwards: 24 provider pairs and 1 lead pair (SOUNDVIEW, different owners) still pending.
+- All 24 provider pairs have a `merged` decision between their current groups from 2026-10-07 to 2026-10-12, but the two sides are in different groups today. `merge_identity_pair_if_safe` skips them because they are already decided, so neither the script nor a re-run can join them again. Cause not investigated.
+
+**Database / System Result.** 20 more merges (decision rows and group membership). No schema change.
+
+**Safety Status.** Production write at Ben's explicit request. The 24 split pairs were only read, not changed.
+
+### Update 2026-12-15 — why merged pairs split, and a correction on auto-claims (read-only investigation)
+
+- **Correction:** today's merges also changed ownership. The auto-claim step in `resolve_identity_match` (sql/038) claimed 13 leads: 10 CURALTA MEDICAL for Rick Nelson, 2 JETLENSES and 1 TRISTATE DME for Nora Atkins. All were still held by them, status `new`, when checked.
+- **Cause of the splits:** `remove_excluded_providers()` (sql/044, run 2026-10-15) deleted flagged providers together with their `lead_group_members` rows, but kept `identity_match_decisions`. On 2026-10-19 `hair` and `dds` were narrowed in `exclude_keywords.txt`, so later imports added some of those providers back, without their groups.
+  The old `merged` decision still exists, so `identity_pair_decided` makes the merge function skip the pair for good.
+- Evidence: of 119 providers that lost their group record, 112 match the old `hair` (60) or `dds` (52) keywords. The other 7 match no keyword under their current name; a name change since October would explain them, but that was not confirmed.
+- Extent: 104 merged pairs (171 providers) are broken with both providers present, all decided 2026-10-07 to 2026-10-12. 24 of them show in the pending batch. No active lead is among the 171 providers.
+  Another 25,821 merged decisions involve a provider that is no longer in `npi_records`; those would split the same way if an import brings the provider back.
+
+**Database / System Result.** None from the investigation. The 13 claims above came from today's merges.
+
+**Safety Status.** Read-only. No fix applied yet.
+
+### Update 2026-12-15 — fix written (sql/062, not run) and hooked into the NPPES apply
+
+- `sql/062_restore_merged_groups.sql`: `restore_merged_groups(p_dry_run default true)` re-joins pairs that have a `merged` decision, exist in `npi_records` and are not in one group.
+  It skips and reports pairs whose groups have active leads of different agents, or a `dismissed` decision between them. It never claims, releases or reassigns a lead.
+- `scripts/nppes_ingest/apply.py`: `run_apply` calls it after the lead sync, so a provider that comes back later rejoins its group. Without sql/062, or on an error, it logs and carries on.
+- Tests: the SQL was run in a throwaway local Postgres 17 with the repo's own key and membership functions (dry run changes nothing, apply matches the dry run, chains, different owners, dismissed pairs, ownership unchanged, rerun). Python: 1 test added, 2 updated.
+
+**Database / System Result.** None: sql/062 has not been run on production.
+
+**Safety Status.** Creates one function; nothing changes until it is called with `false`. Run the dry run first and read `skipped` and `leads_regrouped`.
+
+### Update 2026-12-15 — sql/062 run on production; all split pairs re-joined
+
+- Installed `sql/062_restore_merged_groups.sql` through the Supabase CLI and ran the dry run. The group records and leads were identical before and after it.
+- Applied with `restore_merged_groups(false)` after Ben approved the dry run: 104 pairs found, 70 joined directly and 34 along with them, 0 skipped. 106 memberships created; 5 existing memberships ended in a different group.
+- Checked afterwards: all 104 pairs are in one group, 0 still split, 0 provider pairs left in the pending batch. All 11,438 leads unchanged (owner, group, status).
+- Still open: the SOUNDVIEW lead pair (different owners), and whether JETLENSES and VERSE MEDICAL SUPPLIES are the same company.
+
+**Database / System Result.** One function added; 106 `lead_group_members` rows added and 5 moved. No lead or ownership change.
+
+**Safety Status.** Production write with Ben's explicit approval. The records as they were before are saved outside the repo in `D:\dmedesk-prospector-backups\2026-12-15-restore-merged-groups`.
+
 ## 2026-12-14 — December 2026 NPPES + deactivation + CMS Medicare loaded; retry-safe staging
 
 **Author.** Caro (with Claude).
@@ -11,6 +79,7 @@
 **Database / System Result.** NPPES: 1,935 new providers, 3,942 updated, 264,555 unchanged, 8,990 field-history rows; 192 claimed leads refreshed, 49 change alerts; identity keys 3,019 changed; registry matching 1,824 new pairs, 1,426 no longer match; exclusion keywords flagged 17 (504 held by reps). Deactivation: 97 providers newly deactivated (194 history rows), 374 already deactivated, 363,758 not in scope; 11 claimed leads refreshed, 7 alerts. Medicare: 13 suppliers inserted, 31,926 unchanged, 28,121 not in `npi_records`, 0 alerts.
 
 **Safety Status.** Nothing deleted from the database; groups untouched; `--remove-excluded` not run. Downloaded zips and extracted files deleted after the load. The plan is a draft; nothing from it is built.
+
 
 ## 2026-12-02 — Database ~300 MB over the free limit: November NPPES staging never cleared (sql/060, written, not run)
 

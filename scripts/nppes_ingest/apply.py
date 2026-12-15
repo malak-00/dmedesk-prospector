@@ -183,8 +183,32 @@ def run_apply(
 
     if sync_leads:
         result.lead_sync = run_lead_sync(client, run_id, log=log)
+    restore_merged_groups(client, log=log)
     clear_applied_staging(client, log=log)
     return result
+
+
+def restore_merged_groups(client: Any, *, log: Callable[[str], None] = print) -> dict[str, Any] | None:
+    """Re-join providers an admin already merged that this release brought back without their group (sql/062).
+
+    Never changes who owns a lead. Never fails the apply: a database without sql/062, or an error, is
+    reported and skipped.
+    """
+    try:
+        restored = client.rpc("restore_merged_groups", {"p_dry_run": False})
+    except Exception as err:
+        if _is_missing_function(err):
+            log("Earlier merges were not checked: run sql/062_restore_merged_groups.sql to keep merged providers together.")
+        else:
+            log(f"Could not restore earlier merges (the apply itself is done): {err}")
+        return None
+    if isinstance(restored, dict):
+        log(
+            f"Earlier merges: {int(restored.get('joined') or 0):,} pairs re-joined, "
+            f"{len(restored.get('skipped') or []):,} left for manual review."
+        )
+        return restored
+    return None
 
 
 def clear_applied_staging(client: Any, *, log: Callable[[str], None] = print) -> dict[str, Any] | None:
