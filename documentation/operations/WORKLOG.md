@@ -1,5 +1,17 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-14 — December 2026 NPPES + deactivation + CMS Medicare loaded; retry-safe staging
+
+**Author.** Caro (with Claude).
+
+**Objective.** Load this month's NPPES release and deactivation report, refresh CMS Medicare, and plan two more CMS datasets.
+
+**Actions Completed.** Downloaded `NPPES_Data_Dissemination_December_2026_V2.zip` (1,137,535,408 bytes) and `NPPES_Deactivated_NPI_Report_121426_V2.zip` from download.cms.gov/nppes. Dry run of `npidata_pfile_20050523-20261213.csv`: 9,953,620 source rows (+0.6% vs November), 271,182 in scope; rejected individual_provider 7,950,184, taxonomy_not_enabled 1,280,992, keyword_excluded 451,230, missing_name 32. Applied as run `0966620f-a453-4061-94c8-d56497686bd0` (`--release-date 2026-12-13 --expect-rows 9891116 --apply`). The deactivation report (`.xlsx`, 364,229 rows, converted to CSV) first failed staging with HTTP 409 duplicate key on `(refresh_run_id, npi)`: the file has no duplicates; a batch whose upload timed out client-side after the database committed it was retried. That run (`ba7481f6-…`) was rolled back (status failed, 0 rows). Fix: `SupabaseClient.insert(..., ignore_duplicates_on=...)` sends `on_conflict` + `resolution=ignore-duplicates`; `ingest.py` and `medicare.py` staging use it on `refresh_run_id,npi` (in-release duplicates are still rejected before staging). New `scripts/tests/test_supabase_rest.py`, staging assertions in both suites; 94 tests OK. Reran: deactivation run `1fd2104f-4f23-42fc-af37-9b6f7cd4b5b2`, then Medicare run `0d3621c4-0280-4bdf-9969-913eea90600c` (catalog discovery now finds the 2024 dataset directly). Wrote `documentation/plans/MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md` (revoked-provider flag and enrollment badge; Medicaid Managed Care reviewed and dropped).
+
+**Database / System Result.** NPPES: 1,935 new providers, 3,942 updated, 264,555 unchanged, 8,990 field-history rows; 192 claimed leads refreshed, 49 change alerts; identity keys 3,019 changed; registry matching 1,824 new pairs, 1,426 no longer match; exclusion keywords flagged 17 (504 held by reps). Deactivation: 97 providers newly deactivated (194 history rows), 374 already deactivated, 363,758 not in scope; 11 claimed leads refreshed, 7 alerts. Medicare: 13 suppliers inserted, 31,926 unchanged, 28,121 not in `npi_records`, 0 alerts.
+
+**Safety Status.** Nothing deleted from the database; groups untouched; `--remove-excluded` not run. Downloaded zips and extracted files deleted after the load. The plan is a draft; nothing from it is built.
+
 ## 2026-12-02 — Database ~300 MB over the free limit: November NPPES staging never cleared (sql/060, written, not run)
 
 ### Objective

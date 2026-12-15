@@ -58,11 +58,13 @@ class FakeSupabaseClient:
         self._insert_calls = 0
         self._fail_on_insert_batch = fail_on_insert_batch
         self._fail_on_complete_update = fail_on_complete_update
+        self.staging_conflict_keys: set = set()
 
-    def insert(self, table: str, rows, *, returning: bool = False):
+    def insert(self, table: str, rows, *, returning: bool = False, ignore_duplicates_on=None):
         if table == "refresh_runs":
             self.runs.append(rows[0])
             return [{"id": "00000000-0000-4000-8000-000000000001"}]
+        self.staging_conflict_keys.add(ignore_duplicates_on)
         self._insert_calls += 1
         if self._fail_on_insert_batch is not None and self._insert_calls == self._fail_on_insert_batch:
             raise RuntimeError("simulated staging failure")
@@ -213,6 +215,12 @@ class IngestRunTests(unittest.TestCase):
             run_ingest(self._options(tmp), client, log=quiet)
             run_ids = {row["refresh_run_id"] for row in client.staged}
             self.assertEqual(run_ids, {"00000000-0000-4000-8000-000000000001"})
+
+    def test_staging_insert_survives_a_retried_batch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            client = FakeSupabaseClient()
+            run_ingest(self._options(tmp), client, log=quiet)
+            self.assertEqual(client.staging_conflict_keys, {"refresh_run_id,npi"})
 
     def test_staging_metadata_moves_from_uploading_to_complete(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

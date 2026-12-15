@@ -290,7 +290,10 @@ def run_ingest(
             refresh_run_id = create_refresh_run(client, manifest)
             manifest.refresh_run_id = refresh_run_id
             log(f"Created refresh run {refresh_run_id}")
-        client.insert(STAGING_TABLE, [dict(row, refresh_run_id=refresh_run_id) for row in batch])
+        # Duplicate NPIs within a release are rejected before this point, so a
+        # conflict here can only be a retried batch that already landed.
+        client.insert(STAGING_TABLE, [dict(row, refresh_run_id=refresh_run_id) for row in batch],
+                      ignore_duplicates_on="refresh_run_id,npi")
         staged += len(batch)
         batch.clear()
         _clear_progress()

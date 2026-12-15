@@ -89,10 +89,11 @@ class FakeClient:
         self.fail_on_insert_batch = fail_on_insert_batch
         self._inserts = 0
 
-    def insert(self, table, rows, *, returning=False):
+    def insert(self, table, rows, *, returning=False, ignore_duplicates_on=None):
         if table == "refresh_runs":
             self.runs.append(rows[0])
             return [{"id": "run-1"}]
+        assert ignore_duplicates_on == "refresh_run_id,npi", "staging must be retry-safe"
         self._inserts += 1
         if self.fail_on_insert_batch == self._inserts:
             raise RuntimeError("simulated staging failure")

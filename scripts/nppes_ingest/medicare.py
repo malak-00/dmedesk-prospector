@@ -239,7 +239,9 @@ def run_medicare_refresh(
             run_id = create_run()
             result.refresh_run_id = run_id
             log(f"Created refresh run {run_id}")
-        client.insert(STAGING_TABLE, [dict(row, refresh_run_id=run_id) for row in batch])
+        # Duplicates are rejected before staging; a conflict is a retried batch.
+        client.insert(STAGING_TABLE, [dict(row, refresh_run_id=run_id) for row in batch],
+                      ignore_duplicates_on="refresh_run_id,npi")
         result.staged_rows += len(batch)
         batch.clear()
 

@@ -97,11 +97,29 @@ class SupabaseClient:
         result = self._request("GET", table, params=params)
         return result if isinstance(result, list) else []
 
-    def insert(self, table: str, rows: Sequence[dict[str, Any]], *, returning: bool = False) -> list[dict[str, Any]]:
+    def insert(
+        self,
+        table: str,
+        rows: Sequence[dict[str, Any]],
+        *,
+        returning: bool = False,
+        ignore_duplicates_on: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Insert rows.
+
+        `ignore_duplicates_on` ("col1,col2", a unique key) makes the insert
+        skip rows already present instead of failing. Staging uses it so that
+        a retried batch -- one whose first attempt timed out on our side after
+        the database had already committed it -- doesn't fail with 409.
+        """
         if not rows:
             return []
         prefer = "return=representation" if returning else "return=minimal"
-        result = self._request("POST", table, body=list(rows), prefer=prefer)
+        params = None
+        if ignore_duplicates_on:
+            prefer += ",resolution=ignore-duplicates"
+            params = {"on_conflict": ignore_duplicates_on}
+        result = self._request("POST", table, params=params, body=list(rows), prefer=prefer)
         return result if isinstance(result, list) else []
 
     def update(self, table: str, filters: dict[str, str], values: dict[str, Any]) -> None:
