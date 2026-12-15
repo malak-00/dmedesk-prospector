@@ -514,6 +514,8 @@ class FakeApplyClient:
             return {"shard": params["p_shard"], "pairs": 0, "big_buckets": 0}
         if function == "finish_registry_match_build":
             return {"pairs": 0, "new_pairs": 0, "removed_pairs": 0, "big_buckets": 0}
+        if function == "restore_merged_groups":
+            return {"dry_run": False, "found": 3, "joined": 2, "skipped": [{"reason": "different owners"}]}
         if function == "clear_applied_nppes_staging":
             return {"mode": "truncate", "removed": 3, "kept": 0}
         raise AssertionError(function)
@@ -611,7 +613,7 @@ class ApplyRunTests(unittest.TestCase):
         self.assertEqual([call[0] for call in client.calls], [
             "apply_nppes_refresh_batch", "apply_nppes_refresh_batch",
             "finish_nppes_apply", "apply_provider_changes_to_leads",
-            "clear_applied_nppes_staging",
+            "restore_merged_groups", "clear_applied_nppes_staging",
         ])
 
     def test_staging_is_freed_after_apply_and_a_missing_sql_060_does_not_fail_it(self) -> None:
@@ -631,6 +633,35 @@ class ApplyRunTests(unittest.TestCase):
         messages.clear()
         run_apply(FakeApplyClient([{"processed": 1, "remaining": 0}]), "run-1", log=messages.append)
         self.assertTrue(any("Freed staging: 3 rows" in m for m in messages), messages)
+
+    def test_earlier_merges_are_restored_and_a_failure_does_not_fail_the_apply(self) -> None:
+        from nppes_ingest.apply import run_apply
+
+        class Broken(FakeApplyClient):
+            error = ""
+
+            def rpc(self, function: str, params=None):
+                if function == "restore_merged_groups":
+                    raise RuntimeError(self.error)
+                return super().rpc(function, params)
+
+        messages: list[str] = []
+        client = FakeApplyClient([{"processed": 1, "remaining": 0}])
+        run_apply(client, "run-1", log=messages.append)
+        self.assertIn(("restore_merged_groups", {"p_dry_run": False}), client.calls)
+        self.assertTrue(any("2 pairs re-joined, 1 left" in m for m in messages), messages)
+
+        for error, expected in (
+            ("PGRST202: Could not find the function public.restore_merged_groups", "sql/062"),
+            ("connection reset", "the apply itself is done"),
+        ):
+            messages.clear()
+            broken = Broken([{"processed": 1, "remaining": 0}])
+            broken.error = error
+            result = run_apply(broken, "run-1", log=messages.append)
+            self.assertEqual(result.finish, {"status": "applied"})
+            self.assertTrue(any(expected in m for m in messages), messages)
+            self.assertEqual(broken.calls[-1][0], "clear_applied_nppes_staging")
 
     def test_unexpected_response_and_batch_cap(self) -> None:
         from nppes_ingest.apply import run_apply
@@ -682,8 +713,8 @@ class LeadSyncTests(unittest.TestCase):
         result = run_apply(client, "run-1", batch_size=10, log=quiet)
         self.assertEqual(result.lead_sync, {"processed": 3, "leads_updated": 3, "alerts": 1})
         # The sync runs only once npi_records is up to date.
-        self.assertEqual(client.calls[-4][0], "finish_nppes_apply")
-        self.assertEqual(client.calls[-2][0], "apply_provider_changes_to_leads")
+        self.assertEqual(client.calls[-5][0], "finish_nppes_apply")
+        self.assertEqual(client.calls[-3][0], "apply_provider_changes_to_leads")
         # Staging is freed only after everything that could still need it.
         self.assertEqual(client.calls[-1][0], "clear_applied_nppes_staging")
 
