@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-16 — Agents still seeing the same leads: "already shown" now follows the business (sql/064, not run; Worker not deployed)
+## 2026-12-16 — Agents still seeing the same leads: "already shown" now follows the business (sql/064 run, Worker deployed)
 
 **Objective.** Agents still reported repeats after the 2026-12-02 fix (sql/059). Find the real reason and fix it.
 
@@ -14,9 +14,9 @@
 
 **Checks.** Worker tests 466 OK (2 added). sql/064 run twice in a throwaway local Postgres 16: matching rules, another rep unaffected, dismissed group members ignored, counts, grants. With 330,000 providers and 123,000 shown rows: backfill 12 s, lookup of 200 leads about 15 ms, of 3,000 up to 1 s. Not checked in a browser.
 
-**Database / System Result.** None yet. sql/064 adds an estimated 18 MB.
+**Database / System Result.** sql/064 run by the user; Worker version `0da103b9-03ce-4edb-ba3b-aa3493dbe406`, `/health` OK. Checked read-only on production: of 118 Nordstrom locations Nora had seen 41 and 114 are now skipped; of 21 Fuller Rehabilitation locations, seen 11, all 21 skipped. A chain that lists several different owners can still appear once per owner (Jasmine had seen 3 of 932 Hanger locations; 185 are skipped). Size not measured (estimate 18 MB).
 
-**Safety Status.** Production was only read. To finish: run sql/064 in the Supabase SQL editor, then deploy the Worker. Deploying first is safe, but repeats stop only once both are done.
+**Safety Status.** One table added and two functions replaced; no lead, claim or group data changed. Not yet checked in a browser or confirmed by an agent.
 
 ## 2026-12-16 — Medicare Advantage network files tested (research, nothing built)
 
