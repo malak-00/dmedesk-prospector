@@ -1,5 +1,25 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-16 — Prospect filter "No Medicare billing on record" (sql/065 written, not run; not deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Reps want leads beyond regular Medicare billers. Most equipment suppliers in the app have no published Medicare billing (512 of 600 sampled) but nothing labels or finds them. Phase A of [`MEDICARE_ADVANTAGE_DATA_PLAN.md`](../plans/MEDICARE_ADVANTAGE_DATA_PLAN.md).
+
+**Actions Completed.**
+
+- `sql/065_no_medicare_billing_filter.sql`: the sql/052 wrapper plus one optional clause, `coalesce(e.total_claims, 0) = 0`.
+- Worker: `noMedicareBilling` in `searchFilters.js`, its own bookmark in `searchProgressRepo.js` (other bookmarks unchanged), and a capability in `searchInsights.js`.
+- Frontend: checkbox, filter chip and a grey row tag, all hidden until sql/065 is run; it and "Active Medicare biller" / "Min Medicare claims" switch each other off. Card and call brief wording changed to "No Medicare billing on record", with what it can mean.
+
+**Checks.** Worker tests 471 OK (5 added). SQL run twice on a throwaway local PostgreSQL 18: other searches get identical text, the filter and "Active Medicare biller" split a state exactly in two, lookups ignore it, only the service role can run it. Not timed on production, not checked in a browser.
+
+**Database / System Result.** None yet.
+
+**Safety Status.** Replaces one read-only function; no table or data touched. Rollback: run sql/052 again.
+
+**To go live.** Run sql/065 in the Supabase SQL editor, deploy the Worker, push `docs/`. Any order works.
+
 ## 2026-12-16 — Agents still seeing the same leads: "already shown" now follows the business (sql/064 run, Worker deployed)
 
 **Objective.** Agents still reported repeats after the 2026-12-02 fix (sql/059). Find the real reason and fix it.

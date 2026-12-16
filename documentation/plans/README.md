@@ -53,6 +53,8 @@ While [`architecture/`](../architecture/) documents the system as it currently r
 
 - **[`MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md`](MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md)** `[Phase 1 live]`
   Flag suppliers whose Medicare billing was revoked and leave them out of searches (phase 1); enrollment badge (phase 2, not started).
+- **[`MEDICARE_ADVANTAGE_DATA_PLAN.md`](MEDICARE_ADVANTAGE_DATA_PLAN.md)** `[Phase A built, not live]`  
+  Leads beyond regular Medicare billers: a "No Medicare billing on record" filter (phase A), a Medicare Advantage label (B), biggest insurers per county (C).
 - **[`LEAD_OUTCOMES_PLAN.md`](LEAD_OUTCOMES_PLAN.md)** `[📝 Draft / RFC]`  
   Read-only `lead_outcomes` table fed from the BD MEETINGS tabs (Onboarded, Contract Sent, Dead, Disqualified): real conversion labels for lead chips, funnel checks, and later score calibration and prediction.
 

@@ -571,6 +571,18 @@ th.sort-desc .sort-arrow::after { content: "↓"; }
   vertical-align: middle;
 }
 
+.nomedicare-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.75;
+  border: 1px solid currentColor;
+  vertical-align: middle;
+}
+
 .provider-change-fields {
   margin: 4px 0 6px;
   padding-left: 18px;
@@ -2357,6 +2369,7 @@ body { animation: pageIn 0.35s ease both; }
 .refine-sort { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .refine-sort select { width: auto; min-width: 170px; padding-top: 6px; padding-bottom: 6px; font-size: 13px; }
 .refine-label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.refine-check[hidden] { display: none; }
 .refine-check { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink); cursor: pointer; }
 .quick-picks { margin: 14px 0 0; }
 @media (max-width: 640px) { .results-refine { padding: 10px 14px; } .refine-label { width: 100%; } }

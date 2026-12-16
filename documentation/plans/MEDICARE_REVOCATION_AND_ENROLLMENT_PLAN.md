@@ -132,7 +132,7 @@ enrollment file live, one NPI at a time, when a card opens
 (`worker/src/services/productMix.js`), and already says "Not in Medicare's enrollment
 file". Phase 2 would add search filters and speed, not the badge itself.
 
-### Database — `sql/064_medicare_enrollment.sql`
+### Database — `sql/<next free number>_medicare_enrollment.sql`
 
 - `public.medicare_enrollment` — `npi`, `enrollment_id`, `provider_type_code`,
   `provider_type`, `state`, `multiple_npi bool`, `refresh_run_id`; primary key

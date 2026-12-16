@@ -107,7 +107,7 @@
       const m = c.medicare;
       add("Medicare", [m.medicarePayment != null ? `${money(m.medicarePayment)} paid` : "", `${num(m.totalClaims)} claims`, m.totalBeneficiaries != null ? `${num(m.totalBeneficiaries)} patients` : ""].filter(Boolean).join(", "));
     } else {
-      add("Medicare", "No Medicare billing found (small, new, or not a Medicare supplier)");
+      add("Medicare", "No Medicare billing on record (may bill Medicare Advantage, Medicaid or private insurance: ask)");
     }
     add("Trend", trendText(input.trend));
     const why = root.dmeWhyCall || (typeof require === "function" ? require("./whycall.js") : null);

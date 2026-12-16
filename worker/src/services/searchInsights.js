@@ -65,12 +65,16 @@ export async function getCapabilities(config, supabase) {
       };
     }
     // sql/052: the team filters exist when the filter builder knows the new keys.
+    // sql/065 the same way: noMedicareBilling adds its own clause to the text.
     let teamFilters = false;
+    let noMedicareBilling = false;
     try {
-      const probe = await supabase.rpc("provider_filter_sql", { p_criteria: { newSupplier: true } });
-      teamFilters = !probe.error && /enumeration_date/.test(String(probe.data || ""));
+      const probe = await supabase.rpc("provider_filter_sql", { p_criteria: { newSupplier: true, noMedicareBilling: true } });
+      const text = probe.error ? "" : String(probe.data || "");
+      teamFilters = /enumeration_date/.test(text);
+      noMedicareBilling = /total_claims, 0\) = 0/.test(text);
     } catch { /* not installed */ }
-    return { source, advanced: true, version: (data && data.version) || 1, teamFilters };
+    return { source, advanced: true, version: (data && data.version) || 1, teamFilters, noMedicareBilling };
   });
 }
 

@@ -33,6 +33,7 @@ export function fingerprint(criteria = {}) {
   if (criteria.hasPhone) advanced.hasPhone = true;
   if (criteria.hasDecisionMaker) advanced.hasDecisionMaker = true;
   if (criteria.activeMedicare) advanced.activeMedicare = true;
+  if (criteria.noMedicareBilling) advanced.noMedicareBilling = true;
   if (criteria.newSupplier) advanced.newSupplier = true;
   if (criteria.establishedSupplier) advanced.establishedSupplier = true;
   if (criteria.untouched) advanced.untouched = true;

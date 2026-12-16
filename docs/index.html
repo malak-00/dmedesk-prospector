@@ -25,7 +25,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Plus+Jakarta+Sans:wght@600..800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="icons/bd-icon-light.png" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/png" href="icons/bd-icon-dark.png" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="style.css?v=119">
+<link rel="stylesheet" href="style.css?v=120">
 <link rel="stylesheet" href="advent.css?v=39">
 </head>
 <body>
@@ -335,6 +335,7 @@
           <label class="refine-check"><input form="searchForm" type="checkbox" name="hasPhone"><span>Phone number</span></label>
           <label class="refine-check"><input form="searchForm" type="checkbox" name="hasDecisionMaker"><span>Decision maker</span></label>
           <label class="refine-check"><input form="searchForm" type="checkbox" name="activeMedicare"><span>Active Medicare biller</span></label>
+          <label class="refine-check" id="noMedicareFilter" hidden title="CMS has no regular Medicare billing on record for them. They may bill Medicare Advantage, Medicaid or private insurance, or too little Medicare to be published."><input form="searchForm" type="checkbox" name="noMedicareBilling"><span>No Medicare billing on record</span></label>
           <span class="refine-team" id="teamFilters" hidden>
             <label class="refine-check" title="NPI registered in the last 2 years"><input form="searchForm" type="checkbox" name="newSupplier"><span>New supplier</span></label>
             <label class="refine-check" title="NPI registered 15 or more years ago"><input form="searchForm" type="checkbox" name="establishedSupplier"><span>Established</span></label>
@@ -837,7 +838,7 @@
   <script src="leadgroups.js?v=2"></script>
   <script src="remind.js?v=1"></script>
   <script src="lasttouch.js?v=1"></script>
-  <script src="app.js?v=84"></script>
+  <script src="app.js?v=85"></script>
   <script src="localtime.js?v=2"></script>
   <script src="shift.js?v=1"></script>
   <script src="callmode.js?v=18"></script>
@@ -851,10 +852,10 @@
   <script src="sheetlib.js?v=1"></script>
   <script src="related.js?v=3"></script>
   <script src="leadage.js?v=1"></script>
-  <script src="whycall.js?v=13"></script>
+  <script src="whycall.js?v=14"></script>
   <script src="leadnotes.js?v=3"></script>
   <script src="leadintel.js?v=2"></script>
-  <script src="callbrief.js?v=8"></script>
+  <script src="callbrief.js?v=9"></script>
   <script src="closereason.js?v=1"></script>
   <script src="avatars.js?v=5"></script>
   <script src="holidays.js?v=12"></script>

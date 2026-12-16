@@ -18,9 +18,13 @@
     return `$${v}`;
   };
 
+  // "None on record" is all CMS's file can say, so never "doesn't take Medicare".
+  const NO_MEDICARE_TITLE = "CMS has no regular Medicare billing on record for this NPI. They may bill Medicare Advantage, Medicaid or private insurance, or too little Medicare to be published";
+  const noMedicareOnRecord = (medicare) => !medicare || !(Number(medicare.totalClaims) > 0);
+
   function medicareItem(medicare) {
-    if (!medicare || medicare.totalClaims == null) {
-      return { key: "medicare", tone: "none", label: "Medicare", text: "No Medicare billing found", title: "No CMS claims data for this NPI" };
+    if (noMedicareOnRecord(medicare)) {
+      return { key: "medicare", tone: "none", label: "Medicare", text: "No Medicare billing on record", title: NO_MEDICARE_TITLE };
     }
     const claims = `${Number(medicare.totalClaims).toLocaleString()} claims`;
     const pay = medicare.medicarePayment;
@@ -230,7 +234,7 @@
     return out;
   }
 
-  const api = { buildWhyCall, describeMix, describeTrend, describeTraits, describeEnrollment, describeShifts, describeTouch, describeStatePattern, revokedItem, money };
+  const api = { buildWhyCall, describeMix, describeTrend, describeTraits, describeEnrollment, describeShifts, describeTouch, describeStatePattern, revokedItem, noMedicareOnRecord, money };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.dmeWhyCall = api;
 
@@ -240,6 +244,7 @@
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
   // The red tag beside a company name in the Prospect and Claimed lists.
+  root.dmeHooks.noMedicareBadge = (medicare) => (noMedicareOnRecord(medicare) ? ` <span class="nomedicare-badge" title="${esc(NO_MEDICARE_TITLE)}">No Medicare billing</span>` : "");
   root.dmeHooks.revokedBadge = (revocation) => {
     const it = revokedItem(revocation);
     return it ? ` <span class="revoked-badge" title="${esc(`${it.text}. ${it.title}`)}">Medicare revoked</span>` : "";

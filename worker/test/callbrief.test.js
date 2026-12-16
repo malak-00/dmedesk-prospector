@@ -48,7 +48,7 @@ test('the same lead always gives the same brief, and it is plain text', () => {
 test('a lead with nothing on file still gets a usable brief', () => {
   const brief = buildCallBrief({ company: { name: 'Bare Supply' }, now: NOW });
   assert.match(fact(brief, 'Ask for'), /No decision maker on file/);
-  assert.match(fact(brief, 'Medicare'), /No Medicare billing found/);
+  assert.match(fact(brief, 'Medicare'), /No Medicare billing on record/);
   assert.equal(brief.script.length, 8);
   assert.match(part(brief, 'Opening line'), /^Hi, this is/);
   assert.equal(buildCallBrief({ now: NOW }).title, 'Lead');
