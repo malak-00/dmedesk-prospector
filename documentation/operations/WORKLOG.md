@@ -1,5 +1,35 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-16 — Agents still seeing the same leads: "already shown" now follows the business (sql/064, not run; Worker not deployed)
+
+**Objective.** Agents still reported repeats after the 2026-12-02 fix (sql/059). Find the real reason and fix it.
+
+**Cause.** Prospect remembered NPIs, not businesses. A business with several locations has several NPIs, and each one came back in a later search as a new lead. Rebuilt every Prospect search since 2026-12-03 read-only (about 10,100 cards). Cards whose business an earlier search had already shown the same rep (same saved group, same official and official's phone, or same name and official): Nora 1,156 of 5,681 (20%), Jasmine 337 of 2,923 (12%), Selene 311 of 1,380 (23%), Kaity 33 of 135 (24%). The exact same NPI repeating was under 2% of cards, nearly all in five searches; "Start over" being left ticked would explain those, but the app does not log it.
+
+**Actions Completed.**
+
+- `sql/064_lead_shown_business.sql`: remembers each shown business per rep and adds `lead_shown_or_related`, which also skips other locations of a shown business. "Left for you" counts the same way.
+- `worker/src/repos/leadShownRepo.js`: uses it, and falls back to sql/059 when sql/064 is not installed. The fallback now asks in parts of 1,000: the API cuts a set of rows off at 1,000, so a very broad search could have let shown leads through.
+- Decided by the user: a big chain shows once per rep, not once per branch; "Start over" keeps staying ticked after a search.
+
+**Checks.** Worker tests 466 OK (2 added). sql/064 run twice in a throwaway local Postgres 16: matching rules, another rep unaffected, dismissed group members ignored, counts, grants. With 330,000 providers and 123,000 shown rows: backfill 12 s, lookup of 200 leads about 15 ms, of 3,000 up to 1 s. Not checked in a browser.
+
+**Database / System Result.** None yet. sql/064 adds an estimated 18 MB.
+
+**Safety Status.** Production was only read. To finish: run sql/064 in the Supabase SQL editor, then deploy the Worker. Deploying first is safe, but repeats stop only once both are done.
+
+## 2026-12-16 — Medicare Advantage network files tested (research, nothing built)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Find out whether Medicare Advantage plans' public provider files list equipment suppliers and match ours.
+
+**Actions Completed.** Downloaded one insurer's file to a temporary folder (Great Plains Medicare Advantage, `H7511_MAPROVIDERS.json`, 8.5 MB) and matched its NPIs read-only: 110 equipment or prosthetics suppliers listed, 105 of them in `npi_records`. Then looked for the large insurers: UnitedHealthcare's public directory answers and lists about 7% of sampled suppliers (13 of 180); Humana, Elevance and Molina refuse automated requests. A wider sample of 600 (15 states) found 34 listed, 25 of them in an MA network, and 512 with no regular Medicare billing on record. Plan, findings, limits and options: [`MEDICARE_ADVANTAGE_DATA_PLAN.md`](../plans/MEDICARE_ADVANTAGE_DATA_PLAN.md).
+
+**Database / System Result.** None.
+
+**Safety Status.** Read-only.
+
 ## 2026-12-15 — Supabase egress 5 GB over: background refreshes cut (deployed)
 
 **Author.** Caro (with Claude).

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { searchCompanies } from '../src/services/companyService.js';
+import { shownAmong } from '../src/repos/leadShownRepo.js';
 import { NO_SUCH_SPECIALTY } from '../src/lib/searchFilters.js';
 
 // A stand-in for the Supabase client: every table query answers "no rows", and
@@ -232,7 +233,8 @@ test('Rescan starts from the top again and skips what was already seen, even whe
 const MISSING = { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
 
 // shown: null = sql/059 not installed; otherwise the NPIs lead_shown already holds for the rep.
-function bookmarksDb(bookmarks, shown = null) {
+// related: null = sql/064 not installed; otherwise the NPIs it says to skip (shown, or the same business).
+function bookmarksDb(bookmarks, shown = null, related = null) {
   const saved = [];
   const recorded = [];
   const db = {
@@ -250,6 +252,7 @@ function bookmarksDb(bookmarks, shown = null) {
       return q;
     },
     rpc: async (fn, args) => {
+      if (fn === 'lead_shown_or_related') return related ? { data: args.p_npis.filter((n) => related.includes(n)), error: null } : MISSING;
       if (fn === 'lead_shown_among') return shown ? { data: args.p_npis.filter((n) => shown.includes(n)), error: null } : MISSING;
       if (fn === 'record_leads_shown') {
         if (!shown) return MISSING;
@@ -272,6 +275,30 @@ test('a lead shown by any earlier search (lead_shown) is skipped, and what is sh
 
   const reset = await searchCompanies(dmedesk, bookmarksDb([], shown), { ...baseCriteria, limit: 20 }, { userId: 'user-1', resetProgress: true });
   assert.equal(reset.companies[0].npi, table[0].npi, 'reset still shows everything again');
+});
+
+test('another location of a business already shown is skipped too (sql/064)', async () => {
+  const shown = [table[0].npi];
+  const related = [table[0].npi, table[2].npi];
+  const result = await searchCompanies(dmedesk, bookmarksDb([], shown, related), { ...baseCriteria, limit: 3 }, { userId: 'user-1' });
+  assert.deepEqual(result.companies.map((c) => c.npi), [table[1].npi, table[3].npi, table[4].npi]);
+
+  const reset = await searchCompanies(dmedesk, bookmarksDb([], shown, related), { ...baseCriteria, limit: 3 }, { userId: 'user-1', resetProgress: true });
+  assert.deepEqual(reset.companies.map((c) => c.npi), table.slice(0, 3).map((r) => r.npi), 'Start over still shows everything');
+});
+
+test('more than 1,000 already-shown leads are all recognised, with or without sql/064', async () => {
+  const npis = Array.from({ length: 2500 }, (_, i) => String(1000000000 + i));
+  const sizes = [];
+  const before064 = { rpc: async (fn, args) => {
+    if (fn !== 'lead_shown_among') return MISSING;
+    sizes.push(args.p_npis.length);
+    return { data: args.p_npis.slice(0, 1000), error: null }; // the API's row limit
+  } };
+  assert.equal((await shownAmong(before064, 'user-1', npis)).size, 2500);
+  assert.deepEqual(sizes, [1000, 1000, 500]);
+  const after064 = { rpc: async (fn, args) => { assert.equal(fn, 'lead_shown_or_related'); return { data: args.p_npis, error: null }; } };
+  assert.equal((await shownAmong(after064, 'user-1', npis)).size, 2500);
 });
 
 test('a different year or keyword list does not show the leads another search already showed', async () => {

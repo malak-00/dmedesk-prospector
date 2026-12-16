@@ -54,6 +54,7 @@ Required manual sequence:
 060_clear_applied_staging.sql    (frees NPPES staging rows of applied runs; then run: select public.clear_applied_nppes_staging();)
 061_clear_applied_medicare_staging.sql (same cleanup also frees medicare_refresh_staging; run after 060, then the same select)
 063_medicare_revocations.sql     (suppliers whose Medicare billing was revoked: list, staging table, apply function; two new tables, nothing existing touched)
+064_lead_shown_business.sql      (already shown follows the business, not only the NPI: other locations of a shown business are skipped; run after 059)
 ```
 
 **Outstanding: `017` and `018`.** The bundle described next always holds
@@ -134,6 +135,7 @@ in `003`); save their output with the run.
 | `060_clear_applied_staging.sql` | Adds `clear_applied_nppes_staging()`: TRUNCATEs `nppes_refresh_staging` when every row belongs to an `applied` run, otherwise deletes only applied runs' rows. The loader calls it after each apply. Then run `select public.clear_applied_nppes_staging();` once | **Run 2026-12-02 by the user; NPPES staging now empty** |
 | `061_clear_applied_medicare_staging.sql` | Replaces `clear_applied_nppes_staging()` so it applies the same rule to `medicare_refresh_staging` (truncate when every row belongs to an applied run, else delete only applied runs' rows). Same name and grants; the Medicare loader now calls it too. Then run `select public.clear_applied_nppes_staging();` once | **Run 2026-12-02 by the user; Medicare staging now empty** |
 | `063_medicare_revocations.sql` | Creates `medicare_revocations` (one row per NPI) and `medicare_revocation_staging`, RLS on, no grants to anon/authenticated; adds `apply_medicare_revocations(run, alerts)`. Nothing existing changed; rerun-safe | **Run 2026-12-15 by the user; first load 7,377 rows, no alerts** |
+| `064_lead_shown_business.sql` | Creates `lead_shown_business (user_id, business_key)`, RLS on, backfilled from `lead_shown` (~180k rows, ~18 MB estimated); adds `provider_business_keys` and `lead_shown_or_related`; replaces `record_leads_shown` and `search_insights_for_user` (same signatures). No lead, claim or group data touched; rerun-safe | **Not run yet** |
 
 ## Notes on individual files
 

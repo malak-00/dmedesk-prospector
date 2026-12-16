@@ -364,7 +364,8 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
   let excludedAsRevoked = 0;
   const seenNpis = {};
   (criteria.excludeNpis || []).forEach((npi) => (seenNpis[String(npi)] = true));
-  // Shown to this rep by any other search (sql/059 lead_shown): skipped, but not
+  // Shown to this rep by any other search (sql/059 lead_shown), or another location
+  // of a business that was (sql/064): skipped, but not
   // saved into this bookmark. Without sql/059, the rep's other bookmarks for the
   // same states and specialties stand in for it.
   const seenElsewhere = new Set();

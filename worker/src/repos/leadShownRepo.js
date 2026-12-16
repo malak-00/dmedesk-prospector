@@ -13,19 +13,32 @@ function isMissing(error) {
   );
 }
 
-// The NPIs among `npis` this rep has been shown. null when sql/059 isn't
-// installed or the lookup fails, so the caller can fall back.
+// The API returns at most this many rows of a set, so a longer list is asked about in parts.
+const MAX_ROWS = 1000;
+
+// The NPIs among `npis` to skip for this rep: shown already, or another location
+// of a business that was (sql/064, one array, so no row limit). Without sql/064,
+// only the exact NPIs (sql/059). null when neither is installed or the lookup
+// fails, so the caller can fall back.
 export async function shownAmong(supabase, userId, npis) {
   if (!userId) return null;
   const list = [...new Set((npis || []).map(String))];
   if (list.length === 0) return new Set();
   try {
-    const { data, error } = await supabase.rpc("lead_shown_among", { p_user: userId, p_npis: list });
-    if (error) {
-      if (!isMissing(error)) console.log("[leadShownRepo] lookup failed: " + error.message);
-      return null;
+    const related = await supabase.rpc("lead_shown_or_related", { p_user: userId, p_npis: list });
+    if (!related.error) return new Set((related.data || []).map(String));
+    if (!isMissing(related.error)) console.log("[leadShownRepo] business lookup failed: " + related.error.message);
+
+    const shown = new Set();
+    for (let i = 0; i < list.length; i += MAX_ROWS) {
+      const { data, error } = await supabase.rpc("lead_shown_among", { p_user: userId, p_npis: list.slice(i, i + MAX_ROWS) });
+      if (error) {
+        if (!isMissing(error)) console.log("[leadShownRepo] lookup failed: " + error.message);
+        return null;
+      }
+      (data || []).forEach((row) => shown.add(String(typeof row === "object" && row !== null ? row.lead_shown_among ?? row.npi : row)));
     }
-    return new Set((data || []).map((row) => String(typeof row === "object" && row !== null ? row.lead_shown_among ?? row.npi : row)));
+    return shown;
   } catch (err) {
     console.log("[leadShownRepo] lookup failed: " + err.message);
     return null;
