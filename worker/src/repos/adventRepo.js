@@ -1,6 +1,6 @@
 // The December advent calendar (sql/058): which doors a person has opened, the look they wear, what they made.
 // Before that file is run the tables don't exist: the month still shows (nothing opened), and writes say which file to run.
-import { WEARABLE, calendarDay, variantFor, cleanDesign, cleanScore, monthFor, presentFor, teamPlace, unlockedLooks } from "../lib/advent.js";
+import { WEARABLE, calendarDay, variantFor, cleanDesign, cleanScore, keptDoors, monthFor, teamPlace, unlockedLooks, wrappedPresents } from "../lib/advent.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -70,12 +70,14 @@ export async function openDoor(supabase, session, input = {}, now = new Date()) 
   const day = Number(input.day);
   if (!Number.isInteger(day) || day < 1 || day > 31) throw httpError(400, "Choose a door");
   if (day > at.day) throw httpError(400, `Door ${day} opens on ${day} December`);
-  const existing = await supabase.from("advent_doors").select("day, item_key, variant, opened_at").eq("user_id", session.id).eq("year", at.year).eq("day", day).maybeSingle();
-  if (existing.error) throw httpError(missingTable(existing.error) ? 503 : 500, missingTable(existing.error) ? NEEDS_058 : "Failed to open the door: " + existing.error.message);
-  if (!existing.data) {
-    const present = presentFor(session.id, teamPlace(session.id, await teamIds(supabase)), at.year, day);
+  const opened = await openedRows(supabase, session.id, at.year);
+  if (opened.unavailable) throw httpError(503, NEEDS_058);
+  if (!keptDoors(opened.rows).has(day)) {
+    const present = wrappedPresents(session.id, teamPlace(session.id, await teamIds(supabase)), at.year, opened.rows).get(day);
+    // A row already here means this door repeated an earlier present: the new present takes its place.
+    const repeated = opened.rows.some((r) => Number(r.day) === day);
     const row = { user_id: session.id, year: at.year, day, item_key: present.key, variant: present.variant, opened_at: now.toISOString() };
-    const { error } = await supabase.from("advent_doors").upsert(row, { onConflict: "user_id,year,day", ignoreDuplicates: true });
+    const { error } = await supabase.from("advent_doors").upsert(row, { onConflict: "user_id,year,day", ignoreDuplicates: !repeated });
     if (error) throw httpError(missingTable(error) ? 503 : 500, missingTable(error) ? NEEDS_058 : "Failed to open the door: " + error.message);
   }
   return getMonth(supabase, session, { day: input.today }, now);

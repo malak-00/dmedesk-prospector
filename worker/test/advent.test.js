@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POOL, FINALES, calendarDay, presentFor, monthFor, teamPlace, unlockedLooks, cleanDesign } from '../src/lib/advent.js';
+import { POOL, FINALES, calendarDay, presentFor, monthFor, teamPlace, unlockedLooks, cleanDesign, wrappedPresents } from '../src/lib/advent.js';
 import { getMonth, openDoor, wear, saveDesign, saveScore } from '../src/repos/adventRepo.js';
 import { variantFor } from '../src/lib/advent.js';
 const presentForVariant = (id) => variantFor(id, 2026, 'santa');
@@ -156,6 +156,51 @@ test('opening doors: today and earlier only, the present is stored, opening twic
   await assert.rejects(openDoor(db, { id: 'a' }, { day: 10, today: '2026-12-10' }, DEC3), /opens on 10 December/);
   const other = await getMonth(db, { id: 'b' }, { day: '2026-12-03' }, DEC3);
   assert.notEqual(other.doors[0].key, before);
+});
+
+test('a teammate leaving or joining mid-month never brings back a present already opened', async () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+  for (const change of ['leave', 'join']) {
+    for (const changeDay of [2, 10, 20, 28]) {
+      const users = ids.map((id) => ({ id }));
+      const db = fakeDb({ users });
+      for (let day = 1; day <= 31; day += 1) {
+        if (day === changeDay) { if (change === 'leave') users.shift(); else users.unshift({ id: '0' }); }
+        const now = new Date(Date.UTC(2026, 11, day, 12));
+        const today = `2026-12-${String(day).padStart(2, '0')}`;
+        const shown = (await getMonth(db, { id: 'e' }, { day: today }, now)).doors[day - 1].key;
+        await openDoor(db, { id: 'e' }, { day, today }, now);
+        assert.equal(db.tables.advent_doors.at(-1).item_key, shown);
+      }
+      assert.equal(new Set(db.tables.advent_doors.map((d) => d.item_key)).size, 31, `${change} on day ${changeDay}`);
+    }
+  }
+});
+
+test('opening waiting doors in any order keeps what is behind the rest', () => {
+  const now = [{ day: 1, item_key: presentFor('u', 4, 2026, 9).key, opened_at: '1' }, { day: 2, item_key: presentFor('u', 4, 2026, 10).key, opened_at: '2' }];
+  const before = wrappedPresents('u', 4, 2026, now);
+  assert.equal(new Set([...before.values()].map((p) => p.key)).size, 29);
+  for (const day of before.keys()) {
+    const after = wrappedPresents('u', 4, 2026, [...now, { day, item_key: before.get(day).key, opened_at: '3' }]);
+    for (const [d, p] of after) assert.equal(p.key, before.get(d).key, `door ${d} after opening ${day}`);
+  }
+});
+
+test('a door that already repeated a present is wrapped again and opens to a new one', async () => {
+  const db = fakeDb({ doors: [
+    { user_id: 'a', year: 2026, day: 1, item_key: 'santa', variant: 1, opened_at: '2026-12-01T10:00:00Z' },
+    { user_id: 'a', year: 2026, day: 3, item_key: 'santa', variant: 1, opened_at: '2026-12-03T10:00:00Z' },
+  ] });
+  const month = await getMonth(db, { id: 'a' }, { day: '2026-12-03' }, DEC3);
+  assert.equal(month.doors[0].opened, true);
+  assert.equal(month.doors[2].opened, false);
+  const after = await openDoor(db, { id: 'a' }, { day: 3, today: '2026-12-03' }, DEC3);
+  assert.equal(db.tables.advent_doors.length, 2);
+  assert.equal(after.doors[2].opened, true);
+  assert.notEqual(after.doors[2].key, 'santa');
+  assert.equal(after.doors[2].key, month.doors[2].key);
+  assert.equal(after.doors[0].key, 'santa');
 });
 
 test('outside December the calendar is off, and missing tables are explained', async () => {

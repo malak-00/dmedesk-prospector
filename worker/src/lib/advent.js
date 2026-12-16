@@ -116,17 +116,54 @@ export function presentFor(userId, place, year, day) {
   return { key: base.key, kind: base.kind, title: base.title, variant: hash(`${userId}:${year}:${base.key}`) % variants };
 }
 
+// The opened doors that count, by day. A present first opened behind one door and then again behind a later one
+// (it happened when the team changed mid-month) only counts the first time; the later door is wrapped again.
+export function keptDoors(opened = []) {
+  const kept = new Map();
+  const had = new Set();
+  for (const o of [...opened].sort((a, b) => String(a.opened_at).localeCompare(String(b.opened_at)) || Number(a.day) - Number(b.day))) {
+    if (had.has(o.item_key)) continue;
+    had.add(o.item_key);
+    kept.set(Number(o.day), o);
+  }
+  return kept;
+}
+
+// What is behind every door this person hasn't opened, by day, never repeating one they have. A person's place moves
+// when someone joins or leaves the team, so a door whose usual present they already had gets a spare from the pool.
+// Opening doors in any order doesn't change what is behind the others.
+export function wrappedPresents(userId, place, year, opened = []) {
+  const kept = keptDoors(opened);
+  const had = new Set([...kept.values()].map((o) => o.item_key));
+  const out = new Map();
+  const repeats = [];
+  for (let day = 1; day <= 31; day += 1) {
+    if (kept.has(day)) continue;
+    const present = presentFor(userId, place, year, day);
+    if (had.has(present.key)) repeats.push(day); else out.set(day, present);
+  }
+  const used = new Set([...had, ...[...out.values()].map((p) => p.key)]);
+  // Spares start with the ones this person's month wouldn't have reached.
+  const spares = POOL.map((_, i) => POOL[(29 + i + place * STEP) % POOL.length]).filter((p) => !used.has(p.key));
+  for (const day of repeats) {
+    const p = spares.shift();
+    out.set(day, { key: p.key, kind: p.kind, title: p.title, variant: variantFor(userId, year, p.key) });
+  }
+  return out;
+}
+
 // The whole month for one person. Doors after today stay wrapped and say nothing about what's inside.
 // opened: rows from advent_doors ({ day, item_key, variant, opened_at }), which keep what was actually opened
 // even if the team changes later.
 export function monthFor(userId, place, year, today, opened = []) {
-  const byDay = new Map(opened.map((o) => [Number(o.day), o]));
+  const byDay = keptDoors(opened);
+  const wrapped = wrappedPresents(userId, place, year, opened);
   const doors = [];
   for (let day = 1; day <= 31; day += 1) {
     if (day > today) { doors.push({ day, locked: true }); continue; }
     const row = byDay.get(day);
     const item = row && itemFor(row.item_key);
-    const present = item ? { key: item.key, kind: item.kind, title: item.title, variant: Number(row.variant) || 0 } : presentFor(userId, place, year, day);
+    const present = item ? { key: item.key, kind: item.kind, title: item.title, variant: Number(row.variant) || 0 } : wrapped.get(day) || presentFor(userId, place, year, day);
     doors.push({ day, ...present, opened: Boolean(row), openedAt: row ? row.opened_at : null });
   }
   return doors;
