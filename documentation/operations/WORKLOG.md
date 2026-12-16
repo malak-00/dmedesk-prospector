@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-16 — Prospect filter "No Medicare billing on record" (sql/065 written, not run; not deployed)
+## 2026-12-16 — Prospect filter "No Medicare billing on record" (sql/065 run, deployed)
 
 **Author.** Caro (with Claude).
 
@@ -12,13 +12,13 @@
 - Worker: `noMedicareBilling` in `searchFilters.js`, its own bookmark in `searchProgressRepo.js` (other bookmarks unchanged), and a capability in `searchInsights.js`.
 - Frontend: checkbox, filter chip and a grey row tag, all hidden until sql/065 is run; it and "Active Medicare biller" / "Min Medicare claims" switch each other off. Card and call brief wording changed to "No Medicare billing on record", with what it can mean.
 
-**Checks.** Worker tests 471 OK (5 added). SQL run twice on a throwaway local PostgreSQL 18: other searches get identical text, the filter and "Active Medicare biller" split a state exactly in two, lookups ignore it, only the service role can run it. Not timed on production, not checked in a browser.
+**Checks.** Worker tests 471 OK (5 added). SQL run twice on a throwaway local PostgreSQL 18: other searches get identical text, the filter and "Active Medicare biller" split a state exactly in two, lookups ignore it, only the service role can run it. On production (read-only): first page with a count took 2.9 s for FL, 1.7 s for TX, 1.0 s for CA, with no Medicare billers in the results. Not checked in a browser.
 
-**Database / System Result.** None yet.
+**Database / System Result.** Pushed as `323181a`; Worker deployed, version `4c6dd807-6ac5-4ae2-8b0e-5d0996475c69`; live site confirmed serving app v85. sql/065 found installed on production on 2026-12-16.
 
 **Safety Status.** Replaces one read-only function; no table or data touched. Rollback: run sql/052 again.
 
-**To go live.** Run sql/065 in the Supabase SQL editor, deploy the Worker, push `docs/`. Any order works.
+**Still to do.** Manual browser check.
 
 ## 2026-12-16 — Agents still seeing the same leads: "already shown" now follows the business (sql/064 run, Worker deployed)
 

@@ -1,6 +1,6 @@
 # Medicare Advantage plan data
 
-**Status.** Phase A built 2026-12-16, not live: `sql/065` not run, Worker and frontend not deployed. Phases B and C not started.
+**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phases B and C not started.
 
 ## Goal
 
@@ -31,7 +31,7 @@ So an MA label mostly marks suppliers that also bill regular Medicare (26 of the
 - **Frontend:** checkbox, chip and label in `docs/index.html`, `docs/app.js`, `docs/whycall.js`.
 - **Check first:** query time for a large state, since the filter matches most rows.
 
-As built: `sql/065_no_medicare_billing_filter.sql`. The checkbox, and a grey "No Medicare billing" tag in Prospect rows, appear only once that file is run. Ticking it unticks "Active Medicare biller" and clears "Min Medicare claims", and the other way round. The lead card and call brief now say "No Medicare billing on record" for no figure and for zero claims. On a local database with 200,000 made-up providers a counted search took 0.3 seconds; not timed on production.
+As built: `sql/065_no_medicare_billing_filter.sql`. The checkbox, and a grey "No Medicare billing" tag in Prospect rows, appear only once that file is run. Ticking it unticks "Active Medicare biller" and clears "Min Medicare claims", and the other way round. The lead card and call brief now say "No Medicare billing on record" for no figure and for zero claims. On a local database with 200,000 made-up providers a counted search took 0.3 seconds; on production 1.0 to 2.9 seconds (CA, TX, FL).
 
 ## Phase B: "Medicare Advantage" label and filter
 
