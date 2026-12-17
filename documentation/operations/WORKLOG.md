@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-17 — Prospect keeps searching until it has the number of leads asked for (pushed)
+## 2026-12-17 — Prospect keeps searching until it has the number of leads asked for (live)
 
 **Author.** Caro (with Claude).
 
@@ -19,7 +19,9 @@
 
 **Safety Status.** No schema, claim or ownership change. Each extra request is logged as a search of its own, so "searches" and "empty searches" in App insights will count higher.
 
-**Still to do.** Push (no Worker deploy needed), then a manual browser check. Separate and not looked into: `GET /search/insights`, the count of leads left, timed out 24 times on 2026-12-17.
+**Live 2026-12-17.** Pushed as `6b2c9a8`; live site confirmed serving app v90 and searchfill v1. No Worker deploy needed. That commit changed this file's line endings by accident; the next one restores them.
+
+**Still to do.** Manual browser check. Separate and not looked into: `GET /search/insights`, the count of leads left, timed out 24 times on 2026-12-17.
 
 ## 2026-12-17 — Admin, Insights and call mode in the new look (deployed)
 
