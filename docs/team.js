@@ -69,7 +69,7 @@
   /* ---------- rendering ---------- */
 
   function totalsRow(label, value, sub) {
-    return `<div class="stat-card"><span class="stat-value">${num(value)}</span><span class="stat-label">${escapeHtml(label)}</span>${sub ? `<span class="team-stat-sub">${escapeHtml(sub)}</span>` : ""}</div>`;
+    return `<div class="kpi-card"><span class="kpi-value">${num(value)}</span><span class="kpi-label">${escapeHtml(label)}</span>${sub ? `<span class="kpi-sub">${escapeHtml(sub)}</span>` : ""}</div>`;
   }
 
   function chartHtml(d) {
@@ -107,20 +107,20 @@
       const claims = sum(r.claims);
       const noShows = sum(r.noShows);
       return `<tr>
-        <td>${window.dmeAvatars ? window.dmeAvatars.html(r.name, 24) : ""}<span class="team-rep">${escapeHtml(r.name)}</span>${r.isAdmin ? ' <span class="reminder-badge reminder-upcoming">admin</span>' : ""}</td>
-        <td class="mono">${num(calls)}</td>
-        <td class="mono">${num(held)}${noShows ? `<span class="team-muted"> / ${noShows} no-show</span>` : ""}</td>
-        <td class="mono">${num(booked)}</td>
-        <td class="mono">${num(claims)}</td>
-        <td class="mono">${num(r.openLeads)}</td>
-        <td class="mono">${r.overdue ? `<span class="team-overdue">${num(r.overdue)}</span>` : "0"}</td>
-        <td class="mono">${num(r.upcomingMeetings)}</td>
+        <td>${window.dmeAvatars ? window.dmeAvatars.html(r.name, 24) : ""}<span class="team-rep">${escapeHtml(r.name)}</span>${r.isAdmin ? ' <span class="role-badge">Admin</span>' : ""}</td>
+        <td class="num">${num(calls)}</td>
+        <td class="num">${num(held)}${noShows ? `<div class="team-muted">${noShows} no-show</div>` : ""}</td>
+        <td class="num">${num(booked)}</td>
+        <td class="num">${num(claims)}</td>
+        <td class="num">${num(r.openLeads)}</td>
+        <td class="num">${r.overdue ? `<span class="team-overdue">${num(r.overdue)}</span>` : "0"}</td>
+        <td class="num">${num(r.upcomingMeetings)}</td>
       </tr>`;
     }).join("");
-    return `<div class="table-wrap"><table class="results-table team-table">
+    return `<div class="ins-table-wrap"><table class="ins-table">
       <thead><tr>
-        <th>Rep</th><th>Calls</th><th>Meetings held</th><th>Booked</th><th>Claims</th>
-        <th title="Claimed and still open right now">Open leads</th><th title="Callbacks past their time right now">Overdue</th><th title="Meetings still ahead right now">Meetings ahead</th>
+        <th>Rep</th><th class="num">Calls</th><th class="num">Meetings held</th><th class="num">Booked</th><th class="num">Claims</th>
+        <th class="num" title="Claimed and still open right now">Open leads</th><th class="num" title="Callbacks past their time right now">Overdue</th><th class="num" title="Meetings still ahead right now">Meetings ahead</th>
       </tr></thead>
       <tbody>${rows || '<tr class="empty-row"><td colspan="8">No reps yet.</td></tr>'}</tbody>
     </table></div>`;
@@ -128,14 +128,13 @@
 
   function userActivityHtml(d) {
     const rows = (d.userActivity || []).map((u) => `
-      <tr><td>${window.dmeAvatars ? window.dmeAvatars.html({ userId: u.id, username: u.username, name: u.displayName || u.username }, 24) : ""}<span class="team-rep">${escapeHtml(u.displayName || u.username)}</span>${u.isAdmin ? ' <span class="reminder-badge reminder-upcoming">admin</span>' : ""}
-          <div class="ctl-sub mono">${escapeHtml(u.username || "")}</div></td>
-        <td class="mono">${num(u.claimedCount)}</td><td class="mono">${num(u.disconnectedCount)}</td>
-        <td class="mono">${num(u.suggestionsCount)}</td><td class="mono">${num(u.distinctSearches)}</td>
-        <td><button type="button" class="link-btn" data-admin-view-leads data-user-id="${escapeHtml(u.id)}" data-display-name="${escapeHtml(u.displayName || "")}">View leads</button></td></tr>`).join("");
-    return `<div class="team-block team-block-table team-userblock"><h4>User activity</h4>
-      <div class="table-wrap"><table class="results-table team-table"><thead><tr>
-        <th>Person</th><th title="Active claimed leads">Claimed</th><th title="Leads sent to Disconnected">Disconnected</th><th title="Suggestions sent">Suggestions</th><th title="Different searches run (each filter combination counts once)">Searches</th><th></th>
+      <tr><td>${window.dmeAvatars ? window.dmeAvatars.html({ userId: u.id, username: u.username, name: u.displayName || u.username }, 24) : ""}<span class="team-rep">${escapeHtml(u.displayName || u.username)}</span>${u.isAdmin ? ' <span class="role-badge">Admin</span>' : ""}<div class="cell-sub">${escapeHtml(u.username || "")}</div></td>
+        <td class="num">${num(u.claimedCount)}</td><td class="num">${num(u.disconnectedCount)}</td>
+        <td class="num">${num(u.suggestionsCount)}</td><td class="num">${num(u.distinctSearches)}</td>
+        <td class="cell-act"><button type="button" class="link-btn" data-admin-view-leads data-user-id="${escapeHtml(u.id)}" data-display-name="${escapeHtml(u.displayName || "")}">View leads</button></td></tr>`).join("");
+    return `<div class="ins-card team-block team-userblock"><h4>User activity</h4>
+      <div class="ins-table-wrap"><table class="ins-table"><thead><tr>
+        <th>Person</th><th class="num" title="Active claimed leads">Claimed</th><th class="num" title="Leads sent to Disconnected">Disconnected</th><th class="num" title="Suggestions sent">Suggestions</th><th class="num" title="Different searches run (each filter combination counts once)">Searches</th><th></th>
       </tr></thead><tbody>${rows || '<tr class="empty-row"><td colspan="6">No users yet.</td></tr>'}</tbody></table></div></div>`;
   }
 
@@ -150,27 +149,23 @@
       body = `<div class="team-state"><span class="spinner"></span> Loading team activity…</div>`;
     } else {
       body = `
-        <div class="admin-stats team-stats">
+        <div class="kpi-strip ins-kpis">
           ${totalsRow("Calls", sum(data.totals.calls), custom && rangeFrom && rangeTo ? `${rangeFrom} to ${rangeTo}` : weeks === 1 ? "this week" : `last ${data.weeks.length} weeks`)}
           ${totalsRow("Meetings held", sum(data.totals.meetingsHeld))}
           ${totalsRow("Meetings booked", sum(data.totals.meetingsBooked))}
           ${totalsRow("Claims", sum(data.totals.claims))}
         </div>
-        <div class="team-grid">
-          <div class="team-block"><h4>By week</h4>${chartHtml(data)}</div>
-          <div class="team-block team-block-table"><h4>By rep</h4>${tableHtml(data)}</div>
+        <div class="ins-card team-block"><h4>By week</h4>${chartHtml(data)}</div>
+        <div class="ins-card team-block"><h4>By rep</h4>${tableHtml(data)}
+          <div class="ins-more"><span>How far claimed leads get, and which reps, specialties and states convert</span><button type="button" class="link-btn" data-goto="insights" data-section="pipeline">Open the pipeline</button></div>
         </div>
-        <p class="team-foot">How far claimed leads get, and which reps, specialties and states convert: <button type="button" class="link-btn" data-goto="insights" data-section="pipeline">Insights &rsaquo; Pipeline</button>.</p>
         ${userActivityHtml(data)}
         <p class="team-foot">Calls are the dated lines in each lead's call log, so they count what was written down. Claims come from the ownership history. Weeks start on Monday (UTC). Open leads, overdue and meetings ahead are as of now.</p>`;
     }
     panel.innerHTML = `
-      <div class="results-toolbar team-toolbar">
-        <div class="results-meta">
-          <div class="results-count">Team activity</div>
-          <div class="results-sub">Calls, meetings and claims per rep</div>
-        </div>
-        <div class="results-actions">
+      <div class="ins-head">
+        <div><h2 class="ins-title">Team activity</h2><p class="ins-sub">Calls, meetings and claims per rep</p></div>
+        <div class="ins-tools">
           <label class="inline-field"><span>Show</span><select data-team="range" ${loading ? "disabled" : ""}>${rangeOptions}</select></label>
           ${custom ? dateInputs("range", rangeFrom, rangeTo) : ""}
           <button type="button" class="btn btn-ghost" data-team="reload" ${loading ? "disabled" : ""}>
@@ -254,7 +249,7 @@
       btn.className = "admin-collapse";
       btn.setAttribute("aria-label", `Collapse or expand ${name}`);
       btn.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      meta.prepend(btn);
+      toolbar.append(btn);
       const toggle = () => {
         const fold = btn.getAttribute("aria-expanded") !== "false";
         setFolded(toolbar, fold);

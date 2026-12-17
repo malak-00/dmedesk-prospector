@@ -367,8 +367,10 @@
     ]);
     const val = (r) => (r.status === "fulfilled" ? r.value : null);
     const state = company.address && company.address.state;
+    // Read aloud and pasted into emails, so the name and city as a person would write them, not the registry's capitals.
+    const tidy = typeof rowName === "function" ? { ...company, name: rowName(company.name), address: { ...company.address, city: rowPlace(company.address && company.address.city) } } : company;
     const input = {
-      company,
+      company: tidy,
       mix: val(mixRes) && val(mixRes).mix,
       trend: val(mixRes) && val(mixRes).trend,
       shifts: val(mixRes) && val(mixRes).shifts,

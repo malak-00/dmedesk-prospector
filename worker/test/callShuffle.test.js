@@ -28,7 +28,7 @@ function openCallMode(count, { remembered = null } = {}) {
     document, console, setTimeout: () => 0, clearTimeout() {}, Math, Date, Map, Set, Promise,
     localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     state: { selected: new Set(), claimedSelected: new Set() }, els: {},
-    escapeHtml: String, uiIcon: () => '', SIGNAL_ICONS: {}, leadInitials: () => '', factsHtml: () => '', capital: String,
+    escapeHtml: String, uiIcon: () => '', SIGNAL_ICONS: {}, leadInitials: () => '', rowName: String, rowPlace: () => '', websiteLink: () => '', factsHtml: () => '', capital: String,
     callResultStatuses: () => ['voicemail'], isCallbackStatus: () => false, meetingIsPast: () => false, formatMeeting: String,
     priorContactBannerHtml: () => '', priorContactSummary: () => '', showToast: (text) => toasts.push(text),
     apiGet: async () => ({ flags: [] }), apiPost: async () => ({}), getSession: () => null, removeCompaniesFromProspect() {},

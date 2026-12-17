@@ -58,27 +58,25 @@
   const kpi = (label, value, sub) =>
     `<div class="kpi-card"><span class="kpi-label">${esc(label)}</span><span class="kpi-value">${esc(value)}</span><span class="kpi-sub">${esc(sub || " ")}</span></div>`;
 
+  const capital = (v) => String(v || "").charAt(0).toUpperCase() + String(v || "").slice(1);
+  const shortDay = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  // The bars stretch to the card; the dates and the key are ordinary text under them, so they stay readable on a phone.
   function chart(daily) {
     if (!daily.length) return "";
-    const W = 720, H = 150, pad = 18;
-    const totals = daily.map((d) => d.claims + d.dials + d.calls);
-    const max = Math.max(1, ...totals);
-    const bw = (W - pad * 2) / daily.length;
+    const H = 100;
+    const max = Math.max(1, ...daily.map((d) => d.claims + d.dials + d.calls));
     const bars = daily.map((d, i) => {
-      const x = pad + i * bw + 1;
-      let y = H - pad;
-      return [["calls", "var(--score-high)"], ["dials", "var(--accent)"], ["claims", "var(--score-mid)"]].map(([key, color]) => {
-        const h = (d[key] / max) * (H - pad * 2);
+      let y = H;
+      const parts = [["calls", "var(--c-calls)"], ["dials", "var(--c-taps)"], ["claims", "var(--c-claims)"]].map(([key, color]) => {
+        const h = (d[key] / max) * H;
         y -= h;
-        return h > 0 ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" fill="${color}"><title>${esc(d.date)}: ${d[key]} ${key}</title></rect>` : "";
+        return h > 0 ? `<rect x="${i * 10 + 1}" y="${y.toFixed(1)}" width="8" height="${h.toFixed(1)}" fill="${color}"/>` : "";
       }).join("");
+      return `<g><title>${esc(shortDay(d.date))}: ${num(d.calls)} logged calls, ${num(d.dials)} phone taps, ${num(d.claims)} claims</title><rect x="${i * 10}" y="0" width="10" height="${H}" fill="transparent"/>${parts}</g>`;
     }).join("");
-    return `<svg class="ins-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily activity: claims, phone taps and logged calls">
-        <line x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}" stroke="var(--hairline)"/>${bars}
-        <text x="${pad}" y="${H - 3}" font-size="10" fill="var(--muted)">${esc(daily[0].date)}</text>
-        <text x="${W - pad}" y="${H - 3}" font-size="10" fill="var(--muted)" text-anchor="end">${esc(daily[daily.length - 1].date)}</text>
-      </svg>
-      <div class="ins-legend"><span><i style="background:var(--score-mid)"></i>Claims</span><span><i style="background:var(--accent)"></i>Phone taps</span><span><i style="background:var(--score-high)"></i>Logged calls</span></div>`;
+    return `<svg class="ins-chart" viewBox="0 0 ${daily.length * 10} ${H}" preserveAspectRatio="none" role="img" aria-label="Daily activity: claims, phone taps and logged calls">${bars}</svg>
+      <div class="ins-chart-days"><span>${esc(shortDay(daily[0].date))}</span><span>busiest day: ${num(max)}</span><span>${esc(shortDay(daily[daily.length - 1].date))}</span></div>
+      <div class="ins-legend"><span><i style="background:var(--c-calls)"></i>Logged calls</span><span><i style="background:var(--c-taps)"></i>Phone taps</span><span><i style="background:var(--c-claims)"></i>Claims</span></div>`;
   }
 
   function trend(p) {
@@ -90,9 +88,9 @@
 
   // One table for every list on this page. With room it is a plain compact table; in a narrow card each row
   // becomes a small stacked block (see .ins-table in style.css), so nothing runs off the card.
-  // cols: [{ label, num? }]; rows: arrays of ready-made (already escaped) cell html.
+  // cols: [{ label, num?, wide? }] (wide: a line of its own when stacked); rows: arrays of ready-made (already escaped) cell html.
   function table(cols, rows) {
-    return `<div class="ins-table-wrap"><table class="ins-table"><thead><tr>${cols.map((c) => `<th${c.num ? ' class="num"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows.map((cells) => `<tr>${cells.map((html, i) => `<td data-label="${esc(cols[i].label)}"${cols[i].num ? ' class="num"' : ""}>${html}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return `<div class="ins-table-wrap"><table class="ins-table"><thead><tr>${cols.map((c) => `<th${c.num ? ' class="num"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows.map((cells) => `<tr>${cells.map((html, i) => `<td data-label="${esc(cols[i].label)}"${cols[i].num ? ' class="num"' : cols[i].wide ? ' class="wide"' : ""}>${html}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }
 
   // Adoption only: who is using the app and who is stuck. Calls, meetings and claims per rep and week are Admin > Team activity.
@@ -102,12 +100,12 @@
     return table(
       [{ label: "Person" }, { label: "Last active" }, { label: "Vs last week" }, { label: "Searches", num: 1 }, { label: "Open leads", num: 1 }, { label: "Never called", num: 1 }],
       list.map((p) => [
-        `${esc(p.name)}${p.isAdmin ? ' <span class="reminder-badge reminder-upcoming">admin</span>' : ""}`,
+        `${esc(p.name)}${p.isAdmin ? ' <span class="role-badge">Admin</span>' : ""}`,
         recent(p) ? esc(ago(p.lastActive)) : `<span class="ins-dim">${esc(ago(p.lastActive))}</span>`,
         trend(p),
         num(p.searches), num(p.openLeads), num(p.neverContacted),
       ]),
-    ) + `<p class="ins-note">Calls, meetings and claims for each rep, week by week: <button type="button" class="link-btn" data-goto="admin" data-section="team">Admin &rsaquo; Team activity</button>.</p>`;
+    ) + `<div class="ins-more"><span>Calls, meetings and claims for each rep, week by week</span><button type="button" class="link-btn" data-goto="admin" data-section="team">Open team activity</button></div>`;
   }
 
   // The billers reps recorded under Call intel, counted, with the objections that came with each (sql/050).
@@ -124,7 +122,7 @@
   // The phone system's calls in the period (sql/053), imported from its call log.
   function callSystemCard(c) {
     if (!c) return `<p class="ins-empty">No phone system calls in this period yet. Import the call log under System.</p>`;
-    return `<p class="ins-note" style="margin-top:0"><strong>${num(c.calls)}</strong> calls, <strong>${num(c.answered)}</strong> answered (${pct(c.rate)}), about ${num(c.talkMinutes)} minutes of conversation.</p>
+    return `<p class="ins-note"><strong>${num(c.calls)}</strong> calls, <strong>${num(c.answered)}</strong> answered (${pct(c.rate)}), about ${num(c.talkMinutes)} minutes of conversation.</p>
       ${table([{ label: "Agent" }, { label: "Calls", num: 1 }, { label: "Answered", num: 1 }, { label: "Rate", num: 1 }],
         c.agents.map((a) => [esc(a.agent), num(a.calls), num(a.answered), pct(a.calls ? a.answered / a.calls : 0)]))}
       ${table([{ label: "Day" }, { label: "Calls", num: 1 }, { label: "Answered", num: 1 }, { label: "Rate", num: 1 }],
@@ -140,7 +138,7 @@
     const st = importState;
     const mapText = st.mapping ? Object.entries(COLUMN_LABELS).map(([k, label]) => `${label}: ${st.mapping[k] >= 0 ? "found" : "not found"}`).join(" \u00b7 ") : "";
     const ready = st.rows.length > 0 && st.mapping && st.mapping.calledAt >= 0 && st.mapping.phone >= 0;
-    return `<p class="ins-note" style="margin-top:0">Upload the call log exported from the phone system (a CSV with one row per call). Calls already imported are skipped, so it is safe to upload an overlapping file. Matched to leads by phone number.</p>
+    return `<p class="ins-note">Upload the call log exported from the phone system (a CSV with one row per call). Calls already imported are skipped, so it is safe to upload an overlapping file. Matched to leads by phone number.</p>
       <div class="intel-grid">
         <label class="intel-field"><span>Call log file (.csv)</span><input type="file" accept=".csv,text/csv" data-ins="calllog-file"></label>
       </div>
@@ -255,7 +253,7 @@
     if (!list.length) return `<p class="ins-empty">Nothing stuck. Every claimed lead has been called or updated.</p>`;
     return table(
       [{ label: "Lead" }, { label: "Claimed by" }, { label: "Waiting", num: 1 }],
-      list.map((l) => [esc(l.company), esc(l.rep), `${num(l.days)} days`]),
+      list.map((l) => [esc(rowName(l.company)), esc(l.rep), `${num(l.days)} days`]),
     );
   }
 
@@ -319,7 +317,7 @@
   function nudgeList(list) {
     if (!list.length) return `<p class="ins-empty">Nobody needs a nudge right now.</p>`;
     return `<ul class="ins-nudges">${list.map((n, i) => `
-      <li data-nudge="${i}"><div class="ins-nudge-head"><strong>${esc(n.name)}</strong><span class="reminder-badge reminder-upcoming">${esc(n.reason)}</span>
+      <li data-nudge="${i}"><div class="ins-nudge-head"><strong>${esc(n.name)}</strong><span class="role-badge">${esc(n.reason)}</span>
         ${n.lastNoteAt ? `<small class="ins-dim">Note sent ${esc(ago(n.lastNoteAt))}</small>` : ""}</div>
         <textarea rows="2" maxlength="500" aria-label="Note to ${esc(n.name)}">${esc(n.text)}</textarea>
         <div class="ins-nudge-actions"><button type="button" class="btn btn-primary btn-small" data-ins="nudge" data-i="${i}">Send as avatar note</button><span class="ins-nudge-status" aria-live="polite"></span></div></li>`).join("")}</ul>`;
@@ -349,7 +347,7 @@
         <li class="${s.zeroShare >= 25 ? "ins-warn" : ""}"><span class="ins-dot"></span><span>Searches that found nothing<small>${num(s.zero)} of ${num(s.total)} (${s.zeroShare}%)</small></span></li>
         <li><span class="ins-dot"></span><span>Typical speed<small>median ${sec(s.medianMs)}, slowest 1 in 20 over ${sec(s.p95Ms)}; ${num(s.slow)} took 5 s or more</small></span></li></ul>
       ${s.zeroTop.length ? table(
-        [{ label: "Empty searches by" }, { label: "Where" }, { label: "Filters on" }, { label: "Times", num: 1 }],
+        [{ label: "Empty searches by" }, { label: "Where" }, { label: "Filters on", wide: 1 }, { label: "Times", num: 1 }],
         s.zeroTop.map((r) => [esc(r.specialty), esc(r.states), esc(r.filters || "none"), num(r.count)]),
       ) : ""}`;
   }
@@ -371,7 +369,7 @@
     if (!u.errors.total) return `<p class="ins-note ins-allgood">No failed requests in the last ${u.errors.days} days.</p>`;
     return `<p class="ins-note">${num(u.errors.total)} failed in the last ${u.errors.days} days (older ones are not listed).</p>
       ${table(
-        [{ label: "Request" }, { label: "Status" }, { label: "Times", num: 1 }, { label: "People", num: 1 }, { label: "Last seen" }, { label: "Message" }],
+        [{ label: "Request" }, { label: "Status" }, { label: "Times", num: 1 }, { label: "People", num: 1 }, { label: "Last seen" }, { label: "Message", wide: 1 }],
         u.errors.top.map((e) => [esc(e.name), esc(e.status), num(e.count), num(e.people), esc(ago(e.last)), esc(e.message)]),
       )}`;
   }
@@ -430,8 +428,8 @@
         <div><h2 class="ins-title">App insights</h2>
           <p class="ins-sub">What's happening in the app. Team numbers leave out super admin and integration accounts. Updated ${esc(new Date(d.generatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}.</p></div>
         <div class="ins-tools">
-          <label class="inline-field">Last <select data-ins="days" aria-label="Time range">${RANGES.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${n} days</option>`).join("")}</select></label>
-          <button type="button" class="btn btn-ghost btn-small" data-ins="reload"${loading ? " disabled" : ""}>${loading ? "Refreshing…" : "Refresh"}</button>
+          <label class="inline-field"><span>Last</span><select data-ins="days" aria-label="Time range">${RANGES.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${n} days</option>`).join("")}</select></label>
+          <button type="button" class="btn btn-ghost" data-ins="reload"${loading ? " disabled" : ""}>${loading ? "Refreshing…" : "Refresh"}</button>
         </div>
       </div>
 
@@ -451,7 +449,7 @@
           ${meetingKpi("Meetings held", "held", held)}
         </div>
         ${sec("Activity per day", chart(d.adoption.daily))}
-        ${sec("What the team is asking for", `<p class="ins-note">${num(fr.suggestions.open)} open suggestion${fr.suggestions.open === 1 ? "" : "s"} (${num(fr.suggestions.last7)} this week), ${num(fr.suggestions.total - fr.suggestions.open)} done. <button type="button" class="link-btn" data-goto="admin" data-section="queues">Read and act on them in Admin</button>.</p>`)}`)}
+        ${sec("What the team is asking for", `<div class="ins-more"><span>${num(fr.suggestions.open)} open suggestion${fr.suggestions.open === 1 ? "" : "s"} (${num(fr.suggestions.last7)} this week), ${num(fr.suggestions.total - fr.suggestions.open)} done</span><button type="button" class="link-btn" data-goto="admin" data-section="queues">Read them in Admin</button></div>`)}`)}
 
       ${pane("people", `
         ${sec("People", people(d.adoption.people))}
@@ -464,8 +462,8 @@
 
       ${pane("pipeline", `
         <div class="ins-grid">
-          ${sec(`How far claimed leads get <label class="ins-period">claimed in <select data-ins="funnel-days" aria-label="Which claims to count">${FUNNEL_RANGES.map(([n, label]) => `<option value="${n}"${n === funnelDays ? " selected" : ""}>${label}</option>`).join("")}</select></label>`, funnel(F), `<p class="ins-note">${num(p.neverContacted)} claimed ${p.neverContacted === 1 ? "lead was" : "leads were"} never contacted ${p.staleDays}+ days after claiming.</p>`)}
-          ${sec("Where leads sit", p.statuses.length ? `<ul class="ins-list">${p.statuses.map((s) => `<li><span class="ins-dot"></span><span>${esc(s.label)}<small>${num(s.count)}</small></span></li>`).join("")}</ul>` : `<p class="ins-empty">No leads yet.</p>`)}
+          ${sec(`How far claimed leads get <label class="inline-field ins-period"><span>Claimed in</span><select data-ins="funnel-days" aria-label="Which claims to count">${FUNNEL_RANGES.map(([n, label]) => `<option value="${n}"${n === funnelDays ? " selected" : ""}>${label}</option>`).join("")}</select></label>`, funnel(F), `<p class="ins-note">${num(p.neverContacted)} claimed ${p.neverContacted === 1 ? "lead was" : "leads were"} never contacted ${p.staleDays}+ days after claiming.</p>`)}
+          ${sec("Where leads sit", p.statuses.length ? `<ul class="ins-list">${p.statuses.map((s) => `<li><span class="ins-dot"></span><span>${esc(capital(s.label))}<small>${num(s.count)}</small></span></li>`).join("")}</ul>` : `<p class="ins-empty">No leads yet.</p>`)}
         </div>
         <div class="ins-grid">
           ${sec("Which specialties convert", segments("Specialty", F.specialties), dataIssues ? `<p class="ins-note">${num(dataIssues.claimed)} claimed leads have no specialty recorded, so they can't be broken down.</p>` : "")}
@@ -489,7 +487,7 @@
         ${sec("Friction", `<ul class="ins-list">
             <li><span class="ins-dot"></span><span>Bad numbers flagged<small>${num(fr.badNumbers.open)} open (${num(fr.badNumbers.wrong)} wrong, ${num(fr.badNumbers.disconnected)} disconnected), ${num(fr.badNumbers.last7)} this week</small></span></li>
             <li><span class="ins-dot"></span><span>Leads sent to disconnected<small>${num(fr.disconnected.count)} (${fr.disconnected.share}% of claimed)</small></span></li>
-            <li><span class="ins-dot"></span><span>Waiting on an admin<small>${esc(queueText || "unknown")} \u00b7 <button type="button" class="link-btn" data-goto="admin" data-section="queues">Open the review queues</button></small></span></li>
+            <li><span class="ins-dot"></span><span>Waiting on an admin<small>${esc(queueText || "unknown")}</small></span><button type="button" class="link-btn" data-goto="admin" data-section="queues">Open the queues</button></li>
             <li><span class="ins-dot"></span><span>Claimed with no call notes<small>${num(fr.leadsWithoutNotes)}</small></span></li></ul>`)}`)}
 
       ${pane("system", sec("System health", system(d.system)) + sec("Phone system call log", importCard()))}

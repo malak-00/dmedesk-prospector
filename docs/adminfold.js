@@ -62,6 +62,11 @@
     panel.querySelectorAll("h3.ctl-h").forEach((h) => foldHeading(h, scope));
     panel.querySelectorAll(".team-block > h4, .team-userblock > h4").forEach((h) => foldHeading(h, scope));
     panel.querySelectorAll(".team-funnel").forEach((b) => foldFunnel(b, scope));
+    panel.querySelectorAll(".ins-table:not([data-named])").forEach((t) => {
+      t.dataset.named = "1";
+      const names = [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+      t.querySelectorAll("tbody tr").forEach((row) => [...row.cells].forEach((cell, i) => { if (names[i] && cell.colSpan === 1) cell.dataset.label = names[i]; }));
+    });
   }
 
   [["teamPanel", "Team"], ["controlsPanel", "Controls"]].forEach(([id, scope]) => {

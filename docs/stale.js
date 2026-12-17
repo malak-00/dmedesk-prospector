@@ -24,6 +24,7 @@
   let targetId = "";
   const picked = new Set();
 
+  const SEARCH_ICON = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3.3 3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const num = (n) => Number(n || 0).toLocaleString();
   const esc = (s) => escapeHtml(String(s ?? ""));
   const norm = (v) => String(v ?? "").trim().toLowerCase();
@@ -51,8 +52,8 @@
     }
     return [...counts.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label));
   }
-  const filterSelect = (key, label, field) => `<label class="inline-field">${label} <select data-stale-filter="${key}"><option value="">All</option>${valuesOf(field).map(([v, o]) => `<option value="${esc(v)}"${filters[key] === v ? " selected" : ""}>${esc(o.label)} (${num(o.count)})</option>`).join("")}</select></label>`;
-  const sortTh = (key, label, cls = "") => `<th${cls ? ` class="${cls}"` : ""} aria-sort="${sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}"><button type="button" class="link-btn" data-stale-sort="${key}" title="Sort by ${label}">${label}${sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}</button></th>`;
+  const filterSelect = (key, label, field) => `<label class="inline-field"><span>${label}</span><select data-stale-filter="${key}"><option value="">All</option>${valuesOf(field).map(([v, o]) => `<option value="${esc(v)}"${filters[key] === v ? " selected" : ""}>${esc(o.label)} (${num(o.count)})</option>`).join("")}</select></label>`;
+  const sortTh = (key, label, cls = "") => `<th${cls ? ` class="${cls}"` : ""} aria-sort="${sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}"><button type="button" class="sort-btn${sortKey === key ? " is-on" : ""}" data-stale-sort="${key}" title="Sort by ${label}">${label}${sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}</button></th>`;
 
   async function load() {
     if (loading) return;
@@ -86,35 +87,37 @@
       const allOn = list.length > 0 && chosen.length === list.length;
       const filtered = Object.values(filters).some(Boolean);
       body = `
-        <p class="ins-note" style="margin-top:0"><strong>${num(data.total)}</strong> claimed lead${data.total === 1 ? "" : "s"} quiet for ${num(days)}+ days${data.total > data.items.length ? ` (the ${num(data.items.length)} quietest are shown)` : ""}.
-          Tick the ones to act on. Notes and history always stay with the lead.</p>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0">
-          <input type="search" class="input-small" data-stale-filter="q" placeholder="Company or NPI" value="${esc(filters.q)}" aria-label="Search company or NPI">
-          <label class="inline-field">Rep <select data-stale-filter="rep"><option value="">All</option>${data.reps.map((r) => `<option value="${esc(r.repId)}"${r.repId === filters.rep ? " selected" : ""}>${esc(r.rep)} (${num(r.count)})</option>`).join("")}</select></label>
+        <div class="ins-card stale-card">
+        <div class="stale-top"><div class="results-count"><span class="count-big">${num(data.total)}</span> quiet lead${data.total === 1 ? "" : "s"}</div>
+          <p class="ins-sub">Nobody has touched ${data.total === 1 ? "it" : "them"} for ${num(days)} days or more${data.total > data.items.length ? `; the ${num(data.items.length)} quietest are listed` : ""}. Tick the ones to act on. Notes and history always stay with the lead.</p></div>
+        <div class="stale-bar">
+          <label class="search-pill">${SEARCH_ICON}<input type="search" data-stale-filter="q" placeholder="Company or NPI" value="${esc(filters.q)}" aria-label="Search company or NPI"></label>
+          <label class="inline-field"><span>Rep</span><select data-stale-filter="rep"><option value="">All</option>${data.reps.map((r) => `<option value="${esc(r.repId)}"${r.repId === filters.rep ? " selected" : ""}>${esc(r.rep)} (${num(r.count)})</option>`).join("")}</select></label>
           ${filterSelect("status", "Status", "status")}${filterSelect("state", "State", "state")}${filterSelect("specialty", "Specialty", "specialty")}
           ${filtered ? `<button type="button" class="link-btn" data-stale="clear-filters">Clear filters</button>` : ""}
           <span class="muted-note">${num(list.length)} shown</span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0">
-          <label class="inline-field">Give to <select data-stale="target"><option value="">Choose a rep…</option>${users.map((u) => `<option value="${esc(u.id)}"${u.id === targetId ? " selected" : ""}>${esc(u.displayName || u.username)}</option>`).join("")}</select></label>
+        <div class="stale-bar stale-acts${chosen.length ? " is-on" : ""}">
+          <span class="stale-picked"><b>${num(chosen.length)}</b> ticked</span>
+          <label class="inline-field"><span>Give to</span><select data-stale="target"><option value="">Choose a rep…</option>${users.map((u) => `<option value="${esc(u.id)}"${u.id === targetId ? " selected" : ""}>${esc(u.displayName || u.username)}</option>`).join("")}</select></label>
           <button type="button" class="btn btn-ghost btn-small" data-stale="reassign"${chosen.length && targetId && !busy ? "" : " disabled"} title="Moves the business to that rep. Notes and history stay, and a note records who moved it.">Reassign${chosen.length ? " " + num(chosen.length) : ""}</button>
           <button type="button" class="btn btn-ghost btn-small" data-stale="disconnect"${chosen.length && !busy ? "" : " disabled"} title="For leads that can't be reached or aren't worth calling. They leave the rep's Claimed list and go to Disconnected.">${busy ? "Working…" : `Send ${chosen.length ? num(chosen.length) + " " : ""}to Disconnected`}</button>
           <button type="button" class="btn btn-primary btn-small" data-stale="hand-back"${chosen.length && !busy ? "" : " disabled"}>${busy ? "Working…" : `Hand back ${chosen.length ? num(chosen.length) : ""} to Prospect`}</button>
         </div>
-        <div class="ins-table-wrap"><table class="ins-table"><thead><tr>
-          <th style="width:34px"><input type="checkbox" data-stale="all" aria-label="Tick every lead shown"${allOn ? " checked" : ""}></th>
+        <div class="ins-table-wrap"><table class="ins-table stale-table"><thead><tr>
+          <th class="cell-check"><input type="checkbox" data-stale="all" aria-label="Tick every lead shown"${allOn ? " checked" : ""}></th>
           ${sortTh("name", "Company")}${sortTh("rep", "Rep")}${sortTh("status", "Status")}${sortTh("state", "State")}${sortTh("specialty", "Specialty")}${sortTh("quiet", "Quiet", "num")}</tr></thead><tbody>${list.length ? list.map((i) => `
-          <tr><td data-label="" style="width:34px"><input type="checkbox" data-stale-npi="${esc(i.npi)}" aria-label="Tick ${esc(i.name)}"${picked.has(i.npi) ? " checked" : ""}></td>
-            <td data-label="Company">${esc(i.name)}<div class="muted-note mono">${esc(i.npi)}</div></td>
-            <td data-label="Rep">${esc(i.rep)}</td><td data-label="Status">${esc(i.status)}</td><td data-label="State">${esc(i.state)}</td><td data-label="Specialty">${esc(i.specialty)}</td>
-            <td data-label="Quiet" class="num">${num(i.quietDays)} days</td></tr>`).join("") : `<tr class="empty-row"><td colspan="7">No leads match these filters.</td></tr>`}</tbody></table></div>`;
+          <tr${picked.has(i.npi) ? ' class="is-picked"' : ""}><td class="cell-check"><input type="checkbox" data-stale-npi="${esc(i.npi)}" aria-label="Tick ${esc(i.name)}"${picked.has(i.npi) ? " checked" : ""}></td>
+            <td class="cell-name">${esc(rowName(i.name))}<div class="cell-sub">NPI ${esc(i.npi)}</div></td>
+            <td data-label="Rep">${esc(i.rep)}</td><td data-label="Status"><span class="cap">${esc(i.status)}</span></td><td data-label="State">${esc(i.state)}</td><td data-label="Specialty">${esc(i.specialty)}</td>
+            <td data-label="Quiet" class="num">${num(i.quietDays)} days</td></tr>`).join("") : `<tr class="empty-row"><td colspan="7">No leads match these filters.</td></tr>`}</tbody></table></div></div>`;
     }
     panel.innerHTML = `
-      <div class="results-toolbar team-toolbar">
-        <div class="results-meta"><div class="results-count">Stale leads</div><div class="results-sub">Claimed leads nobody is working</div></div>
-        <div class="results-actions">
-          <label class="inline-field">Quiet for at least <select data-stale="days">${RANGES.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${n} days</option>`).join("")}</select></label>
-          <button type="button" class="btn btn-ghost btn-small" data-stale="reload"${loading ? " disabled" : ""}>${loading ? "Refreshing…" : "Refresh"}</button>
+      <div class="ins-head">
+        <div><h2 class="ins-title">Stale leads</h2><p class="ins-sub">Claimed leads nobody is working</p></div>
+        <div class="ins-tools">
+          <label class="inline-field"><span>Quiet for</span><select data-stale="days">${RANGES.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${n}+ days</option>`).join("")}</select></label>
+          <button type="button" class="btn btn-ghost" data-stale="reload"${loading ? " disabled" : ""}>${loading ? "Refreshing…" : "Refresh"}</button>
         </div>
       </div>
       <div class="team-body">${body}</div>`;

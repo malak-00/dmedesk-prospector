@@ -197,6 +197,9 @@
       <button type="button" class="link-btn" data-cm="unbad" data-number="${escapeHtml(u.number)}">Undo</button></div>`;
   }
 
+  // "100 NE EXAMPLE ST" as "100 NE Example St".
+  const street = (line) => rowPlace(line).replace(/\b(ne|nw|se|sw|po)\b/gi, (w) => w.toUpperCase());
+
   function describe(item) {
     if (run.mode === "prospect") {
       const dm = (item.decisionMakers || []).find((d) => (d.phone || "").trim()) || (item.decisionMakers || [])[0];
@@ -208,8 +211,8 @@
         contactName: dm ? dm.name || "" : "",
         contactTitle: dm ? dm.title || "" : "",
         contactRole: dm ? dm.roleCategory || "" : "",
-        address: [addr.line1, [addr.city, addr.state].filter(Boolean).join(", "), addr.postalCode].filter(Boolean).join(", "),
-        place: [addr.city, addr.state].filter(Boolean).join(", "),
+        address: [street(addr.line1), rowPlace(addr.city, addr.state), addr.postalCode].filter(Boolean).join(", "),
+        place: rowPlace(addr.city, addr.state),
         stateCode: addr.state || "",
         specialty: item.taxonomy && item.taxonomy.description,
         website: item.website || "",
@@ -229,8 +232,8 @@
       contactName: item.contactName || "",
       contactTitle: item.contactTitle || "",
       contactRole: item.contactRole || "",
-      address: [item.addressLine1, [item.city, item.state].filter(Boolean).join(", "), item.postalCode].filter(Boolean).join(", "),
-      place: [item.city, item.state].filter(Boolean).join(", "),
+      address: [street(item.addressLine1), rowPlace(item.city, item.state), item.postalCode].filter(Boolean).join(", "),
+      place: rowPlace(item.city, item.state),
       stateCode: item.state || "",
       specialty: item.taxonomy,
       website: item.website || "",
@@ -291,13 +294,11 @@
         <a class="btn btn-primary cm-call-btn" href="${href(first.number)}" data-cm="called">${SIGNAL_ICONS.phone}<span>Call ${escapeHtml(first.number)}</span></a>
         <button type="button" class="btn btn-ghost" data-copy-phone="${escapeHtml(first.number)}">${SIGNAL_ICONS.copy}<span>Copy</span></button>
       </div>
-      ${contactName && String(first.label).includes(contactName) ? "" : `<div class="cm-hint">${escapeHtml(first.label)}</div>`}
-      <div class="cm-flag">${flag(first, "wrong", "Wrong number")}${flag(first, "disconnected", "Not in service")}</div>
+      <div class="cm-flag">${contactName && String(first.label).includes(contactName) ? "" : `<span class="cm-hint">${escapeHtml(first.label)}</span>`}${flag(first, "wrong", "Wrong number")}${flag(first, "disconnected", "Not in service")}</div>
       ${others.length || badRows ? `<div class="cm-others">${others.map((p) => `
         <div class="cm-other">
           <span class="cm-other-label">${escapeHtml(p.label)}</span>
-          <a class="btn btn-ghost btn-small" href="${href(p.number)}" data-cm="called">${SIGNAL_ICONS.phone}${escapeHtml(p.number)}</a>
-          <button type="button" class="link-btn" data-copy-phone="${escapeHtml(p.number)}">Copy</button>
+          <span class="phone-pill"><a href="${href(p.number)}" data-cm="called" title="Call ${escapeHtml(p.label)}">${escapeHtml(p.number)}</a><button type="button" data-copy-phone="${escapeHtml(p.number)}" title="Copy phone number" aria-label="Copy phone number">${SIGNAL_ICONS.copy}</button></span>
           ${flag(p, "wrong", "Wrong")}
         </div>`).join("")}${badRows}</div>` : ""}`;
   }
@@ -309,18 +310,18 @@
     }
     if (!rest.length) return "";
     const more = run.queue.length - run.pos - 1 - rest.length;
-    return `<div class="cm-label">Up next</div>
+    return `<div class="detail-block cm-card"><h4>Up next</h4>
       <div class="cm-next">${rest.map((i) => {
         const info = describe(run.queue[i]);
         return `<button type="button" class="cm-next-row" data-cm-jump="${i}" title="Jump to this lead">
-          <span class="cm-next-name">${escapeHtml(info.name)}</span>
+          <span class="cm-next-name">${escapeHtml(rowName(info.name))}</span>
           <span class="cm-next-sub">${escapeHtml(info.place)}</span></button>`;
-      }).join("")}${more > 0 ? `<div class="cm-hint">+ ${more} more</div>` : ""}</div>`;
+      }).join("")}${more > 0 ? `<div class="cm-hint">and ${more} more</div>` : ""}</div></div>`;
   }
 
   function undoHtml() {
     if (!run.undo) return "";
-    return `<div class="cm-undo" role="status"><span>Claimed <strong>${escapeHtml(run.undo.name)}</strong>${run.undo.status ? ` as ${escapeHtml(run.undo.status)}` : ""}.</span>
+    return `<div class="cm-undo" role="status"><span>Claimed <strong>${escapeHtml(rowName(run.undo.name))}</strong>${run.undo.status ? ` as ${escapeHtml(run.undo.status)}` : ""}.</span>
       <button type="button" class="link-btn" data-cm="undo">Undo</button></div>`;
   }
 
@@ -421,8 +422,8 @@
 
     // The lead's own card: who it is, who to call (big Call button), and where it is.
     const factRows = [];
-    if (info.address) factRows.push(["Address", `${escapeHtml(info.address)}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.address)}" target="_blank" rel="noopener">Open in Maps</a>`]);
-    if (info.website) factRows.push(["Website", `<a href="${escapeHtml(info.website)}" target="_blank" rel="noopener">${escapeHtml(info.website)}</a>`]);
+    if (info.address) factRows.push(["Address", `<span class="cm-address"><span>${escapeHtml(info.address)}</span><a class="site-pill" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.address)}" target="_blank" rel="noopener">Open in Maps</a></span>`]);
+    if (info.website) factRows.push(["Website", websiteLink(info.website)]);
     if (info.meeting) factRows.push(["Meeting", `${uiIcon("calendar")} ${escapeHtml(info.meeting)}`]);
     const contactRow = info.contactName ? `<div class="who-row cm-who">
         <div class="lead-avatar lead-avatar-sm" aria-hidden="true">${escapeHtml(leadInitials(info.contactName))}</div>
@@ -432,8 +433,8 @@
         <div class="cm-hero-head">
           <div class="lead-avatar" aria-hidden="true">${escapeHtml(leadInitials(info.name))}</div>
           <div class="cm-hero-title">
-            <div class="cm-name">${escapeHtml(info.name)}</div>
-            <div class="cm-sub cm-muted">${escapeHtml([info.specialty, info.place].filter(Boolean).join(" \u00b7 "))}</div>
+            <div class="cm-name" title="${escapeHtml(info.name)}">${escapeHtml(rowName(info.name))}</div>
+            <div class="cm-sub">${escapeHtml([info.specialty, info.place].filter(Boolean).join(" \u00b7 "))}</div>
           </div>
           ${window.dmeHooks.briefHtml ? `<button type="button" class="btn btn-ghost btn-small cm-brief-btn${run.briefOpen ? " is-on" : ""}" data-cm="brief" aria-pressed="${run.briefOpen}" title="Open the call brief next to this panel">${BRIEF_ICON}<span>Call brief</span></button>` : ""}
         </div>
@@ -458,7 +459,7 @@
       work = `<div class="detail-block cm-card">
         <h4>Log this call</h4>
         <div class="cm-chips">${chipsHtml(callResultStatuses(), "cm-status", run.status)}</div>
-        <textarea class="cm-note" rows="3" maxlength="500" placeholder="Add a note (optional)">${escapeHtml(run.note)}</textarea>
+        <textarea class="cm-note" rows="3" maxlength="500" placeholder="Add a note (optional)" aria-label="Note about this call">${escapeHtml(run.note)}</textarea>
         <div class="cm-label">Call back</div>
         <div class="cm-chips">
           ${CALLBACK_CHOICES.map((o) => `<button type="button" class="choice-chip cm-remind${String(o.days) === run.remind ? " active" : ""}" data-value="${o.days}">${o.label}</button>`).join("")}
@@ -478,7 +479,7 @@
         <h4>Team notes <small>seen by everyone \u00b7 doesn't claim</small></h4>
         <div class="cm-label">How did it go?</div>
         <div class="cm-chips">${prospectResults().map((value) => `<button type="button" class="choice-chip cm-status${value === "disconnected" ? " is-danger" : ""}${value === run.status ? " active" : ""}" data-value="${escapeHtml(value)}">${escapeHtml(capital(value))}</button>`).join("")}</div>
-        <textarea class="cm-note" rows="3" maxlength="480" placeholder="Add a note for the team (optional)">${escapeHtml(run.note)}</textarea>
+        <textarea class="cm-note" rows="3" maxlength="480" placeholder="Add a note for the team (optional)" aria-label="Note for the team">${escapeHtml(run.note)}</textarea>
         ${hooks.annotationsBlock ? hooks.annotationsBlock(npi, { compact: true, noForm: true }) : ""}
       </div>`;
       foot = `<button type="button" class="btn btn-ghost" data-cm="back" ${run.pos === 0 ? "disabled" : ""} title="Previous lead (\u2190)">Back</button>
@@ -493,7 +494,7 @@
           <div class="cm-kicker">${run.mode === "claimed" ? "Calling your leads" : "Calling prospects"}</div>
           <div class="cm-count">${run.pos + 1} of ${total}</div>
         </div>
-        <div class="cm-head-meta"><span>${c.saved} logged</span><span>${c.skipped} skipped</span><span>${c.left} left</span></div>
+        <div class="cm-head-meta"><span><b>${c.saved}</b> logged</span><span><b>${c.skipped}</b> skipped</span><span><b>${c.left}</b> left</span></div>
         ${total > 1 ? `<button type="button" class="btn btn-ghost btn-small cm-shuffle${run.shuffle ? " is-on" : ""}" data-cm="shuffle" title="Put the leads still to call in a new random order">Shuffle</button>` : ""}
         ${total > 1 && run.shuffle ? '<button type="button" class="btn btn-ghost btn-small" data-cm="inorder" title="Put the leads still to call back in their original order">In order</button>' : ""}
         <button type="button" class="btn btn-ghost btn-small" data-cm="close">Close</button>
@@ -542,7 +543,7 @@
     const key = `${run.mode}:${String(lead.npi || lead.name)}`;
     briefPanel.hidden = false;
     document.documentElement.classList.add("brief-open");
-    briefPanel.querySelector(".cbp-name").textContent = lead.name || "";
+    briefPanel.querySelector(".cbp-name").textContent = rowName(lead.name);
     if (briefShownFor === key) return; // a redraw of the same lead: keep what is shown
     const body = briefPanel.querySelector(".cbp-body");
     const token = ++briefToken;

@@ -44,7 +44,7 @@
 
   function roleBadges(u) {
     return [
-      u.isAdmin ? '<span class="role-badge is-admin">Admin</span>' : '<span class="role-badge">Rep</span>',
+      u.isAdmin ? '<span class="role-badge is-strong">Admin</span>' : '<span class="role-badge">Rep</span>',
       u.canClaimForOthers ? '<span class="role-badge" title="Can claim leads on behalf of a teammate">Claims for others</span>' : "",
     ].join(" ");
   }
@@ -53,12 +53,12 @@
     return users.map((u) => `
       <tr class="${u.disabled ? "is-removed" : ""}">
         <td><div class="ctl-name">${window.dmeAvatars ? window.dmeAvatars.html(u, 30) : ""}${escapeHtml(u.displayName)}${isMe(u) ? ' <span class="muted-note">(you)</span>' : ""}</div>
-          <div class="ctl-sub mono">${escapeHtml(u.username)}</div></td>
+          <div class="cell-sub">${escapeHtml(u.username)}</div></td>
         <td>${roleBadges(u)}</td>
         <td>${u.disabled ? `<span class="status-pill is-removed" title="Removed ${escapeHtml(when(u.disabledAt))}">Removed</span>` : '<span class="status-pill is-active">Active</span>'}${u.lockedUntil ? ' <span class="status-pill is-removed" title="Too many wrong passwords. Open Edit to unlock.">Locked</span>' : ""}${u.mustChangePassword ? ' <span class="role-badge" title="Still on the temporary password you gave them">Temp password</span>' : ""}</td>
-        <td class="mono">${u.claimedCount}</td>
-        <td class="mono">${escapeHtml(when(u.createdAt))}</td>
-        <td class="ctl-actions"><button type="button" class="btn btn-ghost btn-small" data-ctl="edit" data-id="${escapeHtml(u.id)}">Edit</button></td>
+        <td class="num">${u.claimedCount}</td>
+        <td class="nowrap">${escapeHtml(when(u.createdAt))}</td>
+        <td class="ctl-actions cell-act"><button type="button" class="btn btn-ghost btn-small" data-ctl="edit" data-id="${escapeHtml(u.id)}">Edit</button></td>
       </tr>`).join("");
   }
 
@@ -70,26 +70,26 @@
       const active = users.filter((u) => !u.disabled).length;
       usersBody = `
         <div class="ctl-summary">${active} active ${active === 1 ? "user" : "users"}${users.length > active ? `, ${users.length - active} removed` : ""}</div>
-        <div class="table-wrap"><table class="results-table ctl-table">
-          <thead><tr><th>Person</th><th>Role</th><th>Status</th><th title="Leads they hold right now">Claimed</th><th>Added</th><th></th></tr></thead>
+        <div class="ins-table-wrap"><table class="ins-table ctl-table">
+          <thead><tr><th>Person</th><th>Role</th><th>Status</th><th class="num" title="Leads they hold right now">Claimed</th><th>Added</th><th></th></tr></thead>
           <tbody>${userRows()}</tbody>
         </table></div>`;
     }
     panel.innerHTML = `
-      <div class="results-toolbar team-toolbar">
-        <div class="results-meta"><div class="results-count">Controls</div><div class="results-sub">Users and what the app is connected to</div></div>
-        <div class="results-actions">
+      <div class="ins-head">
+        <div><h2 class="ins-title">Controls</h2><p class="ins-sub">Users, notes to the team, statuses, and sheet import and export</p></div>
+        <div class="ins-tools">
           <button type="button" class="btn btn-primary" data-ctl="add">+ Add user</button>
           <button type="button" class="btn btn-ghost" data-ctl="reload" ${loading ? "disabled" : ""}>Refresh</button>
         </div>
       </div>
       <div class="team-body${loading && users ? " is-stale" : ""}">
-        <section><h3 class="ctl-h">Users</h3>${usersBody}</section>
-        <section><h3 class="ctl-h">Avatar notes</h3><div id="ctlBuddyHost">${buddyHtml()}</div></section>
-        <section><h3 class="ctl-h">System health</h3><p class="team-foot">Connected services and what is installed in the database are on <button type="button" class="link-btn" data-goto="insights" data-section="system">Insights &rsaquo; System</button>.</p></section>
-        <section><h3 class="ctl-h">Search defaults</h3>${defaultsHtml()}</section>
-        <section><h3 class="ctl-h">Statuses</h3>${statusesHtml()}</section>
-        <section><h3 class="ctl-h">Sheet import &amp; export</h3><div id="ctlSheetHost">${users ? sheetHtml() : ""}</div></section>
+        <section class="ins-card"><h3 class="ctl-h">Users</h3>${usersBody}</section>
+        <section class="ins-card"><h3 class="ctl-h">Avatar notes</h3><div id="ctlBuddyHost">${buddyHtml()}</div></section>
+        <section class="ins-card"><h3 class="ctl-h">System health</h3><div class="ins-more"><span>Connected services, and what is installed in the database</span><button type="button" class="link-btn" data-goto="insights" data-section="system">Open system health</button></div></section>
+        <section class="ins-card"><h3 class="ctl-h">Search defaults</h3>${defaultsHtml()}</section>
+        <section class="ins-card"><h3 class="ctl-h">Statuses</h3>${statusesHtml()}</section>
+        <section class="ins-card"><h3 class="ctl-h">Sheet import &amp; export</h3><div id="ctlSheetHost">${users ? sheetHtml() : ""}</div></section>
       </div>`;
   }
 
@@ -288,17 +288,17 @@
     const list = (users || []).filter((u) => !u.disabled);
     if (!list.length) return "";
     const byId = new Map((buddyData.people || []).map((p) => [p.userId, p]));
-    return `<h4 style="margin-top:18px">Birthdays and work anniversaries</h4>
+    return `<h4>Birthdays and work anniversaries</h4>
       <p class="ctl-help">Optional. The avatar wishes them a happy birthday (month and day only, no year is stored) and marks each work anniversary, and tells their teammates.</p>
-      <table class="results-table ctl-table ctl-people-table"><thead><tr><th>Person</th><th>Birthday (month and day)</th><th>Started</th><th></th></tr></thead><tbody>
+      <table class="ins-table ctl-table ctl-people-table"><thead><tr><th>Person</th><th>Birthday (month and day)</th><th>Started</th><th></th></tr></thead><tbody>
       ${list.map((u) => {
         const p = byId.get(u.id) || {};
         const [mm, dd] = String(p.birthday || "").split("-");
         return `<tr data-person="${escapeHtml(u.id)}"><td>${escapeHtml(u.displayName)}</td>
-          <td><select data-person-month aria-label="Birthday month"><option value="">Month</option>${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, i) => `<option value="${String(i + 1).padStart(2, "0")}" ${mm === String(i + 1).padStart(2, "0") ? "selected" : ""}>${m}</option>`).join("")}</select>
+          <td class="ctl-birthday"><select data-person-month aria-label="Birthday month"><option value="">Month</option>${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, i) => `<option value="${String(i + 1).padStart(2, "0")}" ${mm === String(i + 1).padStart(2, "0") ? "selected" : ""}>${m}</option>`).join("")}</select>
             <select data-person-day aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option value="${String(i + 1).padStart(2, "0")}" ${dd === String(i + 1).padStart(2, "0") ? "selected" : ""}>${i + 1}</option>`).join("")}</select></td>
           <td><input type="date" data-person-start value="${escapeHtml(p.startedOn || "")}" aria-label="Start date"></td>
-          <td><button type="button" class="link-btn" data-ctl="buddy-person">Save</button></td></tr>`;
+          <td class="cell-act"><button type="button" class="link-btn" data-ctl="buddy-person">Save</button></td></tr>`;
       }).join("")}</tbody></table>`;
   }
 
@@ -319,12 +319,12 @@
         <button type="button" class="btn btn-primary btn-small" data-ctl="buddy-send">Send</button>
       </div>
       <label class="checkbox ctl-wins"><input type="checkbox" id="ctlBuddyWins" ${buddyData.settings && buddyData.settings.teamWins ? "checked" : ""}><span>Tell the team when someone onboards a lead (a pop-up for everyone else, for a day)</span></label>
-      ${notes.length ? `<table class="results-table ctl-table ctl-note-table"><thead><tr><th>Note</th><th>For</th><th>Status</th><th title="People who have been shown it">Seen</th><th></th></tr></thead><tbody>
+      ${notes.length ? `<table class="ins-table ctl-table ctl-note-table"><thead><tr><th>Note</th><th>For</th><th>Status</th><th class="num" title="People who have been shown it">Seen</th><th></th></tr></thead><tbody>
         ${notes.map((n) => `<tr><td class="ctl-note-cell">${escapeHtml(n.body)}${n.reactions && n.reactions.length ? `<div class="ctl-react-list">${n.reactions.map((r) => `${escapeHtml(r.name)}${r.reaction ? ` (${escapeHtml(REACTION_WORDS[r.reaction] || r.reaction)})` : ""}${r.reply ? ` \u201c${escapeHtml(r.reply)}\u201d` : ""}`).join(" \u00b7 ")}</div>` : ""}</td><td>${escapeHtml(n.to)}${n.repeatWeekday !== null && n.repeatWeekday !== undefined ? `<div class="ctl-sub">every ${WEEKDAY_NAMES[n.repeatWeekday]}</div>` : ""}</td>
-          <td><span class="status-pill ${n.state === "showing" ? "is-active" : "is-removed"}">${NOTE_STATE[n.state] || n.state}</span><div class="ctl-sub">${n.state === "scheduled" ? `from ${escapeHtml(when(n.showFrom))}` : n.expiresAt ? `until ${escapeHtml(when(n.expiresAt))}` : ""}</div></td>
-          <td class="mono">${n.seenBy}</td>
-          <td><button type="button" class="link-btn" data-ctl="buddy-retire" data-id="${escapeHtml(n.id)}">Retire</button></td></tr>`).join("")}
-      </tbody></table>` : '<div class="muted-note" style="margin-top:12px;">No notes yet.</div>'}
+          <td><span class="status-pill ${n.state === "showing" ? "is-active" : "is-quiet"}">${NOTE_STATE[n.state] || n.state}</span><div class="ctl-sub">${n.state === "scheduled" ? `from ${escapeHtml(when(n.showFrom))}` : n.expiresAt ? `until ${escapeHtml(when(n.expiresAt))}` : ""}</div></td>
+          <td class="num">${n.seenBy}</td>
+          <td class="cell-act"><button type="button" class="link-btn" data-ctl="buddy-retire" data-id="${escapeHtml(n.id)}">Retire</button></td></tr>`).join("")}
+      </tbody></table>` : '<div class="muted-note">No notes yet.</div>'}
       ${peopleHtml()}
       ${teamHtml()}
     </div>`;
@@ -340,25 +340,25 @@
     const mood = buddyData.mood || [];
     const kudos = buddyData.kudos || [];
     return `${unavailable}
-      <h4 style="margin-top:18px">Call scripts</h4>
+      <h4>Call scripts</h4>
       <p class="ctl-help">Openers and voicemail scripts shown beside call mode. Leave the specialty blank for every lead, or type part of a specialty name (for example "orthotic") to show it only for those leads.</p>
       <div class="ctl-run ctl-note-row">
-        <label class="ctl-inline">Title <input type="text" id="ctlScriptTitle" maxlength="60" placeholder="Opener" style="width:150px"></label>
-        <label class="ctl-inline">Specialty (optional) <input type="text" id="ctlScriptSpecialty" maxlength="80" placeholder="all leads" style="width:150px"></label>
+        <label class="ctl-inline">Title <input type="text" id="ctlScriptTitle" maxlength="60" placeholder="Opener"></label>
+        <label class="ctl-inline">Specialty (optional) <input type="text" id="ctlScriptSpecialty" maxlength="80" placeholder="all leads"></label>
       </div>
       <textarea id="ctlScriptBody" class="ctl-note-input" rows="3" maxlength="800" placeholder="Hi, this is [name] from [company]. I'm calling because..." aria-label="Script"></textarea>
       <div class="ctl-run"><button type="button" class="btn btn-primary btn-small" data-ctl="buddy-script">Add script</button></div>
-      ${scripts.length ? `<table class="results-table ctl-table ctl-note-table"><thead><tr><th>Script</th><th>For</th><th></th></tr></thead><tbody>
+      ${scripts.length ? `<table class="ins-table ctl-table ctl-note-table"><thead><tr><th>Script</th><th>For</th><th></th></tr></thead><tbody>
         ${scripts.map((sc) => `<tr><td class="ctl-note-cell"><strong>${escapeHtml(sc.title)}</strong><div>${escapeHtml(sc.body)}</div></td><td>${escapeHtml(sc.specialty || "All leads")}</td>
-          <td><button type="button" class="link-btn" data-ctl="buddy-script-retire" data-id="${escapeHtml(sc.id)}">Retire</button></td></tr>`).join("")}
-      </tbody></table>` : '<div class="muted-note" style="margin-top:10px;">No scripts yet.</div>'}
+          <td class="cell-act"><button type="button" class="link-btn" data-ctl="buddy-script-retire" data-id="${escapeHtml(sc.id)}">Retire</button></td></tr>`).join("")}
+      </tbody></table>` : '<div class="muted-note">No scripts yet.</div>'}
 
-      <h4 style="margin-top:18px">How the team is feeling</h4>
+      <h4>How the team is feeling</h4>
       ${moodHtml(mood)}
 
-      <h4 style="margin-top:18px">Recent kudos</h4>
-      ${kudos.length ? `<table class="results-table ctl-table"><thead><tr><th>From</th><th>To</th><th>Message</th><th>When</th></tr></thead><tbody>
-        ${kudos.map((k) => `<tr><td>${window.dmeAvatars ? window.dmeAvatars.html(k.from, 22) : ""}${escapeHtml(k.from)}</td><td>${window.dmeAvatars ? window.dmeAvatars.html(k.to, 22) : ""}${escapeHtml(k.to)}</td><td class="ctl-note-cell">${escapeHtml(k.body)}</td><td class="mono">${escapeHtml(when(k.at))}</td></tr>`).join("")}
+      <h4>Recent kudos</h4>
+      ${kudos.length ? `<table class="ins-table ctl-table"><thead><tr><th>From</th><th>To</th><th>Message</th><th>When</th></tr></thead><tbody>
+        ${kudos.map((k) => `<tr><td>${window.dmeAvatars ? window.dmeAvatars.html(k.from, 22) : ""}${escapeHtml(k.from)}</td><td>${window.dmeAvatars ? window.dmeAvatars.html(k.to, 22) : ""}${escapeHtml(k.to)}</td><td class="ctl-note-cell">${escapeHtml(k.body)}</td><td class="nowrap">${escapeHtml(when(k.at))}</td></tr>`).join("")}
       </tbody></table>` : '<div class="muted-note">No kudos yet.</div>'}`;
   }
 
@@ -378,8 +378,8 @@
         <span class="mood-pill m2">${uiIcon("meh")} <strong>${sum("okay")}</strong> Okay</span>
         <span class="mood-pill m1">${uiIcon("frown")} <strong>${sum("rough")}</strong> Rough</span>
       </div>
-      <table class="results-table ctl-table mood-table"><thead><tr><th>Day</th><th>Answers</th><th>Great</th><th>Okay</th><th>Rough</th><th class="mood-bar-col"></th></tr></thead><tbody>
-        ${days.map((d) => `<tr><td>${escapeHtml(label(d))}</td><td class="mono">${total(d) || "\u2014"}</td><td class="mono">${d.great || ""}</td><td class="mono">${d.okay || ""}</td><td class="mono">${d.rough || ""}</td>
+      <table class="ins-table ctl-table mood-table"><thead><tr><th>Day</th><th class="num">Answers</th><th class="num">Great</th><th class="num">Okay</th><th class="num">Rough</th><th class="mood-bar-col"></th></tr></thead><tbody>
+        ${days.map((d) => `<tr><td>${escapeHtml(label(d))}</td><td class="num">${total(d) || "\u2014"}</td><td class="num">${d.great || "0"}</td><td class="num">${d.okay || "0"}</td><td class="num">${d.rough || "0"}</td>
           <td class="mood-bar-col">${total(d) ? `<div class="mood-bar" aria-hidden="true"><i class="m3" style="width:${(d.great / total(d)) * 100}%"></i><i class="m2" style="width:${(d.okay / total(d)) * 100}%"></i><i class="m1" style="width:${(d.rough / total(d)) * 100}%"></i></div>` : ""}</td></tr>`).join("")}
       </tbody></table>`;
   }
@@ -522,9 +522,9 @@
       <h4>Tidy the statuses</h4>
       <p class="ctl-help">${clean.length} status${clean.length === 1 ? " is" : "es are"} already clean (${clean.map((r) => `${escapeHtml(r.status)} ${r.count}`).join(", ") || "none yet"}).
         ${todo.length ? `Below are the others: spellings that mean the same thing, and ones that say nothing. Pick what each should become and apply. Only the status text changes (not who owns the lead), and an undo file downloads.` : "Nothing to tidy."}</p>
-      ${todo.length ? `<table class="results-table ctl-table ctl-status-table"><thead><tr><th>Stored as</th><th>Leads</th><th></th><th>Becomes</th></tr></thead><tbody>${todo.map((r) => `
-        <tr class="${r.junk ? "is-junk" : ""}"><td><strong>${escapeHtml(r.status)}</strong></td><td class="mono">${r.count}</td><td class="muted-note">${escapeHtml(note(r))}</td>
-          <td>${r.why === "disconnected" ? '<span class="muted-note">Handled by Send to Disconnected</span>' : `<select data-status-from="${escapeHtml(r.status)}">${options(r)}</select>`}</td></tr>`).join("")}</tbody></table>
+      ${todo.length ? `<table class="ins-table ctl-table ctl-status-table"><thead><tr><th>Stored as</th><th class="num">Leads</th><th></th><th>Becomes</th></tr></thead><tbody>${todo.map((r) => `
+        <tr class="${r.junk ? "is-junk" : ""}"><td><strong>${escapeHtml(r.status)}</strong></td><td class="num">${r.count}</td><td class="muted-note">${escapeHtml(note(r))}</td>
+          <td class="wide">${r.why === "disconnected" ? '<span class="muted-note">Handled by Send to Disconnected</span>' : `<select data-status-from="${escapeHtml(r.status)}">${options(r)}</select>`}</td></tr>`).join("")}</tbody></table>
         <div class="ctl-run"><button type="button" class="btn btn-primary" data-status="apply" ${pending.length ? "" : "disabled"}>Apply ${pending.length} change${pending.length === 1 ? "" : "s"}</button>
           <span class="muted-note">${pending.reduce((n, r) => n + r.count, 0)} lead${pending.reduce((n, r) => n + r.count, 0) === 1 ? "" : "s"} affected</span></div>` : ""}
       ${statusResult ? `<div class="ctl-summary">Changed ${statusResult.leadsChanged} lead${statusResult.leadsChanged === 1 ? "" : "s"}: ${statusResult.summary.filter((x) => x.leads).map((x) => `${escapeHtml(x.from)} \u2192 ${escapeHtml(x.to)} (${x.leads})`).join(", ")}.</div>` : ""}
@@ -606,7 +606,7 @@
           <label class="field"><span>${opt.useSheetStatus ? "Status when the sheet's is blank" : "Status for every lead"}</span><input type="text" data-sheet-opt="fixedStatus" value="${escapeHtml(opt.fixedStatus)}" maxlength="60"></label>
         </div>
         ${q.openers.length ? `<div class="cm-label">Who gets each opener's leads</div>
-        <table class="results-table ctl-table ctl-openers"><tbody>${q.openers.map((o) => `
+        <table class="ins-table ctl-table ctl-openers"><tbody>${q.openers.map((o) => `
           <tr><td>${o.name ? escapeHtml(o.name) : '<span class="muted-note">(blank opener)</span>'}</td><td class="mono">${o.count}</td>
             <td><select data-sheet-opener="${escapeHtml(o.name)}"><option value="">Don't import these</option>${activeUsers().map((u) =>
               `<option value="${escapeHtml(u.username)}" ${imp.openerUser[o.name] === u.username ? "selected" : ""}>${escapeHtml(u.displayName)}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table>` : ""}
@@ -652,7 +652,7 @@
     return `<div class="ctl-results">
       <div class="ctl-summary">${imp.phase === "done" ? "Finished." : "Preview (nothing was written)."} ${chips}</div>
       ${conflictsHtml()}
-      ${problems.length ? `<table class="results-table ctl-table"><thead><tr><th>Row</th><th>Company</th><th>Result</th></tr></thead><tbody>${problems.slice(0, 40).map(({ c, r }) => `
+      ${problems.length ? `<table class="ins-table ctl-table"><thead><tr><th>Row</th><th>Company</th><th>Result</th></tr></thead><tbody>${problems.slice(0, 40).map(({ c, r }) => `
         <tr><td class="mono">${c.rowNumber}</td><td>${escapeHtml(c.company || c.npi)}</td><td>${escapeHtml(sheetLib.RESULT_LABELS[r.result] || r.result)}: ${escapeHtml(r.detail)}</td></tr>`).join("")}</tbody></table>
         ${problems.length > 40 ? `<div class="muted-note">+ ${problems.length - 40} more in the download.</div>` : ""}` : ""}
       <button type="button" class="btn btn-ghost btn-small" data-sheet="results">Download result CSV</button>
@@ -738,7 +738,7 @@
     return `<div class="team-block ctl-conflicts">
       <h4>Sheet conflicts <span class="role-badge">${open} to decide</span></h4>
       <p class="ctl-help">The sheet and the app disagree about who owns these, or the sheet has no usable rep for them. Nothing was taken over. Where there is no rep, choose one. "Give to" moves the lead (and the rest of that business) and records why; "Claim for" adds a lead the app doesn't have; "Keep"/"Skip" leaves it as it is.</p>
-      <table class="results-table ctl-table"><thead><tr><th>Row</th><th>Company</th><th>Sheet says</th><th>App says</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="ins-table ctl-table"><thead><tr><th>Row</th><th>Company</th><th>Sheet says</th><th>App says</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     </div>`;
   }
 

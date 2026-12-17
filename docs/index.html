@@ -25,7 +25,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Plus+Jakarta+Sans:wght@600..800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="icons/bd-icon-light.png" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/png" href="icons/bd-icon-dark.png" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="style.css?v=123">
+<link rel="stylesheet" href="style.css?v=124">
 <link rel="stylesheet" href="advent.css?v=39">
 </head>
 <body>
@@ -553,16 +553,26 @@
       <section class="results-panel team-panel" id="controlsPanel" aria-label="Controls" hidden></section>
       <section class="results-panel team-panel" id="stalePanel" aria-label="Stale leads" hidden></section>
       <section class="results-panel admin-panel" id="adminQueuesPanel">
-        <div class="admin-stats" id="adminStats">
-          <div class="stat-card"><span class="stat-value" id="statTotalUsers">—</span><span class="stat-label">Users</span></div>
-          <div class="stat-card"><span class="stat-value" id="statClaimedLeads">—</span><span class="stat-label">Claimed leads</span></div>
-          <div class="stat-card"><span class="stat-value" id="statDisconnectedLeads">—</span><span class="stat-label">Disconnected</span></div>
-          <div class="stat-card"><span class="stat-value" id="statSuggestions">—</span><span class="stat-label">Suggestions</span></div>
+        <div class="ins-head">
+          <div><h2 class="ins-title">Review queues</h2><p class="ins-sub">What is waiting for an admin to decide</p></div>
+          <div class="ins-tools">
+            <button class="btn btn-ghost" id="refreshAdminBtn">
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+        <div class="kpi-strip ins-kpis" id="adminStats">
+          <div class="kpi-card"><span class="kpi-value" id="statTotalUsers">—</span><span class="kpi-label">Users</span></div>
+          <div class="kpi-card"><span class="kpi-value" id="statClaimedLeads">—</span><span class="kpi-label">Claimed leads</span></div>
+          <div class="kpi-card"><span class="kpi-value" id="statDisconnectedLeads">—</span><span class="kpi-label">Disconnected</span></div>
+          <div class="kpi-card"><span class="kpi-value" id="statSuggestions">—</span><span class="kpi-label">Suggestions</span></div>
         </div>
 
+        <section class="ins-card queue-card">
         <div class="results-toolbar">
           <div class="results-meta">
-            <div class="results-count">Ownership conflicts</div>
+            <div class="results-count">Ownership conflicts</div><span class="queue-count" id="conflictsCount" hidden></span>
             <div class="results-sub" id="conflictsSummary">Checking…</div>
           </div>
         </div>
@@ -570,13 +580,16 @@
           <div class="conflicts-empty" id="conflictsEmpty">Checking…</div>
           <div id="conflictsList"></div>
         </div>
+        </section>
 
+        <section class="ins-card queue-card">
         <div class="results-toolbar">
           <div class="results-meta">
-            <div class="results-count">Possible duplicates</div>
+            <div class="results-count">Possible duplicates</div><span class="queue-count" id="matchReviewsCount" hidden></span>
             <div class="results-sub" id="matchReviewsSummary">Checking…</div>
           </div>
-          <div class="results-actions">
+        </div>
+          <div class="queue-tools">
             <label class="checkbox admin-bulk-select-all">
               <input type="checkbox" id="matchReviewsSelectAll" disabled>
               <span>Select all eligible</span>
@@ -600,7 +613,6 @@
               </select>
             </label>
           </div>
-        </div>
         <div class="merge-progress" id="mergeAllProgress" role="status" aria-live="polite" hidden>
           <span class="spinner" aria-hidden="true"></span>
           <span class="merge-progress-text" id="mergeAllProgressText"></span>
@@ -612,10 +624,12 @@
           <div id="matchReviewsList" class="match-reviews-list"></div>
           <button type="button" class="btn btn-ghost match-reviews-more" id="matchReviewsMoreBtn" hidden>Show more</button>
         </div>
+        </section>
 
+        <section class="ins-card queue-card">
         <div class="results-toolbar">
           <div class="results-meta">
-            <div class="results-count">Provider changes</div>
+            <div class="results-count">Provider changes</div><span class="queue-count" id="providerChangesCount" hidden></span>
             <div class="results-sub" id="providerChangesSummary">Checking…</div>
           </div>
         </div>
@@ -624,20 +638,16 @@
           <div id="providerChangesList" class="match-reviews-list"></div>
           <button type="button" class="btn btn-ghost match-reviews-more" id="providerChangesMoreBtn" hidden>Show more</button>
         </div>
+        </section>
 
+        <section class="ins-card queue-card">
         <div class="results-toolbar">
           <div class="results-meta">
-            <div class="results-count">Suggestions</div>
-          </div>
-          <div class="results-actions">
-            <button class="btn btn-ghost" id="refreshAdminBtn">
-              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span>Refresh</span>
-            </button>
+            <div class="results-count">Suggestions</div><span class="queue-count" id="suggestionsCount" hidden></span>
           </div>
         </div>
-        <div class="table-wrap">
-          <table class="results-table" id="adminSuggestionsTable">
+        <div class="ins-table-wrap">
+          <table class="ins-table" id="adminSuggestionsTable">
             <thead>
               <tr>
                 <th>Submitted by</th>
@@ -651,6 +661,7 @@
             </tbody>
           </table>
         </div>
+        </section>
       </section>
     </div>
   </main>
@@ -668,8 +679,8 @@
         <span>Search</span>
         <input type="text" id="adminUserLeadsSearchInput" placeholder="Company, NPI, city, contact…">
       </label>
-      <div class="table-wrap admin-leads-table-wrap">
-        <table class="results-table" id="adminUserLeadsTable">
+      <div class="admin-leads-table-wrap">
+        <table class="ins-table" id="adminUserLeadsTable">
           <thead>
             <tr>
               <th class="sortable" data-sort-key="company">Company<span class="sort-arrow"></span></th>
@@ -873,24 +884,24 @@
   <script src="leadgroups.js?v=3"></script>
   <script src="remind.js?v=1"></script>
   <script src="lasttouch.js?v=1"></script>
-  <script src="app.js?v=88"></script>
+  <script src="app.js?v=89"></script>
   <script src="localtime.js?v=2"></script>
   <script src="shift.js?v=1"></script>
-  <script src="callmode.js?v=20"></script>
+  <script src="callmode.js?v=21"></script>
   <script src="today.js?v=25"></script>
   <script src="calllogcsv.js?v=1"></script>
-  <script src="insights.js?v=16"></script>
+  <script src="insights.js?v=17"></script>
   <script src="superhome.js?v=7"></script>
   <script src="dialtrack.js?v=2"></script>
-  <script src="team.js?v=11"></script>
-  <script src="stale.js?v=3"></script>
+  <script src="team.js?v=12"></script>
+  <script src="stale.js?v=4"></script>
   <script src="sheetlib.js?v=1"></script>
   <script src="related.js?v=4"></script>
   <script src="leadage.js?v=1"></script>
   <script src="whycall.js?v=15"></script>
   <script src="leadnotes.js?v=4"></script>
   <script src="leadintel.js?v=3"></script>
-  <script src="callbrief.js?v=10"></script>
+  <script src="callbrief.js?v=11"></script>
   <script src="closereason.js?v=1"></script>
   <script src="avatars.js?v=5"></script>
   <script src="holidays.js?v=12"></script>
@@ -906,8 +917,8 @@
   <script src="advent-music.js?v=1"></script>
   <script src="advent.js?v=37"></script>
   <script src="perks.js?v=2"></script>
-  <script src="controls.js?v=14"></script>
-  <script src="adminfold.js?v=1"></script>
+  <script src="controls.js?v=15"></script>
+  <script src="adminfold.js?v=2"></script>
   <script src="kwfold.js?v=2"></script>
   <script src="usermenu.js?v=1"></script>
   <script src="refineclear.js?v=3"></script>

@@ -1,5 +1,29 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-17 — Admin, Insights and call mode in the new look (not deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Give the three remaining screens the look Today, Prospect and Claimed got, and make them fit every screen size. Nothing a person could see or do before is removed.
+
+**Actions Completed.** Frontend only (`docs/style.css`, `index.html`, `app.js`, `team.js`, `stale.js`, `controls.js`, `adminfold.js`, `insights.js`, `callmode.js`, `callbrief.js`).
+
+- All three: every bare link is a button or a pill, headings are sentence case, choices are pills with their name inside, and company names and cities show in title case (display only). Links that sat inside sentences are buttons at the end of their card.
+- Admin: each section is a white card on the page instead of boxes inside one big panel. Each review queue is its own card with the number waiting beside its name. Conflicts and possible duplicates are plain rows with thin lines. Stale leads has one row of filters and one row of actions that shows how many are ticked. Scheduled and expired helper notes are no longer red.
+- Insights: the numbers are one joined strip, text is larger, and the daily chart has its dates in ordinary text so they can be read on a phone. The charts use one teal and neutral tones.
+- Call mode: round Call button, other numbers as pills that call and copy, notes and statuses in cards, the next leads in a card. "Save & next" had dark text on teal; it is now readable. The call brief's sections are cards.
+- The call brief's scripts and follow-up emails now write the company and city as a person would, not in the registry's capitals.
+- Tables turn into small cards where their card is narrower than 720px (a CSS container query on `.ins-table`, so it follows the room the table has). A row's button then sits beside its name.
+- `worker/test/callShuffle.test.js`: its stand-in page has the three name and website helpers call mode now uses. No Worker code changed.
+
+**Checks.** Worker tests 484 OK. The page was run in jsdom with invented data: no errors. At Caro's request the local preview, with invented people and leads, was looked at in light and dark, and folding, sorting, ticking and the admin dialogs were clicked through. The three screens, the admin dialogs and the call brief were measured from 320 to 2560 wide, with the side menu open and folded, and call mode also on a phone held sideways: nothing runs off the screen or out of its box. Not tried on a real phone or against live data.
+
+**Database / System Result.** None.
+
+**Safety Status.** Display only. No API, database, claim or ownership change.
+
+**Still to do.** Approval to publish; then a manual check with real data, and on a real phone.
+
 ## 2026-12-17 — Today, Prospect and Claimed leads redesigned (deployed)
 
 **Author.** Caro (with Claude).

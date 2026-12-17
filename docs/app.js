@@ -722,15 +722,17 @@ async function handleSuggestionSubmit(evt) {
 // enforcement is server-side (index.js's requireAdmin), this is just UI.
 
 function renderAdminStats(stats) {
-  els.statTotalUsers.textContent = stats.totalUsers;
-  els.statClaimedLeads.textContent = stats.totalClaimedLeads;
-  els.statDisconnectedLeads.textContent = stats.totalDisconnectedLeads;
-  els.statSuggestions.textContent = stats.totalSuggestions;
+  const num = (n) => Number(n || 0).toLocaleString();
+  els.statTotalUsers.textContent = num(stats.totalUsers);
+  els.statClaimedLeads.textContent = num(stats.totalClaimedLeads);
+  els.statDisconnectedLeads.textContent = num(stats.totalDisconnectedLeads);
+  els.statSuggestions.textContent = num(stats.totalSuggestions);
 }
 
 // Open suggestions first, then the ones marked done (dimmed, with who and when), each with a button to flip it.
 function renderAdminSuggestions(suggestions) {
   state.adminSuggestions = suggestions;
+  setQueueCount("suggestionsCount", suggestions.filter((s) => !s.done).length);
   if (suggestions.length === 0) {
     els.adminSuggestionsBody.innerHTML = `<tr class="empty-row"><td colspan="4">No suggestions yet.</td></tr>`;
     return;
@@ -744,9 +746,9 @@ function renderAdminSuggestions(suggestions) {
       return `
     <tr class="${s.done ? "suggestion-done" : ""}">
       <td>${escapeHtml(s.submittedBy || "")}</td>
-      <td>${escapeHtml(s.text || "")}${doneNote}</td>
-      <td class="mono">${escapeHtml((s.submittedAt || "").slice(0, 10))}</td>
-      <td><button type="button" class="btn btn-ghost btn-small" data-sug-done="${escapeHtml(String(s.id))}" data-done="${s.done ? "0" : "1"}">${s.done ? "Reopen" : "Mark done"}</button></td>
+      <td class="wide" data-label="Suggestion">${escapeHtml(s.text || "")}${doneNote}</td>
+      <td class="nowrap" data-label="Submitted">${escapeHtml(rowDate(s.submittedAt))}</td>
+      <td class="cell-act"><button type="button" class="btn btn-ghost btn-small" data-sug-done="${escapeHtml(String(s.id))}" data-done="${s.done ? "0" : "1"}">${s.done ? "Reopen" : "Mark done"}</button></td>
     </tr>`;
     })
     .join("");
@@ -773,10 +775,19 @@ async function toggleSuggestionDone(btn) {
 // system has no way to know who should own an account, so every one of
 // them waits for an explicit approved decision.
 
+// The number beside a queue's name; nothing is shown when the queue is empty.
+function setQueueCount(id, n) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = n || "";
+  el.hidden = !n;
+}
+
 function renderConflicts(payload) {
   const available = payload && payload.available !== false;
   const conflicts = (payload && payload.conflicts) || [];
   state.conflicts = conflicts;
+  setQueueCount("conflictsCount", conflicts.length);
 
   if (!available) {
     els.conflictsSummary.textContent = "Not available";
@@ -803,16 +814,13 @@ function renderConflicts(payload) {
         .join("");
       const rows = conflict.leads
         .map((lead) => {
-          const location = [lead.city, lead.state].filter(Boolean).join(", ");
+          const location = rowPlace(lead.city, lead.state);
           return `
           <tr>
-            <td>
-              <div class="company-name">${escapeHtml(lead.companyName || "")}</div>
-              <div class="company-taxonomy mono">${escapeHtml(lead.npi || "")}</div>
-            </td>
-            <td>${escapeHtml(location || "—")}</td>
-            <td>${escapeHtml(lead.claimedByName || "")}</td>
-            <td class="mono">${escapeHtml((lead.claimedAt || "").slice(0, 10))}</td>
+            <td>${escapeHtml(rowName(lead.companyName))}<div class="cell-sub">NPI ${escapeHtml(lead.npi || "")}</div></td>
+            <td data-label="Location">${escapeHtml(location || "—")}</td>
+            <td data-label="Claimed by">${escapeHtml(lead.claimedByName || "")}</td>
+            <td data-label="Claimed">${escapeHtml(rowDate(lead.claimedAt))}</td>
           </tr>`;
         })
         .join("");
@@ -824,7 +832,7 @@ function renderConflicts(payload) {
       <div class="conflict-card">
         <div class="conflict-card-header">
           <div>
-            <div class="conflict-title">${escapeHtml(conflict.groupName)}</div>
+            <div class="conflict-title">${escapeHtml(rowName(conflict.groupName))}</div>
             <div class="conflict-subtitle">${escapeHtml(subtitle)}</div>
             ${matchLine ? `<div class="conflict-match">Grouped by: ${escapeHtml(matchLine)}</div>` : ""}
             <div class="conflict-owners">${owners}</div>
@@ -833,7 +841,7 @@ function renderConflicts(payload) {
             Resolve
           </button>
         </div>
-        <table class="conflict-leads">
+        <table class="ins-table conflict-leads">
           <thead>
             <tr><th>Company</th><th>Location</th><th>Claimed by</th><th>Claimed</th></tr>
           </thead>
@@ -977,7 +985,7 @@ function filteredMatchReviews() {
 function renderMatchReviewSide(record, requestedBy) {
   // Only the state is compared, so the city is shown as secondary context.
   const location = record.state
-    ? `${escapeHtml(record.state)}${record.city ? ` <span class="match-review-note">${escapeHtml(record.city)}</span>` : ""}`
+    ? `${escapeHtml(record.state)}${record.city ? ` <span class="match-review-note">${escapeHtml(rowPlace(record.city))}</span>` : ""}`
     : escapeHtml(record.city || "—");
   const owners = record.owners.length
     ? record.owners.map((owner) => escapeHtml(owner.displayName)).join(", ")
@@ -987,7 +995,7 @@ function renderMatchReviewSide(record, requestedBy) {
         ? "Not a lead yet"
         : "Unclaimed";
   return {
-    name: `<div class="company-name">${escapeHtml(record.name || "(no name)")}</div><div class="company-taxonomy mono">${escapeHtml(record.npi)}</div>`,
+    name: `<div class="company-name">${escapeHtml(rowName(record.name) || "(no name)")}</div><div class="cell-sub">NPI ${escapeHtml(record.npi)}</div>`,
     state: location,
     official: escapeHtml(record.official || "—"),
     phone: record.phone
@@ -1017,6 +1025,7 @@ function renderMatchReviews() {
   }
 
   const all = payload.reviews || [];
+  setQueueCount("matchReviewsCount", all.length);
   const isRegistry = state.matchReviewsScope === "registry";
   const tier2 = all.filter((review) => review.tier === 2).length;
   const tier3 = all.filter((review) => review.tier === 3).length;
@@ -1049,10 +1058,10 @@ function renderMatchReviews() {
       const right = renderMatchReviewSide(review.right, requestedBy && review.requestedNpi === review.right.npi ? requestedBy : null);
       const matched = new Set(review.matchedKeys);
       const keyChips =
-        (requestedBy ? `<span class="match-key-chip match-request-chip">Claim request · ${escapeHtml(requestedBy.displayName)}</span>` : "") +
         review.matchedKeys
-          .map((key) => `<span class="match-key-chip">${escapeHtml(MATCH_KEY_LABELS[key] || key)}</span>`)
-          .join("");
+          .map((key) => `<span class="match-key-chip">${escapeHtml((MATCH_KEY_LABELS[key] || key).toLowerCase())}</span>`)
+          .join("") +
+        (requestedBy ? `<span class="match-key-chip match-request-chip">Claim request by ${escapeHtml(requestedBy.displayName)}</span>` : "");
       const row = (label, field, key) => {
         const isMatch = key && matched.has(key);
         return `
@@ -1066,19 +1075,19 @@ function renderMatchReviews() {
       <div class="conflict-card match-review-card match-review-tier-${review.tier}${bulkEligibility.eligible ? "" : " match-review-ineligible"}">
         <div class="conflict-card-header">
           <div>
+            <div class="conflict-title">Possible match <span class="role-badge">Tier ${review.tier}</span></div>
+            <div class="match-key-chips"><span class="match-key-lead">Same</span>${keyChips}</div>
             <label class="checkbox match-review-select">
               <input type="checkbox" data-match-review-select data-review-key="${escapeHtml(reviewKey)}" ${state.matchReviewSelected.has(reviewKey) ? "checked" : ""} ${bulkEligibility.eligible ? "" : "disabled"}>
               <span>${bulkEligibility.eligible ? "Select for bulk merge" : escapeHtml(bulkEligibility.reason)}</span>
             </label>
-            <div class="conflict-title">Tier ${review.tier} match</div>
-            <div class="match-key-chips">${keyChips}</div>
           </div>
           <div class="match-review-actions">
             <button type="button" class="btn btn-ghost" data-match-review="dismissed" data-review-key="${escapeHtml(matchReviewKey(review))}">
               Not the same
             </button>
             <button type="button" class="btn btn-primary" data-match-review="merged" data-review-key="${escapeHtml(matchReviewKey(review))}">
-              Same business — merge
+              Same business, merge
             </button>
           </div>
         </div>
@@ -1147,6 +1156,7 @@ function renderProviderChanges() {
   }
 
   const all = payload.changes || [];
+  setQueueCount("providerChangesCount", all.length);
   const needGroupLook = all.filter((change) => change.groupReview).length;
   els.providerChangesSummary.textContent = all.length
     ? `${all.length} change${all.length === 1 ? "" : "s"} to look at` +
@@ -1165,7 +1175,7 @@ function renderProviderChanges() {
   const visible = all.slice(0, state.providerChangesLimit);
   els.providerChangesList.innerHTML = visible
     .map((change) => {
-      const where = [change.city, change.state].filter(Boolean).join(", ");
+      const where = rowPlace(change.city, change.state);
       const rows = change.changes
         .map(
           (field) => `
@@ -1180,9 +1190,9 @@ function renderProviderChanges() {
       <div class="conflict-card match-review-card">
         <div class="conflict-card-header">
           <div>
-            <div class="conflict-title">${escapeHtml(change.companyName || change.npi)}</div>
+            <div class="conflict-title">${escapeHtml(rowName(change.companyName) || change.npi)}</div>
             <div class="match-key-chips">
-              <span class="match-key-chip"><span class="mono">${escapeHtml(change.npi)}</span></span>
+              <span class="match-key-chip">NPI ${escapeHtml(change.npi)}</span>
               ${where ? `<span class="match-key-chip">${escapeHtml(where)}</span>` : ""}
               <span class="match-key-chip">${escapeHtml(change.ownerName)}</span>
               ${change.groupReview ? '<span class="match-key-chip match-request-chip">May affect grouping</span>' : ""}
@@ -1445,22 +1455,21 @@ function renderAdminUserLeadsRows() {
   }
   els.adminUserLeadsBody.innerHTML = leads
     .map((lead) => {
-      const location = [lead.city, lead.state].filter(Boolean).join(", ");
+      const location = rowPlace(lead.city, lead.state);
       const statusSlug = escapeHtml((lead.status || "").replace(/\s+/g, "-"));
       return `
       <tr>
         <td>
-          <div class="company-name">${escapeHtml(lead.name || "")}</div>
-          <div class="company-taxonomy mono">${escapeHtml(lead.npi || "")}</div>
+          ${escapeHtml(rowName(lead.name))}<div class="cell-sub">NPI ${escapeHtml(lead.npi || "")}</div>
         </td>
-        <td>
+        <td data-label="Contact">
           ${escapeHtml(lead.contactName || "—")}
-          ${lead.contactPhone || lead.companyPhone ? `<div class="company-taxonomy mono">${escapeHtml(lead.contactPhone || lead.companyPhone)}</div>` : ""}
+          ${lead.contactPhone || lead.companyPhone ? `<div class="cell-sub nowrap">${escapeHtml(lead.contactPhone || lead.companyPhone)}</div>` : ""}
         </td>
-        <td>${escapeHtml(location || "—")}</td>
-        <td>${escapeHtml(lead.taxonomy || "—")}</td>
-        <td>${lead.status ? `<span class="status-badge status-${statusSlug}">${escapeHtml(lead.status)}</span>` : "—"}</td>
-        <td class="mono">${escapeHtml((lead.claimedAt || "").slice(0, 10))}</td>
+        <td data-label="Location">${escapeHtml(location || "—")}</td>
+        <td data-label="Specialty">${escapeHtml(lead.taxonomy || "—")}</td>
+        <td data-label="Status">${lead.status ? `<span class="status-badge status-${statusSlug}">${escapeHtml(lead.status)}</span>` : "—"}</td>
+        <td class="nowrap" data-label="Claimed">${escapeHtml(rowDate(lead.claimedAt))}</td>
       </tr>`;
     })
     .join("");
