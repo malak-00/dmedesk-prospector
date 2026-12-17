@@ -1,5 +1,26 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-17 — Prospect keeps searching until it has the number of leads asked for (pushed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** After the 50-lead fix below went live, the search log still showed broad searches coming back with 0, 14, 1, 3 and 4 leads.
+
+**Cause.** One request reads at most 30 pages. When a rep changes a filter, the first pages are mostly leads already shown to them or claimed, so the request can end before it reaches a new one. With 0 the page said "No leads matched" and hid Search more, although leads were waiting further on.
+
+**Actions Completed.** Frontend only.
+
+- `docs/searchfill.js` (new): carries on from where the last request stopped until the limit is reached or the list ends. At most 6 requests, and no new one after a minute. Search more and Rescan do the same.
+- `docs/app.js` (v90): uses it, shows "Found 14 of 50 so far, still looking…", and keeps what was found if a later request fails. If nothing new turned up but the list has not ended, it says "Nothing new yet" and keeps Search more.
+
+**Checks.** Worker tests 492 OK (8 new in `worker/test/searchfill.test.js`, three of them on the real page code). The short searches from the log were replayed against production data with every write blocked: 0 became 50 (16 s and 24 s), and the one with "last updated" years went from 0 to 30, which is everything left (42 s). Full first answers are as quick as before. Not checked in a browser.
+
+**Database / System Result.** None. Read-only checks.
+
+**Safety Status.** No schema, claim or ownership change. Each extra request is logged as a search of its own, so "searches" and "empty searches" in App insights will count higher.
+
+**Still to do.** Push (no Worker deploy needed), then a manual browser check. Separate and not looked into: `GET /search/insights`, the count of leads left, timed out 24 times on 2026-12-17.
+
 ## 2026-12-17 — Admin, Insights and call mode in the new look (deployed)
 
 **Author.** Caro (with Claude).

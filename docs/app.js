@@ -2055,29 +2055,49 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
       if (state.searchMoreSeenNpis.length) requestParams.excludeNpis = state.searchMoreSeenNpis.join(",");
     }
 
-    const data = await apiGet("search/companies", requestParams);
+    // Carries on by itself while the limit isn't reached and the list hasn't ended (see searchfill.js).
+    const data = await window.dmeSearchFill.collect({
+      ask: (query) => apiGet("search/companies", query),
+      first: requestParams,
+      seen: isMore ? state.searchMoreSeenNpis : [],
+      onProgress: (found, wanted) => {
+        phaseTimers.forEach(clearTimeout);
+        const text = `Found ${found} of ${wanted} so far, still looking…`;
+        const el = searchStatusMsgEl();
+        if (el) el.textContent = text;
+        setStatus("busy", text);
+      },
+    });
+    if (data.stopped && !getSession()) throw data.stopped; // signed out meanwhile: nothing to show
 
     state.searchMoreVariantSkips = data.variantSkips || {};
     state.searchMoreSeenNpis = state.searchMoreSeenNpis.concat(collectNpisFromCompanies(data.companies));
 
     const failedPages = data.searchErrors || [];
-    if (failedPages.length) {
+    const ended = Boolean(data.exhaustedRegistry) && !failedPages.length && !data.stopped;
+    if (data.stopped) {
+      showToast(`The search stopped early (${data.stopped.message}). What it found is kept: press Search more to carry on.`, true);
+    } else if (failedPages.length) {
       // A page the database didn't answer is not the end of the list: nothing is skipped, the next click retries it.
-      showToast(`The database didn't answer part of this search (${failedPages[0].message}). Nothing was skipped: press ${isRescan ? "Rescan" : "Search more"} to carry on.`, true);
+      showToast(`The database didn't answer part of this search (${failedPages[0].message}). Nothing was skipped: press Search more to carry on.`, true);
     }
     if (isMore && data.companies.length === 0) {
       // Nothing new to show -- leave the current table exactly as it was
       // instead of replacing it with an empty state.
-      if (!failedPages.length) {
-        showToast(isRescan
+      if (!failedPages.length && !data.stopped) {
+        showToast(!ended
+          ? "Nothing new yet: everything read so far was already shown to you or claimed. Press Search more to keep looking."
+          : isRescan
           ? `Nothing new turned up. The ${Number(state.insightsLeft || 0).toLocaleString()} still counted belong to businesses already claimed through another location or owned by a teammate, so they can't be shown.`
           : "No more leads found for this search");
       }
     } else {
       const page = { companies: data.companies, excludedAsClaimed: data.excludedAsClaimed || 0, excludedAsRevoked: data.excludedAsRevoked || 0 };
+      if (!data.companies.length && !ended) page.unfinished = true; // nothing yet, which is not "no matches"
       if (isMore) {
         // Appends a new page instead of overwriting -- earlier pages stay
         // exactly as they were, one click away via the page-nav below.
+        if (state.resultPages[state.resultPages.length - 1]?.unfinished) state.resultPages.pop(); // an empty "nothing new yet" page
         state.resultPages.push(page);
       } else {
         // A brand-new search starts a fresh page list -- see runSearch's
@@ -2091,10 +2111,10 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
       goToPage(state.resultPages.length - 1);
     }
 
-    if (!isMore && data.companies.length === 0) {
-      els.searchMoreBtn.hidden = true; // nothing was found at all -- no point offering to page deeper
+    if (!isMore && data.companies.length === 0 && ended) {
+      els.searchMoreBtn.hidden = true; // the whole list was read and nothing was found -- no point offering to page deeper
     } else {
-      updateSearchMoreButton(Boolean(data.exhaustedRegistry) && !failedPages.length);
+      updateSearchMoreButton(ended);
     }
 
     state.lastSearchParams = params;
@@ -2230,7 +2250,9 @@ function renderResults(excludedAsClaimed) {
   els.selectAll.checked = shown > 0 && state.selected.size === shown;
 
   if (companies.length === 0) {
-    els.resultsBody.innerHTML = emptyRowHtml(6, "search", "No leads matched that search", "Try a wider area, fewer specialties, or remove a filter chip above.");
+    els.resultsBody.innerHTML = state.resultPages[state.currentPage]?.unfinished
+      ? emptyRowHtml(6, "search", "Nothing new yet", "Everything read so far was already shown to you or claimed. Press Search more to keep looking.")
+      : emptyRowHtml(6, "search", "No leads matched that search", "Try a wider area, fewer specialties, or remove a filter chip above.");
     updateSelectionUI();
     return;
   }
