@@ -515,7 +515,7 @@
     else if (act === "kudos-send") sendKudos(el.closest(".buddy-sec-body"));
     else if (act === "lead-open" && lead) {
       state.claimedSearchQuery = lead.name;
-      els.claimedSearchInput.value = lead.name;
+      state.claimedCallbacks = ""; els.claimedSearchInput.value = lead.name;
       state.claimedPage = 1;
       switchView("claimed");
     } else if (act === "script-next") scriptIndex += 1;
@@ -614,7 +614,7 @@
         key: `lull:${api.today()}:${asked.lullCount}`, kind: "event", pose: "encourage", title: "Still with me?",
         text: lead ? `It's been quiet for a while. A good lead to start with: ${lead.name}.` : "It's been quiet for a while. Whenever you're ready, one call gets the rhythm back.",
         choices: lead ? [{ label: "Find it", value: "go" }] : null,
-        onChoice: () => { if (lead) { state.claimedSearchQuery = lead.name; els.claimedSearchInput.value = lead.name; state.claimedPage = 1; switchView("claimed"); } },
+        onChoice: () => { if (lead) { state.claimedCallbacks = ""; state.claimedSearchQuery = lead.name; els.claimedSearchInput.value = lead.name; state.claimedPage = 1; switchView("claimed"); } },
       });
     }
     breakTick();

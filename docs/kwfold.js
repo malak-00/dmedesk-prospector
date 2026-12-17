@@ -24,7 +24,7 @@
   function paint() {
     const n = list.children.length;
     // Few keywords always fit on one line, so there is nothing to fold.
-    const foldable = n > 6;
+    const foldable = n > 9;
     field.classList.toggle("kw-folded", foldable && !open);
     btn.hidden = !foldable;
     btn.textContent = open ? "Show fewer" : "Show all";

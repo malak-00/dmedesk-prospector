@@ -151,7 +151,7 @@
       const c = clusters("claimed");
       const members = c.clusters[c.clusterOf[Number(find.dataset.relatedFind)]] || [];
       const first = state.claimedLeads[members[0]];
-      if (first) { els.claimedSearchInput.value = (first.contactName || first.companyPhone || first.name || "").trim(); els.claimedSearchInput.dispatchEvent(new Event("input", { bubbles: true })); }
+      if (first) { state.claimedCallbacks = ""; els.claimedSearchInput.value = (first.contactName || first.companyPhone || first.name || "").trim(); els.claimedSearchInput.dispatchEvent(new Event("input", { bubbles: true })); }
     }
   });
 

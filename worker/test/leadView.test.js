@@ -75,6 +75,18 @@ test('the claimed page applies every filter and the sort in the database, and co
   assert.equal(result.leads[0].name, 'A');
 });
 
+test('clicking a callback count lists exactly the leads it counted', async () => {
+  const endOfDay = '2026-10-07T23:59:59.000Z';
+  for (const [callbacks, bound] of [['due', ['lte', 'reminder_at', endOfDay]], ['withReminder', null]]) {
+    const db = recordingDb();
+    await listClaimedPage(db, { id: 'u1', displayName: 'Ana' }, parseListParams({ callbacks, endOfDay }, NOW));
+    const onReminder = db.log.find((e) => !e.head).calls.filter((c) => c[1] === 'reminder_at');
+    assert.deepEqual(onReminder, [['not', 'reminder_at', 'is', null], ...(bound ? [bound] : [])]);
+  }
+  assert.equal(parseListParams({ callbacks: 'total' }, NOW).callbacks, '', 'anything else is ignored');
+  assert.equal(parseListParams({ callbacks: 'constructor' }, NOW).callbacks, '');
+});
+
 test('an NPI search also finds the lead whose business holds that NPI as another location', async () => {
   const db = recordingDb();
   await listClaimedPage(db, { id: 'u1', displayName: 'Ana' }, parseListParams({ q: '1134722390' }, NOW));

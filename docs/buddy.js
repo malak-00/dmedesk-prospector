@@ -325,6 +325,14 @@
     host.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-buddy-reply-input]")) sendReply(e.target); });
     applyAccessory();
     setLaunchPose(restPose());
+    // Scrolling the lists: she steps aside with whatever she is saying, and comes back when the page rests (style.css, "The helper").
+    let resting = 0;
+    window.addEventListener("scroll", () => {
+      if (!$("buddyPanel").hidden || host.contains(document.activeElement)) return;
+      host.classList.add("is-aside");
+      clearTimeout(resting);
+      resting = setTimeout(() => host.classList.remove("is-aside"), 1200);
+    }, { passive: true });
   }
 
   const acked = new Set(); // notes this person has said "Got it" to in this visit (the server may not have heard yet)

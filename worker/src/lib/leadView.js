@@ -44,6 +44,8 @@ export function parseListParams(query = {}, nowMs = Date.now()) {
     status: String(query.status ?? "").trim().slice(0, 60),
     term: cleanSearchTerm(query.q),
     overdueOnly: query.overdue === "1" || query.overdue === "true",
+    // The other counts above the list that can be clicked: callbacks due by the end of today, or any callback.
+    callbacks: ["due", "withReminder"].includes(query.callbacks) ? query.callbacks : "",
     // Pages made of whole business groups (see chunkIntoGroupPages), not of single rows.
     grouped: query.grouped === "1" || query.grouped === "true",
     states: String(query.states ?? "").split(",").map((s) => s.trim().toUpperCase()).filter((s) => /^[A-Z]{2}$/.test(s)).slice(0, 60),

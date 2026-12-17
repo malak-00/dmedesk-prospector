@@ -187,7 +187,8 @@ const state = {
   claimedSelected: new Set(),
   claimedExpandedIndex: null,
   claimedLoadedAt: null,
-  claimedDueOnly: false,
+  claimedCallbacks: "", // which count above the Claimed list is switched on: "overdue" | "due" | "withReminder"
+  resultsView: "", // the same for Prospect: "phone" | "medicare"
   claimedSortKey: null,
   claimedSortDir: 1,
   // The Claimed table is one server page at a time (sorted and filtered there).
@@ -1704,14 +1705,6 @@ function escapeHtml(str) {
 // Prefer the contact's direct line; fall back to the company's main number
 // (NPPES rarely publishes an official's direct phone). Marks the fallback so
 // reps know it's the switchboard, not a personal line.
-function phoneCell(contactPhone, companyPhone) {
-  const direct = (contactPhone || "").trim();
-  if (direct) return `<a href="tel:${escapeHtml(direct)}">${escapeHtml(direct)}</a>`;
-  const main = (companyPhone || "").trim();
-  if (main) return `<a href="tel:${escapeHtml(main)}">${escapeHtml(main)}</a> <span class="muted-tag">main</span>`;
-  return "—";
-}
-
 function medicareSummary(medicare) {
   if (!medicare || medicare.totalClaims == null) return "No CMS claims data found";
   const parts = [`${Number(medicare.totalClaims).toLocaleString()} claims`];
@@ -2036,7 +2029,7 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
   els.searchMoreBtn.disabled = true;
   setStatus("busy", isMore ? "Searching more…" : "Searching…");
   if (!isMore) {
-    els.resultsBody.innerHTML = `<tr class="empty-row"><td colspan="7"><div class="loading-row loading-row-slim"><span class="spinner"></span> <span id="searchStatusMsg">Searching NPPES registry…</span></div></td></tr>${skeletonRows(7, 7)}`;
+    els.resultsBody.innerHTML = `<tr class="empty-row"><td colspan="6"><div class="loading-row loading-row-slim"><span class="spinner"></span> <span id="searchStatusMsg">Searching NPPES registry…</span></div></td></tr>${skeletonRows(7, 6)}`;
   }
 
   const phaseTimers = [
@@ -2081,6 +2074,7 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
         // A brand-new search starts a fresh page list -- see runSearch's
         // comment on why this no longer means "the same leads every time".
         state.resultPages = [page];
+        state.resultsView = "";
       }
       state.sortKey = null; // fresh results start in the server's own order
       state.sortDir = 1;
@@ -2117,7 +2111,7 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
     const message = err instanceof TypeError
       ? "Lost connection or the search took too long — try narrowing your filters (fewer specialties/states) or click Search more again."
       : err.message;
-    if (!isMore) els.resultsBody.innerHTML = emptyRowHtml(7, "alert", "The search didn't finish", message, { action: "focus-search", label: "Change the search" });
+    if (!isMore) els.resultsBody.innerHTML = emptyRowHtml(6, "alert", "The search didn't finish", message, { action: "focus-search", label: "Change the search" });
     setStatus("error", "Error");
     showToast(message, true);
     // A failed click always leaves it re-clickable -- reaching here means it
@@ -2197,26 +2191,49 @@ function updatePageNav() {
   els.pageNextBtn.disabled = state.currentPage >= total - 1;
 }
 
+// "128 claimed leads": the number large, the words beside it, a quiet note after them.
+function countHtml(number, words, note = "") {
+  return `<b class="count-big">${Number(number).toLocaleString()}</b> <span class="count-words">${escapeHtml(words)}</span>${note ? ` <span class="count-note">${escapeHtml(note)}</span>` : ""}`;
+}
+
+// The counts above the results, and which leads on this page each one is about.
+const RESULTS_VIEWS = {
+  phone: (c) => Boolean((c.phone || "").trim() || (c.decisionMakers || []).some((dm) => (dm.phone || "").trim())),
+  medicare: (c) => c.medicare?.totalClaims > 0,
+};
+const inResultsView = (company) => !state.resultsView || RESULTS_VIEWS[state.resultsView](company);
+
 function renderResults(excludedAsClaimed) {
   if (excludedAsClaimed !== undefined) state.excludedAsClaimed = excludedAsClaimed; // remembered across re-renders (e.g. a sort click)
   const { companies } = state;
-  const excludedNote = state.excludedAsClaimed > 0 ? ` (${state.excludedAsClaimed} already claimed or owned by a teammate, filtered out)` : "";
+  if (!companies.some(inResultsView)) state.resultsView = ""; // none on this page
+  const shown = companies.filter(inResultsView).length;
+  // One short count; why leads were left out is on hover.
   const revokedHidden = state.resultPages[state.currentPage]?.excludedAsRevoked || 0;
-  const revokedNote = revokedHidden > 0 ? ` (${revokedHidden} revoked by Medicare, hidden)` : "";
-  els.resultsCount.textContent = `${companies.length} lead${companies.length === 1 ? "" : "s"} found${excludedNote}${revokedNote}`;
-  els.selectAll.checked = companies.length > 0 && state.selected.size === companies.length;
+  const hidden = (state.excludedAsClaimed || 0) + revokedHidden;
+  const pages = state.resultPages.length;
+  els.resultsCount.innerHTML = countHtml(shown, shown === 1 ? "lead" : "leads",
+    [shown < companies.length ? `of ${companies.length}` : "", pages > 1 ? `page ${state.currentPage + 1} of ${pages}` : "", hidden > 0 ? `${hidden} hidden` : ""].filter(Boolean).join(" · "));
+  els.resultsCount.title = [
+    state.excludedAsClaimed > 0 ? `${state.excludedAsClaimed} already claimed or owned by a teammate` : "",
+    revokedHidden > 0 ? `${revokedHidden} revoked by Medicare` : "",
+  ].filter(Boolean).join(", ");
+  els.selectAll.checked = shown > 0 && state.selected.size === shown;
 
   if (companies.length === 0) {
-    els.resultsBody.innerHTML = emptyRowHtml(7, "search", "No leads matched that search", "Try a wider area, fewer specialties, or remove a filter chip above.");
+    els.resultsBody.innerHTML = emptyRowHtml(6, "search", "No leads matched that search", "Try a wider area, fewer specialties, or remove a filter chip above.");
     updateSelectionUI();
     return;
   }
 
   // Related businesses (same phone or owner) sit together under a header when grouping is on.
   const clusterInfo = groupingOn() && window.dmeHooks.relatedClusters ? window.dmeHooks.relatedClusters("prospect") : null;
+  if (clusterInfo) clusterInfo.clusters = clusterInfo.clusters.map((idx) => idx.filter((i) => inResultsView(companies[i])));
+  const rowHtml = (c, i, sameName) => (inResultsView(c) ? leadRowHtml(c, i, sameName) : "");
   els.resultsBody.innerHTML = clusterInfo && window.dmeGroups
-    ? window.dmeGroups.rowsHtml("prospect", companies, leadRowHtml, window.dmeGroups.prospectGroups(companies, clusterInfo), 7)
-    : companies.map((c, i) => leadRowHtml(c, i)).join("");  attachRowHandlers();
+    ? window.dmeGroups.rowsHtml("prospect", companies, rowHtml, window.dmeGroups.prospectGroups(companies, clusterInfo), 6)
+    : companies.map((c, i) => rowHtml(c, i)).join("");
+  attachRowHandlers();
   updateSelectionUI();
 }
 
@@ -2236,7 +2253,7 @@ function updateSelectionUI() {
   // checked -> act on everything" fallback -- all three stay disabled until
   // at least one lead is actually checked.
   els.exportSheetsBtn.disabled = count === 0;
-  els.exportSheetsLabel.textContent = count > 0 ? `Claim ${count} selected` : "Claim Lead";
+  els.exportSheetsLabel.textContent = count > 0 ? `Claim ${count} selected` : "Claim lead";
   els.exportGoogleSheetBtn.disabled = count === 0;
   els.exportGoogleSheetLabel.textContent = count > 0 ? `Send ${count} to Sheet` : "Export to Sheet";
   els.sendDisconnectedBtn.disabled = count === 0;
@@ -2246,23 +2263,101 @@ function updateSelectionUI() {
   window.dmeHooks.onSelectionChanged?.();
 }
 
-// Small badges showing which enrichment sources actually contributed data
-// for this lead (Foursquare or, as a paid fallback for whatever Foursquare
-// didn't cover, Yelp -- OpenStreetMap, CMS Medicare, scraped website) --
-// otherwise invisible, even though it affects how much to trust a given
-// website/rating.
-function sourceBadges(sources) {
-  if (!sources) return "";
-  const labels = [];
-  // sources.places is true for either engine -- sources.yelp distinguishes
-  // which one actually supplied THIS company's data (see CompanyService's
-  // applyPlacesEnrichment_: Yelp only ever fills in what Foursquare missed).
-  if (sources.places) labels.push(sources.yelp ? "YELP" : "FSQ");
-  if (sources.osm) labels.push("OSM");
-  if (sources.cms) labels.push("CMS");
-  if (sources.website) labels.push("SITE");
-  if (labels.length === 0) return "";
-  return `<div class="source-badges">${labels.map((l) => `<span class="source-badge">${l}</span>`).join("")}</div>`;
+/* ---------- What a lead's row says ----------
+   A row is for choosing who to open, so it holds only the name, one tag, the place and the number:
+   - the tag is whatever matters most for how you work the lead. The rest sit behind "+N" (click to see them),
+     and the opened card lists them all.
+   - Medicare claims show only while you sort or filter by them.
+   - everything else (specialty facts, website, how established) is in the opened card.
+   Add new labels to prospectTags or claimedTags in order of importance, or to leadFactsHtml when true of most leads. */
+const ROW_TAGS_SHOWN = 1;
+
+function tagsHtml(tags, shown = Infinity) {
+  const list = tags.filter(Boolean);
+  if (!list.length) return "";
+  const rest = list.slice(shown);
+  const names = rest.map((t) => t.replace(/<[^>]*>/g, "").trim()).join(", ").replace(/"/g, "&quot;");
+  return `<span class="lead-tags">${list.slice(0, shown).join("")}${rest.length
+    ? `<button type="button" class="tag-more" data-tags-more title="${names}" aria-label="Show ${rest.length} more: ${names}">+${rest.length}</button><span class="tag-rest" hidden>${rest.join("")}</span>`
+    : ""}</span>`;
+}
+
+// Capture phase, so opening the tags never opens the row underneath.
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-tags-more]");
+  if (!btn) return;
+  e.stopPropagation();
+  btn.nextElementSibling.hidden = false;
+  btn.remove();
+}, true);
+
+function prospectTags(company, index) {
+  return [
+    window.dmeHooks.revokedBadge?.(company.medicareRevocation),
+    window.dmeHooks.advantageBadge?.(company.medicareAdvantage),
+    priorContactBadgeHtml(company.priorContact),
+    newSupplierTag(company.enumerationDate),
+    locationsBadge(company.locations),
+    window.dmeHooks.relatedChip?.("prospect", index),
+    ...(window.dmeHooks.rowTags?.(company) || []),
+  ];
+}
+
+function claimedTags(lead, index) {
+  return [
+    window.dmeHooks.revokedBadge?.(lead.medicareRevocation),
+    window.dmeHooks.advantageBadge?.(lead.medicareAdvantage),
+    providerChangeBadge(lead.providerChange),
+    quietChip(lead),
+    newSupplierTag(lead.enumerationDate),
+    window.dmeGroups?.inShownGroup("claimed", index) ? "" : claimedBranchesBadge(lead.branches),
+    window.dmeHooks.relatedChip?.("claimed", index),
+  ];
+}
+
+// "New" is worth a tag. "Established" is true of many leads, so it is a fact in the opened card instead.
+const ageKind = (date) => window.dmeLeadAge?.ageOf(date)?.kind || "";
+const newSupplierTag = (date) => (ageKind(date) === "new" ? window.dmeHooks.ageBadge?.(date) : "");
+
+const medicareMatters = () => {
+  const f = els.form.elements;
+  return f.sortBy?.value === "medicare" || Boolean(f.activeMedicare?.checked) || Number(f.minMedicareClaims?.value) > 0;
+};
+
+// A line of plain facts. medicare: { claims, payment }. noMedicare: the "No Medicare billing" label, where it applies.
+function leadFactsHtml({ medicare, noMedicare, enumerationDate }) {
+  const claims = Number(medicare && medicare.claims);
+  const facts = [
+    claims > 0 ? `<span class="fact-medicare" title="${escapeHtml(medicareSignalTitle(medicare))}">${claims.toLocaleString()} Medicare claims</span>` : noMedicare,
+    ageKind(enumerationDate) === "established" ? window.dmeHooks.ageBadge?.(enumerationDate) : "",
+  ].filter(Boolean);
+  return facts.length ? `<span class="row-facts">${facts.map((f) => `<span>${f}</span>`).join("")}</span>` : "";
+}
+
+// A number is one pill: click the number to call it, or the icon to copy it. Whether it is the contact's own line is on hover.
+function phonePillHtml(phone, title) {
+  if (!phone) return "—";
+  const p = escapeHtml(phone);
+  return `<span class="phone-pill"><a href="tel:${p}" title="${escapeHtml(title || "Call")}">${p}</a><button type="button" data-copy-phone="${p}" title="Copy phone number" aria-label="Copy phone number">${SIGNAL_ICONS.copy}</button></span>`;
+}
+function rowPhoneHtml(contactPhone, companyPhone) {
+  const direct = (contactPhone || "").trim();
+  return phonePillHtml(direct || (companyPhone || "").trim(), direct ? "Call their direct line" : "Call the main line");
+}
+
+// The registry sends names and places in capitals, which are slow to read in a list. Display only.
+const rowName = (name) => window.dmeGroups?.prettyName(name) || name || "";
+function rowPlace(city, stateCode) {
+  const raw = String(city || "").trim();
+  const nice = /[a-z]/.test(raw) ? raw : raw.toLowerCase().replace(/(^|[\s\-'/(.])([a-z])/g, (_, before, letter) => before + letter.toUpperCase());
+  return [nice, stateCode].filter(Boolean).join(", ");
+}
+
+// The Location cell: the place and the time there. Under a heading that already names the company the place is the
+// row's title, so the street goes here (it tells two leads in one city apart).
+function rowLocationHtml(city, stateCode, street, sameName) {
+  const first = sameName ? rowPlace(street).replace(/\b(ne|nw|se|sw|po)\b/gi, (w) => w.toUpperCase()) : rowPlace(city, stateCode);
+  return `${escapeHtml(first)}${window.dmeHooks.localTime ? `<div class="tz-line">${window.dmeHooks.localTime(stateCode)}</div>` : ""}`;
 }
 
 // The provider's specialty as a readable tag (full text on hover), or a dash.
@@ -2273,27 +2368,35 @@ function specialtyPillHtml(text) {
     : '<span class="specialty-none" title="No specialty on file">\u2014</span>';
 }
 
-function leadRowHtml(company, index) {
+// First cell of a row in both lists: initials, the name, then the person and the tag on a second line.
+// `place` takes the name's spot when a group heading already says the name.
+function rowCompanyHtml({ name, place = "", contact, contactTitle, tags, facts = "" }) {
+  const person = contact ? `<span class="row-person"${contactTitle ? ` title="${escapeHtml(contactTitle)}"` : ""}>${escapeHtml(contact)}</span>` : "";
+  return `<div class="row-company"><span class="lead-avatar row-avatar" aria-hidden="true">${escapeHtml(leadInitials(name))}</span>
+          <div class="row-company-main"><div class="company-name"${place ? ` title="${escapeHtml(rowName(name))}"` : ""}>${escapeHtml(place || rowName(name))}</div>
+          ${person || tags ? `<div class="row-sub">${person}${tags}</div>` : ""}${facts}</div></div>`;
+}
+
+const companyMedicare = (company) => ({ claims: company.medicare?.totalClaims, payment: company.medicare?.medicarePayment });
+
+function leadRowHtml(company, index, sameName = false) {
   const primaryContact = company.decisionMakers?.[0];
   const isSelected = state.selected.has(index);
   return `
     <tr class="lead-row ${isSelected ? "is-selected" : ""}" data-index="${index}" tabindex="0" aria-expanded="false" style="--i:${Math.min(index, 12)}">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" data-index="${index}" ${isSelected ? "checked" : ""}></td>
       <td>
-        <div class="company-name">${escapeHtml(company.name)}${window.dmeHooks.revokedBadge?.(company.medicareRevocation) || (noMedicareAvailable() && window.dmeHooks.noMedicareBadge?.(company.medicare)) || ""}${window.dmeHooks.advantageBadge?.(company.medicareAdvantage) || ""}${locationsBadge(company.locations)}${window.dmeHooks.ageBadge?.(company.enumerationDate) || ""}${priorContactBadgeHtml(company.priorContact)}${window.dmeHooks.rowTags?.(company) || ""}${window.dmeHooks.relatedChip?.("prospect", index) || ""}</div>
-        ${sourceBadges(company.sources)}
-        ${leadSignalsHtml({
-          phone: primaryContact?.phone || company.phone,
-          website: company.website,
-          hasContact: Boolean(company.decisionMakers?.length),
-          medicare: { claims: company.medicare?.totalClaims, payment: company.medicare?.medicarePayment },
+        ${rowCompanyHtml({
+          name: company.name, place: sameName ? rowPlace(company.address?.city, company.address?.state) : "",
+          contact: primaryContact?.name, contactTitle: primaryContact?.title,
+          tags: tagsHtml(prospectTags(company, index), ROW_TAGS_SHOWN),
+          facts: medicareMatters() ? leadFactsHtml({ medicare: companyMedicare(company) }) : "",
         })}
       </td>
       <td class="specialty-cell">${specialtyPillHtml(company.taxonomy?.description)}</td>
-      <td class="mono">${escapeHtml(company.address?.city || "")}, ${escapeHtml(company.address?.state || "")}${window.dmeHooks.localTime ? `<div class="tz-line">${window.dmeHooks.localTime(company.address?.state)}</div>` : ""}</td>
-      <td>${primaryContact ? escapeHtml(primaryContact.name) : '<span style="color:var(--muted)">—</span>'}</td>
-      <td class="mono">${phoneCell(primaryContact?.phone, company.phone)}</td>
-      <td><span class="chevron">▸</span></td>
+      <td class="mono row-location">${rowLocationHtml(company.address?.city, company.address?.state, company.address?.line1, sameName)}</td>
+      <td class="row-phone">${rowPhoneHtml(primaryContact?.phone, company.phone)}</td>
+      <td><span class="chevron"></span></td>
     </tr>
   `;
 }
@@ -2328,11 +2431,16 @@ function locationsBadge(locations) {
   return ` <span class="locations-badge" title="Same company and authorized official, ${locations.length} branch locations">${locations.length} locations</span>`;
 }
 
+function teamNotesHint(company) {
+  const n = company.commentCount || 0;
+  const tags = company.tags || [];
+  return [n ? `${n} note${n === 1 ? "" : "s"}` : "", tags.slice(0, 3).join(", ")].filter(Boolean).join(" · ") || "Seen by everyone, no claim needed";
+}
+
 function branchLocationsHtml(locations) {
   if (!locations || locations.length <= 1) return "";
   return `
-    <div class="detail-block">
-      <h4>Branch locations (${locations.length})</h4>
+    <div class="fold-grid">
       ${locations.map((loc) => `
         <div class="contact-item">
           <div class="mono" style="font-size:13px; line-height:1.6;">
@@ -2347,6 +2455,44 @@ function branchLocationsHtml(locations) {
   `;
 }
 
+/* ---------- Sections of an opened card ----------
+   Each section folds from its own heading. Only what you need for the call starts open; the rest say in a few words
+   what is inside. What you open or fold is remembered on this device and used for every card. */
+const CARD_FOLDS_KEY = "dmeProspectorCardFolds";
+const CARD_FOLDS_START_OPEN = ["who", "company", "log", "contact"];
+const cardFolds = (() => {
+  try { const saved = JSON.parse(localStorage.getItem(CARD_FOLDS_KEY) || "{}"); return saved && typeof saved === "object" ? saved : {}; } catch { return {}; }
+})();
+const cardFoldOpen = (key) => (key in cardFolds ? Boolean(cardFolds[key]) : CARD_FOLDS_START_OPEN.includes(key));
+
+// title and hint are ready-made HTML. Nothing is drawn for an empty body.
+function foldHtml(key, title, body, { hint = "", cls = "detail-block", attrs = "" } = {}) {
+  if (!String(body || "").trim()) return "";
+  return `<details class="card-fold ${cls}" data-card-fold="${key}" ${attrs}${cardFoldOpen(key) ? " open" : ""}>
+    <summary><span class="card-fold-title">${title}</span><span class="card-fold-hint">${hint}</span></summary>
+    <div class="card-fold-body">${body}</div>
+  </details>`;
+}
+
+// The buttons in an opened card's header. briefAttr is the attribute the brief button is found by.
+function cardActionsHtml({ phone, website, address, briefAttr }) {
+  return `<div class="lead-card-actions">
+      ${phone ? `<a class="btn btn-primary" href="tel:${escapeHtml(phone)}">${SIGNAL_ICONS.phone}Call ${escapeHtml(phone)}</a>
+      <button type="button" class="btn btn-ghost btn-round" data-copy-phone="${escapeHtml(phone)}" title="Copy the number" aria-label="Copy the number">${SIGNAL_ICONS.copy}</button>` : ""}
+      <button type="button" class="btn btn-ghost" ${briefAttr}>${BRIEF_ICON}Call brief</button>
+      ${website ? `<a class="btn btn-ghost" href="${escapeHtml(website)}" target="_blank" rel="noopener">Website</a>` : ""}
+      ${address ? `<a class="btn btn-ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}" target="_blank" rel="noopener">Map</a>` : ""}
+    </div>`;
+}
+
+// "toggle" doesn't bubble, so it is caught on the way down. It also fires for a section drawn open, which changes nothing.
+document.addEventListener("toggle", (e) => {
+  const key = e.target.dataset?.cardFold;
+  if (!key || !e.target.isConnected || e.target.open === cardFoldOpen(key)) return;
+  cardFolds[key] = e.target.open;
+  try { localStorage.setItem(CARD_FOLDS_KEY, JSON.stringify(cardFolds)); } catch { /* lasts until reload */ }
+}, true);
+
 function detailRowHtml(company, index) {
   const sourcesList = company.sources
     ? Object.keys(company.sources).filter((k) => company.sources[k]).map((k) => k.toUpperCase()).join(", ")
@@ -2355,10 +2501,9 @@ function detailRowHtml(company, index) {
   const cityLine = [addr.city, addr.state].filter(Boolean).join(", ");
   const fullAddress = [addr.line1, cityLine, addr.postalCode].filter(Boolean).join(", ");
   const dms = company.decisionMakers || [];
-  const firstCallable = dms.findIndex((dm) => (dm.phone || "").trim());
   const mainPhone = (company.phone || "").trim();
 
-  const contactsHtml = dms.map((dm, i) => {
+  const contactsHtml = dms.map((dm) => {
     const phone = (dm.phone || "").trim();
     return `
       <div class="who-row">
@@ -2366,11 +2511,9 @@ function detailRowHtml(company, index) {
         <div class="who-main">
           <div class="who-name">${escapeHtml(dm.name)}${dm.roleCategory ? `<span class="contact-role">${escapeHtml(dm.roleCategory)}</span>` : ""}</div>
           ${dm.title ? `<div class="who-sub">${escapeHtml(dm.title)}</div>` : ""}
-          ${phone ? `<div class="who-sub">${escapeHtml(phone)}</div>` : '<div class="who-sub">No direct number</div>'}
         </div>
         <div class="who-actions">
-          ${phone ? `<a class="btn ${i === firstCallable ? "btn-primary" : "btn-ghost"} btn-small" href="tel:${escapeHtml(phone)}">${SIGNAL_ICONS.phone}Call</a>
-            <button type="button" class="btn btn-ghost btn-small" data-copy-phone="${escapeHtml(phone)}">${SIGNAL_ICONS.copy}Copy</button>` : ""}
+          ${phone ? phonePillHtml(phone, "Call their direct line") : '<span class="muted-note">No direct number</span>'}
           ${dm.email ? `<a class="btn btn-ghost btn-small" href="mailto:${escapeHtml(dm.email)}">Email</a>` : ""}
         </div>
       </div>`;
@@ -2378,41 +2521,44 @@ function detailRowHtml(company, index) {
 
   return `
     <tr class="detail-row">
-      <td colspan="7">
+      <td colspan="6">
         <div class="lead-card">
           <div class="lead-card-head">
             <div class="lead-avatar" aria-hidden="true">${escapeHtml(leadInitials(company.name))}</div>
             <div class="lead-card-title">
-              <div class="lead-card-name">${escapeHtml(company.name)}<button type="button" class="copy-inline" data-copy-text="${escapeHtml(company.name)}" data-copy-label="company name" title="Copy company name" aria-label="Copy company name">${SIGNAL_ICONS.copy}</button></div>
-              <div class="lead-card-sub">${escapeHtml([company.taxonomy?.description, cityLine].filter(Boolean).join(" · "))}</div>
+              <div class="lead-card-name">${escapeHtml(rowName(company.name))}<button type="button" class="copy-inline" data-copy-text="${escapeHtml(company.name)}" data-copy-label="company name" title="Copy company name" aria-label="Copy company name">${SIGNAL_ICONS.copy}</button></div>
+              <div class="lead-card-sub">${escapeHtml([company.taxonomy?.description, rowPlace(addr.city, addr.state)].filter(Boolean).join(" · "))}</div>
+              ${tagsHtml(prospectTags(company, index))}
             </div>
+            ${cardActionsHtml({ phone: dms.map((dm) => (dm.phone || "").trim()).find(Boolean) || mainPhone, website: company.website, address: fullAddress, briefAttr: `data-brief-index="${index}"` })}
           </div>
-          ${window.dmeHooks.relatedBlock?.("prospect", index) || ""}
-          <div class="detail-grid detail-grid-2">
-            <div class="detail-block">
-              <h4>Company</h4>
-              ${factsHtml([
-                ["Address", fullAddress ? `${escapeHtml(fullAddress)}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}" target="_blank" rel="noopener">Open in Maps</a> <button type="button" class="copy-inline" data-copy-text="${escapeHtml(fullAddress)}" data-copy-label="address" title="Copy address" aria-label="Copy address">${SIGNAL_ICONS.copy}</button>` : "—"],
-                ["NPI", `<span class="mono">${escapeHtml(company.npi || "—")}</span>${company.npi ? " " + `<button type="button" class="copy-inline" data-copy-text="${escapeHtml(company.npi)}" data-copy-label="NPI" title="Copy NPI" aria-label="Copy NPI">${SIGNAL_ICONS.copy}</button>` : ""}`],
-                ["Main line", mainPhone ? `<a href="tel:${escapeHtml(mainPhone)}">${escapeHtml(mainPhone)}</a>` : "—"],
-                ["Website", company.website ? websiteLink(company.website) : '<span class="muted-note">No website found</span>'],
-                ["Data sources", escapeHtml(sourcesList || "NPPES only")],
-              ])}
-              <div class="brief-link-row"><button type="button" class="text-action" data-brief-index="${index}">${BRIEF_ICON}Prep a call brief</button></div>
-            </div>
-            <div class="detail-block">
-              <h4>Who to call</h4>
-              ${contactsHtml || '<span class="muted-note">No decision maker identified yet.</span>'}
-              ${!dms.length && mainPhone ? `<div class="who-actions" style="margin-top:10px"><a class="btn btn-primary btn-small" href="tel:${escapeHtml(mainPhone)}">${SIGNAL_ICONS.phone}Call main line</a></div>` : ""}
-            </div>
-          </div>
-          ${window.dmeHooks.whyCallBlock?.(company, company.priorContact ? { priorLine: priorContactSummary(company.priorContact), priorNote: company.priorContact.note } : {}) || priorContactBannerHtml(company.priorContact)}
-          ${window.dmeHooks.annotationsBlock?.(company.npi) || ""}
-          ${window.dmeHooks.intelBlock ? `<div class="ann intel-card"><h4>Call intel <small>what you learn on the call, shared with the team</small></h4>${window.dmeHooks.intelBlock(company.npi)}</div>` : ""}
-          ${branchLocationsHtml(company.locations) ? `<div class="detail-grid">${branchLocationsHtml(company.locations)}</div>` : ""}
+          ${priorContactBannerHtml(company.priorContact)}
           <div class="brief-box">
             <div class="brief-output" id="brief-${index}"></div>
           </div>
+          <div class="card-cols"><div class="card-col">
+          ${foldHtml("who", "Who to call", `
+              ${contactsHtml || '<span class="muted-note">No decision maker identified yet.</span>'}
+`,
+            { hint: escapeHtml([dms[0]?.name, dms[0]?.phone || mainPhone].filter(Boolean).join(" · ")) })}
+          ${foldHtml("why", "Why call", window.dmeHooks.whyCallBlock?.(company, { noTitle: true }), { hint: leadFactsHtml({
+            medicare: companyMedicare(company),
+            noMedicare: noMedicareAvailable() && !company.medicareRevocation ? window.dmeHooks.noMedicareBadge?.(company.medicare) : "",
+            enumerationDate: company.enumerationDate,
+          }) })}
+          ${foldHtml("notes", "Team notes", window.dmeHooks.annotationsBlock?.(company.npi), { hint: escapeHtml(teamNotesHint(company)) })}
+          ${foldHtml("intel", "Call intel", window.dmeHooks.intelBlock?.(company.npi), { hint: "What you learn on the call, shared with the team" })}
+          </div><div class="card-col">
+          ${foldHtml("company", "Company details", factsHtml([
+            ["Address", fullAddress ? `${escapeHtml(fullAddress)} <button type="button" class="copy-inline" data-copy-text="${escapeHtml(fullAddress)}" data-copy-label="address" title="Copy address" aria-label="Copy address">${SIGNAL_ICONS.copy}</button>` : "—"],
+            ["NPI", `<span class="mono">${escapeHtml(company.npi || "—")}</span>${company.npi ? " " + `<button type="button" class="copy-inline" data-copy-text="${escapeHtml(company.npi)}" data-copy-label="NPI" title="Copy NPI" aria-label="Copy NPI">${SIGNAL_ICONS.copy}</button>` : ""}`],
+            ["Main line", phonePillHtml(mainPhone, "Call the main line")],
+            ["Website", company.website ? websiteLink(company.website) : '<span class="muted-note">No website found</span>'],
+            ["Data sources", escapeHtml(sourcesList || "NPPES only")],
+          ]), { hint: `NPI ${escapeHtml(company.npi || "—")}` })}
+          ${foldHtml("locations", "Branch locations", branchLocationsHtml(company.locations), { hint: `${(company.locations || []).length} locations` })}
+          ${foldHtml("related", "Probably the same business", window.dmeHooks.relatedBlock?.("prospect", index), { hint: "Other leads in this list" })}
+          </div></div>
         </div>
       </td>
     </tr>
@@ -2450,38 +2596,19 @@ document.addEventListener("click", (e) => {
   }
 });
 
-/* ---------- Row signal icons and hover quick actions ---------- */
+/* ---------- Small icons ---------- */
 
 const SIGNAL_ICONS = {
   phone: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h2.2l1 3-1.4 1c.7 1.5 1.9 2.7 3.4 3.4l1-1.4 3 1v2.2c0 .8-.7 1.5-1.5 1.5C6.9 12.7 3.3 9.1 3.3 4.2 3.3 3 3.5 2 3.5 2Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
-  web: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2.5 8h11M8 2.5c1.6 1.7 2.3 3.5 2.3 5.5S9.6 11.8 8 13.5C6.4 11.8 5.7 10 5.7 8S6.4 4.2 8 2.5Z" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
-  person: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3 13.5c.5-2.5 2.5-3.8 5-3.8s4.5 1.3 5 3.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
-  money: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9.7 6.3c-.3-.6-.9-.9-1.7-.9-.9 0-1.6.5-1.6 1.2 0 1.7 3.4.9 3.4 2.6 0 .7-.7 1.3-1.8 1.3-.8 0-1.4-.3-1.8-.9M8 3.9v8.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>',
   copy: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M10.5 3.5v-.5A1 1 0 0 0 9.5 2h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
 };
 
-// Tiny at-a-glance indicators (dimmed when missing) plus hover-only quick
-// actions. Wrapped in a stopPropagation so using them never toggles the row.
-// medicare: { claims, payment } from the lead; a money icon shows when it has Medicare claims.
+// medicare: { claims, payment } from the lead.
 function medicareSignalTitle(medicare) {
   const claims = Number(medicare && medicare.claims);
   if (!(claims > 0)) return "";
   const pay = Number(medicare.payment);
   return `Bills Medicare: ${claims.toLocaleString()} claims${Number.isFinite(pay) && pay > 0 ? `, $${Math.round(pay).toLocaleString()} paid` : ""}`;
-}
-
-function leadSignalsHtml({ phone, website, hasContact, medicare }) {
-  const cleanPhone = (phone || "").trim();
-  const moneyTitle = medicareSignalTitle(medicare);
-  const signals = `
-    <span class="signal ${cleanPhone ? "on" : ""}" title="${cleanPhone ? "Phone number on file" : "No phone number"}">${SIGNAL_ICONS.phone}</span>
-    <span class="signal ${website ? "on" : ""}" title="${website ? "Has a website" : "No website"}">${SIGNAL_ICONS.web}</span>
-    <span class="signal ${hasContact ? "on" : ""}" title="${hasContact ? "Decision maker identified" : "No decision maker yet"}">${SIGNAL_ICONS.person}</span>
-    <span class="signal signal-money ${moneyTitle ? "on" : ""}" title="${moneyTitle ? escapeHtml(moneyTitle) : "No Medicare claims found"}">${SIGNAL_ICONS.money}</span>`;
-  const actions = `
-    ${cleanPhone ? `<button type="button" class="quick-btn" data-copy-phone="${escapeHtml(cleanPhone)}" title="Copy phone number">${SIGNAL_ICONS.copy}<span>Copy</span></button>` : ""}
-    ${website ? `<a class="quick-btn" href="${escapeHtml(website)}" target="_blank" rel="noopener" title="Open website">${SIGNAL_ICONS.web}<span>Site</span></a>` : ""}`;
-  return `<div class="row-meta" onclick="event.stopPropagation()"><span class="signals">${signals}</span><span class="row-quick">${actions}</span></div>`;
 }
 
 document.addEventListener("click", (e) => {
@@ -2701,7 +2828,7 @@ function factsHtml(rows) {
 }
 
 function websiteLink(url) {
-  return url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>` : "—";
+  return url ? `<a class="site-pill" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(url)}">${escapeHtml(String(url).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/.*$/, ""))}</a>` : "—";
 }
 
 // An opened lead is ONE thing: the small row is hidden and the big card, with the
@@ -2784,7 +2911,7 @@ function attachRowHandlers() {
       const row = e.target.closest(".lead-row");
       if (e.target.checked) { state.selected.add(idx); row?.classList.add("is-selected"); }
       else { state.selected.delete(idx); row?.classList.remove("is-selected"); }
-      els.selectAll.checked = state.companies.length > 0 && state.selected.size === state.companies.length;
+      els.selectAll.checked = state.selected.size > 0 && state.selected.size === state.companies.filter(inResultsView).length;
       updateSelectionUI();
     });
   });
@@ -3135,15 +3262,19 @@ function meetingIsPast(lead) {
   return !isNaN(start) && start + (Number(lead.meetingDurationMin) || 30) * 60000 < Date.now();
 }
 
-function meetingBadgeHtml(lead) {
-  if (!lead.meetingAt || !formatMeeting(lead.meetingAt)) return "";
-  const past = meetingIsPast(lead);
-  return `<span class="reminder-badge meeting-badge ${past ? "is-past" : ""}" title="${past ? "Past meeting" : "Booked meeting"}">${uiIcon("calendar")} ${escapeHtml(formatMeeting(lead.meetingAt))}</span>`;
+// The Reminder column shows the callback and, below it, any booked meeting.
+function whenHtml(iso, icon, cls, title) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return `<span class="when ${cls}" title="${escapeHtml(title)}">${uiIcon(icon)}<span><b>${escapeHtml(d.toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</b><small>${escapeHtml(d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }))}</small></span></span>`;
 }
-
-// The Reminder column shows the callback badge and, below it, any booked meeting.
+function reminderWhenHtml(reminderAt) {
+  const urgency = reminderUrgency(reminderAt);
+  return urgency ? whenHtml(reminderAt, "bell", `when-${urgency}`, `Callback${urgency === "overdue" ? ", overdue" : ""}`) : "";
+}
 function reminderCellHtml(lead) {
-  return reminderBadgeHtml(lead.reminderAt) + meetingBadgeHtml(lead);
+  return reminderWhenHtml(lead.reminderAt)
+    + (lead.meetingAt ? whenHtml(lead.meetingAt, "calendar", meetingIsPast(lead) ? "" : "when-meeting", meetingIsPast(lead) ? "Past meeting" : "Booked meeting") : "");
 }
 
 function meetingMailto(lead) {
@@ -3164,7 +3295,7 @@ function meetingSectionHtml(lead, index) {
   return `
     <div class="meeting-when ${past ? "is-past" : ""}">${uiIcon("calendar")} ${escapeHtml(formatMeeting(lead.meetingAt))}${past ? " · past" : ""}</div>
     <div class="who-sub">${escapeHtml(String(lead.meetingDurationMin || 30))} min · ${escapeHtml(remind)}</div>
-    ${lead.meetingEmail ? `<div class="who-sub"><a href="mailto:${escapeHtml(lead.meetingEmail)}">${escapeHtml(lead.meetingEmail)}</a></div>` : ""}
+    ${lead.meetingEmail ? `<div class="who-sub">${escapeHtml(lead.meetingEmail)}</div>` : ""}
     ${lead.meetingOpenerNotes ? `<div class="opener-notes"><div class="opener-label">Your opener</div><div class="opener-text">${escapeHtml(lead.meetingOpenerNotes)}</div></div>` : ""}
     <div class="callback-actions">
       <button type="button" class="text-action" data-meeting-open="${index}">${past ? "Book next" : "Edit"}</button>
@@ -3484,7 +3615,8 @@ function claimedQuery() {
     pageSize: state.claimedPageSize,
     status: state.statusFilter,
     q: state.claimedSearchQuery.trim(),
-    overdue: state.claimedDueOnly ? "1" : "",
+    overdue: state.claimedCallbacks === "overdue" ? "1" : "",
+    callbacks: state.claimedCallbacks === "overdue" ? "" : state.claimedCallbacks,
     endOfDay: endOfTodayIso(),
     // Pages made of whole business groups, so a group is never split across pages.
     grouped: groupingOn() ? "1" : "",
@@ -3492,6 +3624,8 @@ function claimedQuery() {
   if (state.claimedSortKey) {
     query.sort = state.claimedSortKey;
     query.dir = state.claimedSortDir > 0 ? "asc" : "desc";
+  } else if (state.claimedCallbacks) {
+    query.sort = "reminder"; // looking at callbacks: the earliest first
   }
   if (state.claimedOpenNow && window.dmeTime) query.states = window.dmeTime.openStates().join(",");
   return query;
@@ -3709,15 +3843,13 @@ function renderClaimedLeads(leads) {
   state.claimedSelected.clear();
   const total = state.claimedTotal;
   const everything = state.claimedCounts.total;
-  els.claimedCount.textContent = total === everything
-    ? `${total.toLocaleString()} claimed lead${total === 1 ? "" : "s"}`
-    : `${total.toLocaleString()} of ${everything.toLocaleString()} claimed leads`;
+  els.claimedCount.innerHTML = countHtml(total, `claimed lead${total === 1 ? "" : "s"}`, total === everything ? "" : `of ${everything.toLocaleString()}`);
   checkDueReminders();
 
   if (leads.length === 0) {
     const filtered = everything > 0;
     els.claimedBody.innerHTML = filtered
-      ? emptyRowHtml(10, "filter", "No claimed leads match", "Clear the search box, status filter or overdue filter to see everything.")
+      ? emptyRowHtml(10, "filter", "No claimed leads match", "Clear the search box and the filters above, or click the highlighted count again, to see everything.")
       : emptyRowHtml(10, "bookmark", "No claimed leads yet", "Search in Prospect, check the leads you want, and claim them. They'll show up here.", { action: "go-prospect", label: "Go to Prospect" });
     updateClaimedSelectionUI();
     return;
@@ -3756,7 +3888,7 @@ function providerChangeBadge(change) {
   const title = fields.length
     ? `NPPES changed ${fields.join(", ")} since this was claimed`
     : "NPPES data changed since this was claimed";
-  return ` <span class="provider-change-badge" title="${escapeHtml(title)}">Provider data changed</span>`;
+  return ` <span class="provider-change-badge" title="${escapeHtml(title)}">Data changed</span>`;
 }
 
 function providerChangeDetailHtml(change) {
@@ -3813,9 +3945,10 @@ function claimedBranchesHtml(branches) {
 
 // "Quiet 21d" on a claimed lead nobody has touched for the rep's cold-after setting (Today > Change). An admin can hand it back.
 // "Last touched: Ana, 2h ago" from the top line of the call log, so nobody rings a lead a teammate just called.
+// It sits under the date in the Updated column.
 function lastTouchHtml(lead) {
   const text = window.dmeTouch ? window.dmeTouch.describe(lead.notes) : "";
-  return text ? `<div class="last-touch" title="Who last wrote on this lead, and when">Last touched: ${escapeHtml(text)}</div>` : "";
+  return text ? `<div class="last-touch" title="Who last wrote on this lead, and when">${escapeHtml(text)}</div>` : "";
 }
 
 function quietChip(lead) {
@@ -3824,37 +3957,30 @@ function quietChip(lead) {
   return ` <span class="quiet-chip" title="No call, note or status change for ${lead.quietDays} days, and nothing scheduled. It may be handed back to Prospect.">Quiet ${lead.quietDays}d</span>`;
 }
 
-// When the lead was claimed, with the year, and who claimed it underneath.
-function claimedDateCell(lead) {
-  const at = Date.parse(lead.claimedAt);
-  const date = Number.isFinite(at) ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
-  return `<span class="mono">${escapeHtml(date)}</span><div class="muted-note">${escapeHtml(lead.claimedBy || "")}</div>`;
+// A date the way people say it: "Dec 3, 2026".
+function rowDate(value) {
+  // A plain date is read as that day here, not as midnight UTC (which is the evening before in the US).
+  const at = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value || "") ? `${value}T00:00:00` : value);
+  return Number.isFinite(at) ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
 }
 
-function claimedLeadRowHtml(lead, index) {
-  const contactLine = lead.contactName
-    ? `${escapeHtml(lead.contactName)}${lead.contactTitle ? ` — ${escapeHtml(lead.contactTitle)}` : ""}`
-    : "";
+// When the lead was claimed. The list only holds your own leads, so who claimed it is on hover.
+function claimedDateCell(lead) {
+  return `<span class="mono"${lead.claimedBy ? ` title="Claimed by ${escapeHtml(lead.claimedBy)}"` : ""}>${escapeHtml(rowDate(lead.claimedAt))}</span>`;
+}
+
+function claimedLeadRowHtml(lead, index, sameName = false) {
   const isSelected = state.claimedSelected.has(index);
   return `
     <tr class="lead-row ${isSelected ? "is-selected" : ""}" data-claimed-index="${index}" tabindex="0" aria-expanded="false" style="--i:${Math.min(index, 12)}">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="claimed-row-check" data-index="${index}" ${isSelected ? "checked" : ""}></td>
       <td>
-        <div class="company-name">${escapeHtml(lead.name)}${window.dmeHooks.revokedBadge?.(lead.medicareRevocation) || ""}${window.dmeHooks.advantageBadge?.(lead.medicareAdvantage) || ""}${window.dmeGroups?.inShownGroup("claimed", index) ? "" : claimedBranchesBadge(lead.branches)}${window.dmeHooks.ageBadge?.(lead.enumerationDate) || ""}${quietChip(lead)}${providerChangeBadge(lead.providerChange)}${window.dmeHooks.relatedChip?.("claimed", index) || ""}</div>
-        ${contactLine ? `<div class="company-taxonomy">${contactLine}</div>` : ""}
-        ${lastTouchHtml(lead)}
-        ${lead.taxonomy ? specialtyPillHtml(lead.taxonomy) : ""}
-        ${leadSignalsHtml({
-          phone: lead.contactPhone || lead.companyPhone,
-          website: lead.website,
-          hasContact: Boolean(lead.contactName),
-          medicare: { claims: lead.medicareClaims === "" ? null : lead.medicareClaims, payment: lead.medicarePayment === "" ? null : lead.medicarePayment },
-        })}
+        ${rowCompanyHtml({ name: lead.name, place: sameName ? rowPlace(lead.city, lead.state) : "", contact: lead.contactName, contactTitle: lead.contactTitle, tags: tagsHtml(claimedTags(lead, index), ROW_TAGS_SHOWN) })}
       </td>
-      <td class="mono">${escapeHtml(lead.city)}, ${escapeHtml(lead.state)}${window.dmeHooks.localTime ? `<div class="tz-line">${window.dmeHooks.localTime(lead.state)}</div>` : ""}</td>
-      <td class="mono">${phoneCell(lead.contactPhone, lead.companyPhone)}</td>
+      <td class="mono row-location">${rowLocationHtml(lead.city, lead.state, lead.addressLine1, sameName)}</td>
+      <td class="row-phone">${rowPhoneHtml(lead.contactPhone, lead.companyPhone)}</td>
       <td>${claimedDateCell(lead)}</td>
-      <td class="mono">${escapeHtml((lead.lastUpdated || "").slice(0, 10))}</td>
+      <td><span class="mono">${escapeHtml(rowDate((lead.lastUpdated || "").slice(0, 10)))}</span>${lastTouchHtml(lead)}</td>
       <td onclick="event.stopPropagation()">
         <select class="status-select status-${escapeHtml(lead.status).replace(/\s+/g, "-")}" data-npi="${escapeHtml(lead.npi)}" data-index="${index}">
           ${state.statuses.map((s) => statusOptionHtml(s, s === lead.status)).join("")}
@@ -3863,10 +3989,12 @@ function claimedLeadRowHtml(lead, index) {
       </td>
       <td class="reminder-cell">${reminderCellHtml(lead)}</td>
       <td onclick="event.stopPropagation()">
-        <input type="text" class="notes-input" data-npi="${escapeHtml(lead.npi)}" data-index="${index}" placeholder="Add a note…">
-        ${latestNoteLine(lead.notes) ? `<div class="notes-preview" title="${escapeHtml(latestNoteLine(lead.notes))}">${escapeHtml(latestNoteLine(lead.notes))}</div>` : ""}
+        <div class="notes-cell">
+        ${latestNoteLine(lead.notes) ? `<div class="notes-preview" title="${escapeHtml(latestNoteLine(lead.notes))}">${escapeHtml(noteWords(latestNoteLine(lead.notes)))}</div>` : ""}
+        <input type="text" class="notes-input" data-npi="${escapeHtml(lead.npi)}" data-index="${index}" placeholder="Add a note…" aria-label="Add a note">
+        </div>
       </td>
-      <td><span class="chevron">▸</span></td>
+      <td><span class="chevron"></span></td>
     </tr>
   `;
 }
@@ -3881,6 +4009,9 @@ function notesLines(notes) {
 function latestNoteLine(notes) {
   return notesLines(notes)[0] || "";
 }
+
+// What was said, without the date and time in front (those are on hover and in the card's history).
+const noteWords = (line) => line.replace(/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?\s*[—–-]\s*/, "") || line;
 
 function notesHistoryHtml(notes, claimedIndex) {
   const lines = notesLines(notes);
@@ -3925,9 +4056,9 @@ function updateNotesPreview(idx, notesText) {
     if (!preview) {
       preview = document.createElement("div");
       preview.className = "notes-preview";
-      input.insertAdjacentElement("afterend", preview);
+      input.insertAdjacentElement("beforebegin", preview);
     }
-    preview.textContent = latest;
+    preview.textContent = noteWords(latest);
     preview.title = latest;
   } else {
     preview?.remove();
@@ -4077,14 +4208,17 @@ function claimedDetailRowHtml(lead, index) {
           <div class="lead-card-head">
             <div class="lead-avatar" aria-hidden="true">${escapeHtml(leadInitials(lead.name))}</div>
             <div class="lead-card-title">
-              <div class="lead-card-name">${escapeHtml(lead.name)}</div>
-              <div class="lead-card-sub">${escapeHtml([lead.taxonomy, cityLine].filter(Boolean).join(" · "))}</div>
+              <div class="lead-card-name">${escapeHtml(rowName(lead.name))}</div>
+              <div class="lead-card-sub">${escapeHtml([lead.taxonomy, rowPlace(lead.city, lead.state)].filter(Boolean).join(" · "))}</div>
+              ${tagsHtml(claimedTags(lead, index))}
             </div>
+            ${cardActionsHtml({ phone: callPhone, website: lead.website, address: fullAddress, briefAttr: `data-claimed-brief-index="${index}"` })}
           </div>
-          ${window.dmeHooks.relatedBlock?.("claimed", index) || ""}
+          <div class="brief-box">
+            <div class="brief-output" id="claimed-brief-${index}"></div>
+          </div>
           <div class="detail-grid detail-grid-work">
-            <div class="detail-block call-log" data-claimed-index="${index}">
-              <h4>Log this call</h4>
+            ${foldHtml("log", "Log this call", `
               <div class="chip-row" role="group" aria-label="What happened. Also sets the lead's status.">
                 ${callResultStatuses().map((s) => `<button type="button" class="choice-chip status-chip ${s === lead.status ? "is-current" : ""}" data-status="${escapeHtml(s)}" title="${s === lead.status ? "Current status" : "Sets the lead's status to this"}">${escapeHtml(s)}</button>`).join("")}
                 <button type="button" class="choice-chip choice-chip-add" data-add-status title="Add a new status">+ New</button>
@@ -4102,11 +4236,9 @@ function claimedDetailRowHtml(lead, index) {
                   <button type="button" class="btn btn-primary btn-small" data-call-save>Save</button>
                 </span>
               </div>
-              <div class="reasons-title">History</div>
-              ${notesHistoryHtml(lead.notes, index)}
-            </div>
-            <div class="detail-block">
-              <h4>Contact</h4>
+              ${foldHtml("history", "History", notesHistoryHtml(lead.notes, index), { cls: "card-fold-in", hint: escapeHtml(latestNoteLine(lead.notes)) || "No notes yet" })}`,
+              { cls: "detail-block call-log", attrs: `data-claimed-index="${index}"`, hint: lead.status ? `Now: ${escapeHtml(lead.status)}` : "" })}
+            ${foldHtml("contact", "Contact, callback and meeting", `
               ${lead.contactName ? `
                 <div class="who-row">
                   <div class="lead-avatar lead-avatar-sm" aria-hidden="true">${escapeHtml(leadInitials(lead.contactName))}</div>
@@ -4115,9 +4247,6 @@ function claimedDetailRowHtml(lead, index) {
                     ${lead.contactTitle ? `<div class="who-sub">${escapeHtml(lead.contactTitle)}</div>` : ""}
                   </div>
                 </div>` : '<span class="muted-note">No decision maker identified.</span>'}
-              ${callPhone ? `
-                <a class="btn btn-primary call-wide" href="tel:${escapeHtml(callPhone)}">${SIGNAL_ICONS.phone}Call ${escapeHtml(callPhone)}</a>
-                <button type="button" class="text-action" data-copy-phone="${escapeHtml(callPhone)}">${SIGNAL_ICONS.copy}Copy number</button>` : ""}
               ${Number(lead.additionalContacts) > 0 ? `<div class="muted-note" style="margin-top:8px;">+${escapeHtml(lead.additionalContacts)} other contact(s) found (see Sheet)</div>` : ""}
               <div class="reminder-block next-callback">
                 <div class="reasons-title">Next callback</div>
@@ -4133,12 +4262,10 @@ function claimedDetailRowHtml(lead, index) {
               </div>
               <div class="sep-line"></div>
               <div class="who-sub">${escapeHtml(fullAddress)}</div>
-              ${fullAddress ? `<a class="text-action" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}" target="_blank" rel="noopener">Open in Maps</a>` : ""}
-              <div class="brief-link-row"><button type="button" class="text-action" data-claimed-brief-index="${index}">${BRIEF_ICON}Prep a call brief</button></div>
-            </div>
+`,
+              { hint: escapeHtml([lead.contactName, callPhone].filter(Boolean).join(" · ")) })}
           </div>
-          <details class="more-details more-details-card">
-            <summary>Company details, branches and sources</summary>
+          ${foldHtml("details", "Company details", `
             <div class="detail-grid">
               <div class="detail-block">
                 <h4>Details</h4>
@@ -4153,11 +4280,8 @@ function claimedDetailRowHtml(lead, index) {
               </div>
               ${claimedBranchesHtml(lead.branches)}
               ${providerChangeDetailHtml(lead.providerChange)}
-            </div>
-          </details>
-          <div class="brief-box">
-            <div class="brief-output" id="claimed-brief-${index}"></div>
-          </div>
+            </div>`, { hint: leadFactsHtml({ medicare: { claims: lead.medicareClaims, payment: lead.medicarePayment }, enumerationDate: lead.enumerationDate }) || `NPI ${escapeHtml(lead.npi || "—")}` })}
+          ${foldHtml("related", "Probably the same business", window.dmeHooks.relatedBlock?.("claimed", index), { hint: "Other leads in this list" })}
         </div>
       </td>
     </tr>
@@ -5221,23 +5345,10 @@ function setText(id, value) {
 function updateProspectKpis() {
   const strip = document.getElementById("kpiSearch");
   if (!strip) return;
-  // Totals cover every page fetched in this search ("Search more" adds pages);
-  // the sub-line says how many are on the page being viewed.
-  const list = state.resultPages.length ? state.resultPages.flatMap((p) => p.companies) : (state.companies || []);
   strip.hidden = state.resultPages.length === 0 && !strip.classList.contains("is-loading");
-  const withPhone = list.filter((c) => (c.phone || "").trim() || (c.decisionMakers || []).some((dm) => (dm.phone || "").trim())).length;
-  const medicareActive = list.filter((c) => typeof c.medicare?.totalClaims === "number" && c.medicare.totalClaims > 0).length;
-  const share = (n) => (list.length ? `${Math.round((n / list.length) * 100)}% of results` : "\u00a0");
-  setKpi("kpiFound", list.length);
-  const hiddenTotal = state.resultPages.reduce((n, p) => n + (p.excludedAsClaimed || 0), 0);
-  setText("kpiFoundSub", state.resultPages.length > 1
-    ? `${(state.companies || []).length} on page ${state.currentPage + 1} of ${state.resultPages.length}`
-    : (hiddenTotal > 0 ? `${hiddenTotal} already claimed, hidden` : "this search"));
-  setKpi("kpiPhone", withPhone);
-  setText("kpiPhoneSub", share(withPhone));
-  setKpi("kpiMedicare", medicareActive);
-  setText("kpiMedicareSub", share(medicareActive));
-  setKpi("kpiSelected", state.selected.size);
+  setKpi("kpiPhone", state.companies.filter(RESULTS_VIEWS.phone).length);
+  setKpi("kpiMedicare", state.companies.filter(RESULTS_VIEWS.medicare).length);
+  updateCountPills();
 }
 
 // Counts up from whatever the card currently shows, so a refresh feels alive
@@ -5275,11 +5386,10 @@ function setClaimedBadge(total) {
 function updateClaimedKpis() {
   const c = state.claimedCounts;
   document.getElementById("kpiClaimed")?.classList.remove("is-loading");
-  setKpi("kpiClaimedTotal", c.total);
   setKpi("kpiClaimedDue", c.due);
   setKpi("kpiClaimedReminders", c.withReminder);
-  setKpi("kpiClaimedSelected", state.claimedSelected.size);
-  updateReminderStrip();
+  setKpi("kpiClaimedOverdue", c.overdue);
+  updateCountPills();
   if (state.claimedLoaded) setClaimedBadge(c.total);
 }
 
@@ -5291,22 +5401,37 @@ function updateSelectionBar() {
   setText("selectionBarCount", `${count} selected`);
 }
 
-/* Overdue-callback strip (Claimed view) */
+/* The counts above both lists: click one to see only those leads, click it again to see them all. */
 
-function updateReminderStrip() {
-  const strip = document.getElementById("reminderStrip");
-  if (!strip) return;
-  const overdue = state.claimedCounts.overdue;
-  strip.hidden = overdue === 0 && !state.claimedDueOnly;
-  setText("reminderStripText", overdue === 0
-    ? "No overdue callbacks."
-    : `${overdue} callback${overdue === 1 ? " is" : "s are"} overdue.`);
-  setText("reminderStripBtn", state.claimedDueOnly ? "Show all leads" : "Show only these");
+function updateCountPills() {
+  const c = state.claimedCounts;
+  document.querySelectorAll("[data-callbacks]").forEach((pill) => {
+    const kind = pill.dataset.callbacks;
+    const on = state.claimedCallbacks === kind;
+    pill.setAttribute("aria-pressed", String(on));
+    pill.disabled = !c[kind] && !on;
+    if (kind === "overdue") pill.hidden = !c.overdue && !on;
+  });
+  document.querySelectorAll("[data-results-view]").forEach((pill) => {
+    const on = state.resultsView === pill.dataset.resultsView;
+    pill.setAttribute("aria-pressed", String(on));
+    pill.disabled = !on && !state.companies.some(RESULTS_VIEWS[pill.dataset.resultsView]);
+  });
 }
 
-document.getElementById("reminderStripBtn").addEventListener("click", () => {
-  state.claimedDueOnly = !state.claimedDueOnly;
-  reloadClaimedFromStart();
+document.addEventListener("click", (e) => {
+  const pill = e.target.closest("[data-callbacks], [data-results-view]");
+  if (!pill) return;
+  if (pill.dataset.callbacks) {
+    state.claimedCallbacks = state.claimedCallbacks === pill.dataset.callbacks ? "" : pill.dataset.callbacks;
+    updateCountPills();
+    reloadClaimedFromStart();
+  } else {
+    state.resultsView = state.resultsView === pill.dataset.resultsView ? "" : pill.dataset.resultsView;
+    state.selected.clear(); // a lead that is out of sight is never claimed by accident
+    state.expandedIndex = null;
+    renderResults();
+  }
 });
 
 document.getElementById("selectionBarClaim").addEventListener("click", () => els.exportSheetsBtn.click());
@@ -5390,12 +5515,15 @@ document.addEventListener("change", (e) => {
 ["input", "change", "keyup", "focusout"].forEach((evt) => els.form.addEventListener(evt, renderFilterChips));
 renderFilterChips();
 
+// A wrong value (a limit over 50) would stop the search without a word while the panel is hidden: open it so the message shows.
+els.form.addEventListener("invalid", () => setFiltersCollapsed(false), true);
+
 const FILTERS_COLLAPSED_KEY = "dmeProspectorFiltersCollapsed";
 function setFiltersCollapsed(collapsed) {
   document.getElementById("searchPanel").classList.toggle("is-collapsed", collapsed);
   const toggle = document.getElementById("filtersToggle");
   toggle.setAttribute("aria-expanded", String(!collapsed));
-  setText("filtersToggleLabel", collapsed ? "Show filters" : "Hide filters");
+  setText("filtersToggleLabel", collapsed ? "Show search" : "Hide search");
   try { localStorage.setItem(FILTERS_COLLAPSED_KEY, collapsed ? "1" : "0"); } catch { /* storage can be blocked; the toggle still works for this page view */ }
 }
 document.getElementById("filtersToggle").addEventListener("click", () => {
@@ -5472,7 +5600,7 @@ function applySearchCaps() {
   // Only promise phone, ZIP and owner-name lookups where they work.
   const label = document.querySelector("label.field:has(#lookupInput) > span");
   if (label) label.textContent = on ? "Lookup: NPI, phone, ZIP or name" : "NPI or company name (lookup)";
-  document.getElementById("lookupInput").placeholder = on ? "NPI, (954) 907-8765, 33024, or a name" : "1234567890 or company name";
+  document.getElementById("lookupInput").placeholder = on ? "Look up an NPI, phone number, ZIP or name" : "Look up an NPI or company name";
   updateLookupHint();
   if (on) scheduleInsights(0);
 }
@@ -5596,10 +5724,9 @@ function renderAvailability(ins) {
   }
   const none = ins.matched === 0 || ins.left === 0;
   box.className = `availability${none ? " is-empty" : ""}`;
-  let html = `<span class="avail-main"><strong>${formatCount(ins.matched, ins.capped.matched)}</strong> providers match
-    <span class="avail-dot">·</span> <strong>${formatCount(ins.unclaimed, ins.capped.unclaimed)}</strong> not yet claimed
-    <span class="avail-dot">·</span> <strong class="avail-left">${formatCount(ins.left, ins.capped.left)}</strong> left for you</span>`;
-  if (ins.seenCount) html += `<span class="avail-sub">You've already seen ${formatCount(ins.seenCount)} from this search.</span>`;
+  // The number that matters first; the rest of the sum is on hover.
+  let html = `<span class="avail-main"><strong class="avail-left">${formatCount(ins.left, ins.capped.left)}</strong> left for you <span class="avail-of">of ${formatCount(ins.matched, ins.capped.matched)} that match</span></span>`;
+  box.title = `${formatCount(ins.unclaimed, ins.capped.unclaimed)} not yet claimed.${ins.seenCount ? ` You've already seen ${formatCount(ins.seenCount)} from this search.` : ""} ${box.title}`;
   if (none) {
     const intro = ins.matched === 0 ? "Nothing matches these filters." : "You've been through everything here.";
     html += ins.suggestions && ins.suggestions.length
@@ -5670,7 +5797,7 @@ function renderSearchProgress(ins) {
   if (ins.lookup || ins.empty || !state.resultPages.length || worked === 0) { box.hidden = true; return; }
   const total = worked + ins.left;
   document.getElementById("searchProgressFill").style.width = `${total ? Math.min(100, Math.round((worked / total) * 100)) : 100}%`;
-  document.getElementById("searchProgressText").textContent = `${formatCount(worked)} worked · ${formatCount(ins.left, ins.capped.left)} left`;
+  document.getElementById("searchProgressText").textContent = `${formatCount(worked)} worked`;
   box.hidden = false;
 }
 
@@ -5795,7 +5922,10 @@ function setupMenu(btn, panel) {
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     const opening = panel.hidden;
-    document.querySelectorAll(".menu-panel").forEach((p) => { p.hidden = true; });
+    document.querySelectorAll(".menu-panel").forEach((p) => {
+      p.hidden = true;
+      p.parentElement.querySelector('[aria-haspopup="true"]')?.setAttribute("aria-expanded", "false");
+    });
     panel.hidden = !opening;
     btn.setAttribute("aria-expanded", String(opening));
   });
@@ -5828,20 +5958,35 @@ applyDensity(document.documentElement.classList.contains("density-compact"));
 const CLAIMED_COLS_KEY = "dmeProspectorClaimedHiddenCols";
 const columnsPanel = document.getElementById("columnsPanel");
 
+const claimedSpan = () => 10 - (els.claimedTable.className.match(/\bhide-c\d+\b/g) || []).length;
+const fitClaimedSpans = () => els.claimedBody.querySelectorAll("td[colspan]").forEach((td) => { if (td.colSpan !== claimedSpan()) td.colSpan = claimedSpan(); });
+new MutationObserver(fitClaimedSpans).observe(els.claimedBody, { childList: true });
+
 function applyHiddenColumns(hidden) {
   els.claimedTable.className = els.claimedTable.className.replace(/\bhide-c\d+\b/g, "").trim();
   hidden.forEach((n) => els.claimedTable.classList.add(`hide-c${n}`));
+  fitClaimedSpans();
   columnsPanel.querySelectorAll("input[data-col]").forEach((box) => { box.checked = !hidden.includes(Number(box.dataset.col)); });
 }
 
 function readHiddenColumns() {
   try {
-    const list = JSON.parse(localStorage.getItem(CLAIMED_COLS_KEY) || "[]");
+    const saved = localStorage.getItem(CLAIMED_COLS_KEY);
+    if (saved === null) return [5, 6]; // the two dates start hidden; "View" brings them back
+    const list = JSON.parse(saved);
     return Array.isArray(list) ? list.filter((n) => [3, 4, 5, 6, 8, 9].includes(n)) : [];
   } catch { return []; }
 }
 
 setupMenu(document.getElementById("columnsBtn"), columnsPanel);
+// The filter dropdowns stay open while you tick, so several can be picked in a row.
+document.querySelectorAll("#resultsRefine .menu-wrap").forEach((wrap) => setupMenu(wrap.querySelector(".refine-btn"), wrap.querySelector(".menu-panel")));
+// The "More" menus close once something in them is picked.
+[["prospectMoreBtn", "prospectMorePanel"], ["claimedMoreBtn", "claimedMorePanel"]].forEach(([btnId, panelId]) => {
+  const panel = document.getElementById(panelId);
+  const close = setupMenu(document.getElementById(btnId), panel);
+  panel.addEventListener("click", (e) => { if (e.target.closest("button")) close(); });
+});
 columnsPanel.addEventListener("change", () => {
   const hidden = [...columnsPanel.querySelectorAll("input[data-col]")].filter((b) => !b.checked).map((b) => Number(b.dataset.col));
   try { localStorage.setItem(CLAIMED_COLS_KEY, JSON.stringify(hidden)); } catch { /* storage blocked: lasts until reload */ }
@@ -5849,14 +5994,12 @@ columnsPanel.addEventListener("change", () => {
 });
 applyHiddenColumns(readHiddenColumns());
 
-/* "Updated 2 min ago" label next to Refresh */
+/* "Updated 2 min ago", shown when you point at Refresh */
 
 function updateClaimedUpdatedLabel() {
-  const el = document.getElementById("claimedUpdated");
-  if (!el) return;
-  if (!state.claimedLoadedAt) { el.textContent = ""; return; }
+  if (!state.claimedLoadedAt) return;
   const mins = Math.floor((Date.now() - state.claimedLoadedAt) / 60000);
-  el.textContent = mins < 1 ? "Updated just now" : `Updated ${mins} min ago`;
+  els.refreshClaimedBtn.title = `Refresh (updated ${mins < 1 ? "just now" : `${mins} min ago`})`;
 }
 setInterval(updateClaimedUpdatedLabel, 20000);
 
@@ -6060,7 +6203,7 @@ function paletteCommands() {
   cmds.push(
     { label: "Run search with current filters", hint: "Prospect", run: () => { switchView("search"); els.form.requestSubmit(); } },
     { label: "Look up an NPI or company name", hint: "Prospect", run: () => { switchView("search"); setFiltersCollapsed(false); els.form.elements.npi.focus(); } },
-    { label: document.getElementById("searchPanel").classList.contains("is-collapsed") ? "Show filters" : "Hide filters", hint: "Prospect", run: () => document.getElementById("filtersToggle").click() },
+    { label: document.getElementById("searchPanel").classList.contains("is-collapsed") ? "Show search" : "Hide search", hint: "Prospect", run: () => document.getElementById("filtersToggle").click() },
     { label: "Switch light/dark theme", hint: "Appearance", run: toggleTheme },
     { label: document.documentElement.classList.contains("density-compact") ? "Use comfortable rows" : "Use compact rows", hint: "Appearance", run: toggleDensity },
     ...readSavedSearches().slice(0, 6).map((s) => ({
@@ -6086,7 +6229,7 @@ function paletteMatches(query) {
         hint: `Claimed · ${[lead.city, lead.state].filter(Boolean).join(", ")}`,
         run: () => {
           switchView("claimed");
-          els.claimedSearchInput.value = lead.name;
+          state.claimedCallbacks = ""; els.claimedSearchInput.value = lead.name;
           els.claimedSearchInput.dispatchEvent(new Event("input", { bubbles: true }));
         },
       }));

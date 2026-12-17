@@ -1,5 +1,5 @@
-/* The "Only show" filters under the Prospect results are pills you switch on (see .refine-check in style.css), and a "Clear" button appears
-   while any of them is on. Clearing sends the same change events a click would, so the list refreshes exactly as if you had unticked each. */
+/* The filters above the Prospect results sit in one dropdown per subject. Each dropdown says how many of its filters are on, and a "Clear"
+   button appears while any is. Clearing sends the same change events a click would, so the list refreshes exactly as if you had unticked each. */
 (function () {
   "use strict";
 
@@ -23,7 +23,18 @@
   function active() {
     return boxes().filter((b) => b.checked).length + (tag() && tag().value.trim() ? 1 : 0) + (objection() && objection().value ? 1 : 0);
   }
+  // Each dropdown's button says how many of its own filters are on, so none of them works unseen.
+  function paintCounts() {
+    bar.querySelectorAll(".menu-wrap").forEach((wrap) => {
+      const n = [...wrap.querySelectorAll(".refine-panel input, .refine-panel select")].filter((f) => (f.type === "checkbox" ? f.checked : f.value.trim())).length;
+      const count = wrap.querySelector(".refine-count");
+      count.hidden = n === 0;
+      count.textContent = n;
+      wrap.querySelector(".refine-btn").classList.toggle("is-on", n > 0);
+    });
+  }
   function paint() {
+    paintCounts();
     const n = active();
     btn.hidden = n === 0;
     btn.textContent = n <= 1 ? "Clear" : `Clear (${n})`;

@@ -120,12 +120,14 @@
   // fresh: ask the server again (a card or the call panel just opened); otherwise a redraw reuses what is held.
   hooks.annotationsOpened = (npi, fresh = true) => { if (npi) load(String(npi), fresh); };
 
-  // Small chips for a table row: up to three tags and a comment count.
+  // Chips for a table row, one per item: the note count, then the team's tags. The row decides how many it shows.
   hooks.rowTags = (company) => {
     const tags = (company && company.tags) || [];
     const n = (company && company.commentCount) || 0;
-    if (!tags.length && !n) return "";
-    return ` <span class="row-tags">${tags.slice(0, 3).map((t) => `<span class="row-tag">${esc(t)}</span>`).join("")}${tags.length > 3 ? `<span class="row-tag">+${tags.length - 3}</span>` : ""}${n ? `<span class="row-tag row-comments" title="${n} team comment${n === 1 ? "" : "s"}">${n} note${n === 1 ? "" : "s"}</span>` : ""}</span>`;
+    return [
+      n ? `<span class="row-tag row-comments" title="${n} team comment${n === 1 ? "" : "s"}">${n} note${n === 1 ? "" : "s"}</span>` : "",
+      ...tags.map((t) => `<span class="row-tag">${esc(t)}</span>`),
+    ].filter(Boolean);
   };
 
   async function run(npi, fn) {

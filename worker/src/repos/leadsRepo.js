@@ -1114,7 +1114,8 @@ async function claimedFilteredQuery(supabase, session, params, columns, options)
   let query = supabase.from("leads").select(columns, options).eq("claimed_by", session.id).eq("is_disconnected", false);
   // Case-insensitive, so "Voicemail" and "voicemail" are one status (Today groups them that way too).
   if (params.status) query = /[%_]/.test(params.status) ? query.eq("status", params.status) : query.ilike("status", params.status);
-  if (params.overdueOnly) query = query.not("reminder_at", "is", null).lt("reminder_at", new Date(params.nowMs).toISOString());
+  if (params.overdueOnly) query = COUNT_FILTERS.overdue(query, params);
+  if (params.callbacks) query = COUNT_FILTERS[params.callbacks](query, params); // the same rule as the count that was clicked
   if (params.states.length) query = query.in("state", params.states);
   if (params.term) {
     const like = `%${params.term}%`;

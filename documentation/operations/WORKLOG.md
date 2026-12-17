@@ -1,5 +1,36 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-17 — Today, Prospect and Claimed leads redesigned (built; not committed or deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** The two lists had become crowded with tags, filters, buttons and underlined links. Make them easy to read without removing any information or function a rep uses. The look follows Caro's Saleoo mockups: white cards, thin lines, one large number per list, initials and pills.
+
+**Actions Completed.** Frontend (`docs/app.js`, `index.html`, `style.css`, `leadgroups.js`, `leadintel.js`, `leadnotes.js`, `refineclear.js`, `kwfold.js`, `today.js`, `buddy.js`, `buddy-fun.js`, `related.js`) and one read-only list filter in the Worker (`worker/src/lib/leadView.js`, `worker/src/repos/leadsRepo.js`).
+
+- No bare links on these pages: every small action, phone number and website is a button or a pill. The teal stays for the main button and for what is switched on.
+- Both pages share one layout: the lead count in large type with a few counts beside it, the buttons on the right, and one row of filters under them. The Claimed search box, status and "Good time to call" moved into that row, and the overdue banner became a red count.
+- Rows: initials, name, then the contact and one tag with "+N" for the rest. Medicare claims show only while sorting or filtering by them. The number is a pill that calls, with copy inside; whether it is the main line is on hover. Claimed shows what the last note says, not its timestamp, and the note box appears when you point at the row. The Claimed and Updated dates start hidden ("View" brings them back). Registry names and cities show in title case (display only).
+- Opened leads: Call, Copy, Call brief, Website and Map sit in the header. Below are two columns of sections that fold; each folded section says what is inside, and what a person opens or folds is remembered on their device.
+- Search form: every field is visible. Lookup is one wide box at the top; exclude keywords have their own line with their actions as buttons.
+- Filters: one dropdown per subject (Contact info, Medicare, Time in business, Team history), each with a count of those switched on.
+- Export, Send to Disconnected and Return to Prospect are under "More". On Claimed, "Columns" is now "View" and also holds Group by business and Notify me.
+- Fixed: the Claimed table stopped short of the card's right edge while columns were hidden.
+- The counts filter the list; a second click shows everything again. Claimed ("overdue", "due today", "with a reminder") asks the server, one at a time, earliest callback first, through the new `callbacks=due|withReminder` on `GET leads/page`, which reuses the rule that produced the count. Prospect ("with a phone", "bill Medicare") narrows the page on screen, so those two counts are now per page, not over every page fetched. Opening one lead from Today, search or the helper switches a count off first.
+- Leads under a heading that already names the company lead with their city; the street takes the Location cell.
+- The helper rests small on the two lists, moves aside while the page scrolls, and the list ends above her.
+- Where the table has less than about 1,040px (phones, tablets, small windows, or a laptop with the side menu open) each lead is a card (name, place, status, Call button, callback, last note) instead of columns that run together or scroll sideways. It is the same table, laid out by a CSS container query on `.table-wrap`, so it follows the room the list has, not the window. Phones and tablets each have their own card layout. On phones, and phones on their side, the toolbars scroll away with the page.
+- Today follows the same look; its greeting shows what is due as counts that jump to each list. The super admin Home shares the styles.
+- To add a tag, put it in `prospectTags` or `claimedTags` in `docs/app.js`, in order of importance.
+
+**Checks.** Worker tests 478 OK (one new, for the callback counts). The page was run in jsdom with invented data (search fields, filters, rows, card sections, call log, note editing, clickable counts): no errors. At Caro's request the local preview, with invented leads, was looked at in a browser in light and dark at desktop widths and in light at phone width (390). Today, Prospect and Claimed, with a lead open and closed, were also measured in the preview at 20 widths from 320 to 2560, with the side menu open and folded and with the optional date columns on: nothing runs off the screen or into the next column. Not tried on a real phone or against live data.
+
+**Database / System Result.** None.
+
+**Safety Status.** No database, claim or ownership change. The new filter only narrows a rep's own list, and values outside the two allowed ones are ignored.
+
+**Still to do.** Caro's review of the preview, then deploy the Worker BEFORE pushing the frontend: an older Worker ignores `callbacks`, so clicking "due today" would show the whole list.
+
 ## 2026-12-17 — Prospect returned 30 leads or fewer for a limit of 50, and Shuffle looked dead (deployed)
 
 **Author.** Caro (with Claude).

@@ -43,8 +43,8 @@
           <select data-intel-field="winReason"><option value="">Not signed</option>${WIN_REASONS.map(([v, l]) => `<option value="${esc(v)}"${d.winReason === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
       </div>
       <div class="intel-follow muted-note">Follow up in
-        ${[3, 7, 14, 30].map((n) => `<button type="button" class="link-btn" data-intel-follow="${n}">${n === 7 ? "1 week" : n === 14 ? "2 weeks" : n === 30 ? "1 month" : n + " days"}</button>`).join(" \u00b7 ")}
-        \u00b7 <button type="button" class="link-btn" data-intel-follow="0">Clear</button></div>
+        ${[3, 7, 14, 30].map((n) => `<button type="button" class="link-btn" data-intel-follow="${n}">${n === 7 ? "1 week" : n === 14 ? "2 weeks" : n === 30 ? "1 month" : n + " days"}</button>`).join("")}
+        <button type="button" class="link-btn" data-intel-follow="0">Clear</button></div>
       <div class="intel-foot muted-note"><span class="intel-status" aria-live="polite">${who(d)}</span></div>`;
   }
 

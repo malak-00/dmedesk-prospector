@@ -67,6 +67,9 @@
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([status, n]) => ({ status, n }));
   }
 
+  // The registry writes places in capitals; app.js knows how to say them.
+  const placeName = (city) => (typeof rowPlace === "function" ? rowPlace(city) : city);
+
   // acc: { name, official, state, city, status, due } -> each reads one thing from a member.
   // `indexes` are the members' positions in the list on screen.
   function describeGroup(items, indexes, acc, why) {
@@ -97,7 +100,7 @@
       kind = "name";
       title = prettyName(mostCommon(rows.map((r) => r.name)).value);
       const cities = [...new Set(rows.map((r) => r.city).filter(Boolean))];
-      const where = new Set(states.filter(Boolean)).size > 1 ? places : cities.slice(0, 3).join(", ");
+      const where = new Set(states.filter(Boolean)).size > 1 ? places : cities.slice(0, 3).map(placeName).join(", ");
       subtitle = `${n} locations${where ? ` · ${where}` : ""}`;
     } else if (person.value && person.count / n >= 0.6) {
       kind = "official";
@@ -202,7 +205,7 @@
     const chips = d.statuses.slice(0, 3).map((s) => `${s.n} ${esc(s.status)}`).join(" · ");
     return `<tr class="group-row${open ? " is-open" : ""}" data-group-head="${esc(group.id)}" tabindex="0" role="button" aria-expanded="${open}">
       <td colspan="${colspan}"><div class="group-head">
-        <span class="group-chev" aria-hidden="true">▸</span>
+        <span class="group-chev" aria-hidden="true"></span>
         <div class="group-main"><div class="group-title">${esc(d.title)}</div><div class="group-sub">${esc(d.subtitle)}</div></div>
         <div class="group-side">
           ${d.due ? `<span class="group-due">${d.due} due</span>` : ""}
@@ -215,10 +218,11 @@
   function subHeaderHtml(group, part, groupOpen, sectionOpen, colspan) {
     const sid = `${group.id}|${part.key}`;
     const chips = (part.statuses || []).slice(0, 3).map((s) => `${s.n} ${esc(s.status)}`).join(" \u00b7 ");
-    return `<tr class="subgroup-row${sectionOpen ? " is-open" : ""}${groupOpen ? "" : " group-collapsed"}" data-group="${esc(group.id)}" data-subgroup-head="${esc(sid)}" tabindex="0" role="button" aria-expanded="${sectionOpen}"><td colspan="${colspan}"><div class="subgroup-head"><span class="group-chev" aria-hidden="true">\u25b8</span><span class="subgroup-title">${esc(part.sub)}</span>${chips ? `<span class="subgroup-meta">${chips}</span>` : ""}</div></td></tr>`;
+    return `<tr class="subgroup-row${sectionOpen ? " is-open" : ""}${groupOpen ? "" : " group-collapsed"}" data-group="${esc(group.id)}" data-subgroup-head="${esc(sid)}" tabindex="0" role="button" aria-expanded="${sectionOpen}"><td colspan="${colspan}"><div class="subgroup-head"><span class="group-chev" aria-hidden="true"></span><span class="subgroup-title">${esc(part.sub)}</span>${chips ? `<span class="subgroup-meta">${chips}</span>` : ""}</div></td></tr>`;
   }
 
-  // sameName: the company name is already the header, so each lead is told apart by where it is.
+  // sameName: the company name is already the header, so each lead is told apart by where it is. The row
+  // is asked to lead with its place (the third argument of rowHtml).
   function mark(html, id, open, sid, sectionOpen, sameName) {
     let out = html.replace("<tr ", `<tr data-group="${esc(id)}"${sid ? ` data-subgroup="${esc(sid)}"` : ""} `);
     return out.replace('class="lead-row', `class="lead-row group-member${sameName ? " grp-same-name" : ""}${open ? "" : " group-collapsed"}${sid && !sectionOpen ? " sub-collapsed" : ""}`);
@@ -245,7 +249,8 @@
           sectionOpen = isSectionOpen(sid, part.count);
           out.push(subHeaderHtml(g, part, open, sectionOpen, colspan));
         } else {
-          out.push(mark(rowHtml(items[part.index], part.index), g.id, open, part.key ? sid : null, sectionOpen, g.desc.kind === "name"));
+          const sameName = g.desc.kind === "name" || /^c\d/.test(part.key || "");
+          out.push(mark(rowHtml(items[part.index], part.index, sameName), g.id, open, part.key ? sid : null, sectionOpen, sameName));
         }
       });
       // Space after the group, so the next lead is plainly outside it.

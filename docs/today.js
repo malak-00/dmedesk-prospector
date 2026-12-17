@@ -111,14 +111,15 @@
     return `in ${Math.round(mins / 6) / 10} h`.replace(".0", "");
   }
 
+  // The number to call, the call log, and the way into the lead. The name opens the lead too.
   function actionsHtml(l, { log = true } = {}) {
-    const phone = phoneOf(l);
     return `<div class="today-actions">
-      ${phone ? `<a class="btn btn-primary btn-small" href="tel:${escapeHtml(phone.replace(/[^\d+*#]/g, ""))}">${SIGNAL_ICONS.phone}Call</a>` : ""}
+      ${phoneOf(l) ? phonePillHtml(phoneOf(l), "Call") : '<span class="muted-note">No number</span>'}
       ${log ? `<button type="button" class="btn btn-ghost btn-small" data-today="log" data-npi="${escapeHtml(l.npi)}">Log result</button>` : ""}
-      <button type="button" class="link-btn" data-today="open" data-npi="${escapeHtml(l.npi)}">Open</button>
+      ${openHtml(l)}
     </div>`;
   }
+  const openHtml = (l) => `<button type="button" class="today-open" data-today="open" data-npi="${escapeHtml(l.npi)}" title="Open this lead" aria-label="Open ${escapeHtml(rowName(l.name))}"><span class="chevron"></span></button>`;
 
   // Caro's lead pick (a wheel prize): of the leads due or waiting, the one that looks best to ring now.
   function pickHtml(b) {
@@ -136,14 +137,20 @@
     </section>`;
   }
 
-  function whoHtml(l) {
-    const sub = [l.contactName, [l.city, l.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
-    const tz = window.dmeHooks.localTime?.(l.state) || "";
-    return `<div class="today-who"><div class="today-name">${escapeHtml(l.name)}</div>${sub || tz ? `<div class="today-sub">${escapeHtml(sub)} ${tz}</div>` : ""}</div>`;
+  // Initials, the name, then who and where. npi: clicking it opens the lead in Claimed leads.
+  function personHtml(name, sub, stateCode, npi = "") {
+    const tz = window.dmeHooks.localTime?.(stateCode) || "";
+    const inner = `<span class="lead-avatar row-avatar" aria-hidden="true">${escapeHtml(leadInitials(name))}</span>
+      <span class="today-who-main"><span class="today-name">${escapeHtml(rowName(name))}</span>${sub || tz ? `<span class="today-sub">${escapeHtml(sub)} ${tz}</span>` : ""}</span>`;
+    return npi
+      ? `<button type="button" class="today-who" data-today="open" data-npi="${escapeHtml(npi)}" title="Open this lead">${inner}</button>`
+      : `<div class="today-who">${inner}</div>`;
   }
+  const whoHtml = (l) => personHtml(l.name, [l.contactName, rowPlace(l.city, l.state)].filter(Boolean).join(" \u00b7 "), l.state, l.npi);
 
-  function section(title, count, bodyHtml, { hint = "", action = "", tone = "" } = {}) {
-    return `<section class="today-card ${tone}">
+  // key: what the counts in the greeting jump to.
+  function section(key, title, count, bodyHtml, { hint = "", action = "", tone = "" } = {}) {
+    return `<section class="today-card ${tone}" id="today-${key}">
       <header class="today-card-head">
         <h3>${escapeHtml(title)}<span class="today-count">${count}</span></h3>
         ${hint ? `<span class="today-hint">${escapeHtml(hint)}</span>` : ""}
@@ -168,20 +175,24 @@
     const dateLine = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
     const ins = insights(b);
-    const bits = [
-      b.review.length ? `${b.review.length} meeting${b.review.length === 1 ? "" : "s"} to wrap up` : "",
-      b.meetingsToday.length ? `${b.meetingsToday.length} meeting${b.meetingsToday.length === 1 ? "" : "s"} today` : "",
-      b.callbacksTotal ? `${b.callbacksTotal} callback${b.callbacksTotal === 1 ? "" : "s"} due` : "",
-      followUps.length ? `${followUps.length} follow-up${followUps.length === 1 ? "" : "s"} due` : "",
-      retry.length ? `${retry.length} worth another try right now` : "",
-      b.staleTotal ? `${b.staleTotal} going cold` : "",
-      b.firstTotal ? `${b.firstTotal} waiting for a first call` : "",
-    ].filter(Boolean);
+    // What is waiting, as counts that jump to their list further down. [count, words, section, needs attention]
+    const s = (n) => (n === 1 ? "" : "s");
+    const jumps = [
+      [b.review.length, `meeting${s(b.review.length)} to wrap up`, "review", true],
+      [b.meetingsToday.length, `meeting${s(b.meetingsToday.length)} today`, "meetings"],
+      [b.callbacksTotal, `callback${s(b.callbacksTotal)} due`, "callbacks", true],
+      [followUps.length, `follow-up${s(followUps.length)} due`, "followups"],
+      [retry.length, "worth another try now", "retry"],
+      [b.staleTotal, "going cold", "cold"],
+      [b.firstTotal, "waiting for a first call", "first"],
+    ].filter(([n]) => n);
     const hero = `<div class="today-hero">
       <div class="today-hero-text">
         <div class="today-date">${escapeHtml(dateLine)}</div>
         <h2>${escapeHtml(greeting())}</h2>
-        <p>${bits.length ? escapeHtml(bits.join(" · ")) : "Nothing is due right now."}</p>
+        ${jumps.length
+          ? `<div class="count-pills">${jumps.map(([n, words, key, urgent]) => `<button type="button" class="count-pill${urgent ? " is-urgent" : ""}" data-today="jump" data-to="${key}" title="Go to this list"><span><b>${n.toLocaleString()}</b> ${words}</span></button>`).join("")}</div>`
+          : "<p>Nothing is due right now.</p>"}
       </div>
       <div class="today-hero-actions">
         ${calling.length ? `<button type="button" class="btn btn-primary" data-today="start-all">${SIGNAL_ICONS.phone}<span>Start calling ${calling.length}</span></button>` : ""}
@@ -200,17 +211,17 @@
     let html = pickHtml(b);
 
     if (b.review.length) {
-      html += section("How did it go?", b.review.length, b.review.map((l) => `
+      html += section("review", "How did it go?", b.review.length, b.review.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
           <span class="today-when is-past">${escapeHtml(formatMeeting(l.meetingAt))}</span>
-          <div class="today-actions"><button type="button" class="btn btn-primary btn-small" data-today="review" data-npi="${escapeHtml(l.npi)}">How did it go?</button>
-            <button type="button" class="link-btn" data-today="open" data-npi="${escapeHtml(l.npi)}">Open</button></div>
+          <div class="today-actions"><button type="button" class="btn btn-ghost btn-small" data-today="review" data-npi="${escapeHtml(l.npi)}">How did it go?</button>
+            ${openHtml(l)}</div>
         </div>`).join(""), { hint: "Meetings that have passed. A quick answer keeps your list clean.", tone: "is-attention" });
     }
 
     if (b.meetingsToday.length) {
-      html += section("Meetings today", b.meetingsToday.length, b.meetingsToday.map((l) => `
+      html += section("meetings", "Meetings today", b.meetingsToday.length, b.meetingsToday.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
           <span class="today-when">${escapeHtml(clock(l.meetingAt))}<small>${escapeHtml(until(l))}</small></span>
@@ -220,10 +231,10 @@
     }
 
     if (b.callbacks.length) {
-      html += section("Callbacks due", b.callbacksTotal, b.callbacks.map((l) => `
+      html += section("callbacks", "Callbacks due", b.callbacksTotal, b.callbacks.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
-          <span class="today-when">${reminderBadgeHtml(l.reminderAt)}</span>
+          <span class="today-when">${reminderWhenHtml(l.reminderAt)}</span>
           ${actionsHtml(l)}
         </div>`).join(""), { hint: "Overdue first." });
     }
@@ -231,7 +242,7 @@
     if (retry.length) {
       const shown = retry.slice(0, FIRST_CALLS_SHOWN);
       const more = retry.length - shown.length;
-      html += section("Try again now", retry.length, shown.map((l) => `
+      html += section("retry", "Try again now", retry.length, shown.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
           <span class="today-when"><span class="muted-note">${escapeHtml(missedText(l))}</span></span>
@@ -241,15 +252,14 @@
     }
 
     if (followUps.length) {
-      html += section("Follow-ups due", followUps.length, followUps.map((f) => {
+      html += section("followups", "Follow-ups due", followUps.length, followUps.map((f) => {
         const c = f.company || {};
-        const place = [c.address && c.address.city, c.address && c.address.state].filter(Boolean).join(", ");
         const phone = ((c.decisionMakers && c.decisionMakers[0] && c.decisionMakers[0].phone) || c.phone || "").trim();
         return `<div class="today-row">
-          <div class="today-who"><div class="today-name">${escapeHtml(c.name || f.npi)}</div><div class="today-sub">${escapeHtml(place)} ${window.dmeHooks.localTime?.(c.address && c.address.state) || ""}</div></div>
-          <span class="today-when"><span class="muted-note">${escapeHtml(f.objection ? f.objection : "follow up")} \u00b7 due ${escapeHtml(f.followUpAt)}</span></span>
+          ${personHtml(c.name || f.npi, rowPlace(c.address?.city, c.address?.state), c.address?.state)}
+          <span class="today-when"><span class="muted-note">${escapeHtml(f.objection ? f.objection : "follow up")} \u00b7 due ${escapeHtml(rowDate(f.followUpAt))}</span></span>
           <div class="today-actions">
-            ${phone ? `<a class="btn btn-primary btn-small" href="tel:${escapeHtml(phone.replace(/[^\d+*#]/g, ""))}">${SIGNAL_ICONS.phone}Call</a>` : ""}
+            ${phone ? phonePillHtml(phone, "Call") : ""}
             <button type="button" class="btn btn-ghost btn-small" data-today="fu-start" data-npi="${escapeHtml(f.npi)}">Open in call mode</button>
             <button type="button" class="link-btn" data-today="fu-done" data-npi="${escapeHtml(f.npi)}">Done</button>
           </div>
@@ -260,7 +270,7 @@
     if (b.stale.length) {
       const shown = b.stale.slice(0, FIRST_CALLS_SHOWN);
       const more = b.staleTotal - shown.length;
-      html += section("Going cold", b.staleTotal, shown.map((l) => `
+      html += section("cold", "Going cold", b.staleTotal, shown.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
           <span class="today-when"><span class="stale-days" title="No call, note or status change since">${l.quietDays} days quiet</span></span>
@@ -272,10 +282,10 @@
     if (b.firstCalls.length) {
       const shown = b.firstCalls.slice(0, FIRST_CALLS_SHOWN);
       const more = b.firstTotal - shown.length;
-      html += section("Ready for a first call", b.firstTotal, shown.map((l) => `
+      html += section("first", "Ready for a first call", b.firstTotal, shown.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
-          <span class="today-when"><span class="muted-note">Claimed ${escapeHtml((l.claimedAt || l.lastUpdated || "").slice(0, 10))}</span></span>
+          <span class="today-when"><span class="muted-note">Claimed ${escapeHtml(rowDate(l.claimedAt || l.lastUpdated))}</span></span>
           ${actionsHtml(l)}
         </div>`).join("") + (more > 0 ? `<div class="today-more">+ ${more} more. <button type="button" class="link-btn" data-today="start-first">Call ${b.firstTotal > b.firstCalls.length ? "the first" : "all"} ${b.firstCalls.length}</button></div>` : ""));
     }
@@ -447,6 +457,8 @@
   function openInClaimed(lead) {
     state.claimedSearchQuery = lead.name;
     els.claimedSearchInput.value = lead.name;
+    state.statusFilter = "";
+    state.claimedCallbacks = "";
     state.claimedPage = 1;
     switchView("claimed"); // loads the Claimed table with that search
   }
@@ -463,7 +475,11 @@
     if (!btn) return;
     const act = btn.dataset.today;
     const lead = btn.dataset.npi ? byNpi(btn.dataset.npi) : null;
-    if (act === "reload") refresh({ showSpinner: true });
+    if (act === "jump") {
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById("today-" + btn.dataset.to)?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    }
+    else if (act === "reload") refresh({ showSpinner: true });
     else if (act === "prospect") switchView("search");
     else if (act === "claimed") switchView("claimed");
     else if (act === "goal") {
@@ -478,6 +494,7 @@
       state.statusFilter = btn.dataset.status;
       state.claimedSearchQuery = "";
       els.claimedSearchInput.value = "";
+      state.claimedCallbacks = "";
       state.claimedPage = 1;
       switchView("claimed");
     }
