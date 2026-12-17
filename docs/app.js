@@ -209,6 +209,8 @@ const state = {
   quickPickCache: null,
   insightsTimer: null,
   insightsSeq: 0,
+  insightsRunning: false, // a count is being worked out...
+  insightsWaiting: false, // ...and the filters changed meanwhile: count again when it is done
   // Which single call-log entry (if any) is currently showing its inline
   // editor -- only one at a time app-wide. Re-rendering the detail panel
   // (the same "recompute from state" approach used everywhere else in this
@@ -5688,19 +5690,20 @@ function scheduleInsights(delay = 700) {
   state.insightsTimer = setTimeout(runInsights, delay);
 }
 
+// One count at a time: a count can't be called off once sent, so asking again on every change only made the
+// database slower for all of them. Changes made meanwhile are counted once, with the latest filters.
 async function runInsights() {
   // The form is locked while a search runs, and a locked form posts nothing.
   if (els.form.classList.contains("is-loading")) { scheduleInsights(600); return; }
   const seq = ++state.insightsSeq;
+  if (state.insightsRunning) { state.insightsWaiting = true; return; }
+  state.insightsRunning = true;
   const params = insightParams();
+  let insights = null;
   try {
-    const [insights, picks] = await Promise.all([
-      apiGet("search/insights", params),
-      loadQuickPicks(params),
-    ]);
-    if (seq !== state.insightsSeq) return; // a newer question is already on its way
+    insights = await apiGet("search/insights", params);
+    if (seq !== state.insightsSeq) return; // the filters changed: this answer is for the old ones
     renderAvailability(insights);
-    renderQuickPicks(picks, insights);
     renderSearchProgress(insights);
     state.insightsLeft = insights.lookup || insights.empty ? 0 : insights.left;
     syncSearchMoreButton();
@@ -5710,7 +5713,14 @@ async function runInsights() {
     const box = document.getElementById("availability");
     box.classList.remove("is-stale");
     box.hidden = true;
+  } finally {
+    state.insightsRunning = false;
+    if (state.insightsWaiting) { state.insightsWaiting = false; runInsights(); }
   }
+  // After the count, not beside it: these are up to three more counts.
+  if (!insights || seq !== state.insightsSeq) return;
+  const picks = await loadQuickPicks(params);
+  if (seq === state.insightsSeq) renderQuickPicks(picks, insights);
 }
 
 // Quick picks are counted on top of the location and specialty only, so they

@@ -1,5 +1,26 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-17 — The count of leads left times out less (built; not pushed or deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** `GET /search/insights` ("left for you") timed out 27 times on 2026-12-17, against 2 the day before.
+
+**Cause.** Measured read-only on production. The database has 8 seconds for a count, and is slow the first time it reads a search's rows: NY and NJ took 5.0 s first and 0.5 s the second time; the broadest searches (over 40 states) took 4 to 7 s for each half of the count. The business-wide "already shown" check (sql/064, 2026-12-16) roughly doubled that first read, but it is not the only cause: there were 18 timeouts on 2026-12-01. The page also started a new count at every filter change while the old one was still running: 21 of the 37 timeouts since 2026-12-10 overlapped another by the same person. Replays run for the two fixes below ended a few minutes before the 20:13 UTC timeouts and may have added to those.
+
+**Actions Completed.**
+
+- `docs/app.js` (v91): one count at a time. Filter changes made meanwhile are counted once, with the latest filters. Quick picks are counted after it, not beside it.
+- `worker/src/services/searchInsights.js`: a count that times out is asked once more. Suggestions for an empty search stop at the first timeout, as quick picks already do.
+
+**Checks.** Worker tests 497 OK (5 new in `worker/test/leadCount.test.js`, two of them on the real page code). Not checked in a browser. Whether timeouts drop can only be seen in the log after release.
+
+**Database / System Result.** None. Read-only measurements.
+
+**Safety Status.** No schema, claim or ownership change; repeat leads stay hidden as before.
+
+**Still to do.** Deploy the Worker and push, then compare the timeouts per day. If the broadest searches still time out, split the count and the "already shown" check into two database calls (needs a SQL file). Separate: one claim (`POST /export/sheets`) hit the same 8-second limit at 20:13:44 UTC on 2026-12-17, the only one in three weeks.
+
 ## 2026-12-17 — Prospect keeps searching until it has the number of leads asked for (live)
 
 **Author.** Caro (with Claude).

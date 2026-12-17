@@ -29,11 +29,15 @@ export function isTimeout(error) {
   return Boolean(error) && (error.code === "57014" || /statement timeout/i.test(error.message || ""));
 }
 
+function timeoutError() {
+  return Object.assign(httpError(503, "Counting this search took too long. Narrow it down or try again in a moment."), { timedOut: true });
+}
+
 async function callRpc(supabase, name, args) {
   const { data, error } = await supabase.rpc(name, args);
   if (error) {
     if (isMissingFunction(error)) throw httpError(503, "Search insights aren't installed yet. Run sql/021_search_insights.sql.");
-    if (isTimeout(error)) throw httpError(503, "Counting this search took too long. Narrow it down or try again in a moment.");
+    if (isTimeout(error)) throw timeoutError();
     throw httpError(502, `${name} failed: ${error.message}`);
   }
   return data;
@@ -123,15 +127,26 @@ async function countInsights(supabase, criteria, seen, userId) {
     const { data, error } = await supabase.rpc("search_insights_for_user", { p_criteria, p_user: userId, p_seen: seen });
     if (!error) return shapeInsights(data);
     if (!isMissingFunction(error)) {
-      if (isTimeout(error)) throw httpError(503, "Counting this search took too long. Narrow it down or try again in a moment.");
+      if (isTimeout(error)) throw timeoutError();
       throw httpError(502, `search_insights_for_user failed: ${error.message}`);
     }
   }
   return shapeInsights(await callRpc(supabase, "search_insights", { p_criteria, p_seen: seen }));
 }
 
+// A count is slow the first time its rows are read from disk and usually quick after that, so one that
+// ran out of time is asked once more before giving up.
+async function countWithRetry(supabase, criteria, seen, userId) {
+  try {
+    return await countInsights(supabase, criteria, seen, userId);
+  } catch (err) {
+    if (!err.timedOut) throw err;
+    return countInsights(supabase, criteria, seen, userId);
+  }
+}
+
 async function computeInsights(supabase, criteria, seen, userId) {
-  const base = await countInsights(supabase, criteria, seen, userId);
+  const base = await countWithRetry(supabase, criteria, seen, userId);
 
   // Nothing here (or nothing left for you): work out what would help.
   let suggestions = [];
@@ -145,8 +160,10 @@ async function computeInsights(supabase, criteria, seen, userId) {
       try {
         const raw = await countInsights(supabase, variant.criteria, seen, userId);
         if (raw.left > 0) found.push({ key: variant.key, label: variant.label, matched: raw.matched, unclaimed: raw.unclaimed, left: raw.left, capped: raw.capped.left });
-      } catch {
-        // a suggestion that fails to count is simply not offered
+      } catch (err) {
+        // A suggestion that fails to count is simply not offered. After a timeout the rest are
+        // skipped too: a busy database should get less to do, not more.
+        if (err.timedOut) break;
       }
     }
     suggestions = found.sort((a, b) => b.left - a.left);
