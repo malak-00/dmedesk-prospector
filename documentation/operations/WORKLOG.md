@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-17 — The count of leads left times out less (built; not pushed or deployed)
+## 2026-12-17 — The count of leads left times out less (deployed)
 
 **Author.** Caro (with Claude).
 
@@ -19,7 +19,9 @@
 
 **Safety Status.** No schema, claim or ownership change; repeat leads stay hidden as before.
 
-**Still to do.** Deploy the Worker and push, then compare the timeouts per day. If the broadest searches still time out, split the count and the "already shown" check into two database calls (needs a SQL file). Separate: one claim (`POST /export/sheets`) hit the same 8-second limit at 20:13:44 UTC on 2026-12-17, the only one in three weeks.
+**Deployed 2026-12-17.** Worker version `157a42ad-fe03-4353-af01-1bf74a1dc275`, `/health` OK; pushed as `a725cdf`; live site confirmed serving app v91.
+
+**Still to do.** Manual browser check, then compare the timeouts per day. If the broadest searches still time out, split the count and the "already shown" check into two database calls (needs a SQL file). Separate: one claim (`POST /export/sheets`) hit the same 8-second limit at 20:13:44 UTC on 2026-12-17, the only one in three weeks.
 
 ## 2026-12-17 — Prospect keeps searching until it has the number of leads asked for (live)
 
