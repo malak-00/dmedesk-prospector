@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-17 — Admin, Insights and call mode in the new look (not deployed)
+## 2026-12-17 — Admin, Insights and call mode in the new look (deployed)
 
 **Author.** Caro (with Claude).
 
@@ -22,7 +22,9 @@
 
 **Safety Status.** Display only. No API, database, claim or ownership change.
 
-**Still to do.** Approval to publish; then a manual check with real data, and on a real phone.
+**Deployed 2026-12-17.** Approved by Caro. Pushed as `80c0593` (frontend only, no Worker deploy); the live site serves style v124, app v89 and call mode v21, and all nine changed scripts and styles match the commit.
+
+**Still to do.** Manual check with real data, and on a real phone.
 
 ## 2026-12-17 — Today, Prospect and Claimed leads redesigned (deployed)
 
