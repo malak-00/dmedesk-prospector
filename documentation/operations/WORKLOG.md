@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-16 — Medicare Advantage label, filter and loader (sql/066 run, deployed 2026-12-17; no insurer loaded)
+## 2026-12-16 — Medicare Advantage label, filter and loader (sql/066 run, deployed and Great Plains loaded 2026-12-17)
 
 **Author.** Caro (with Claude).
 
@@ -16,11 +16,13 @@
 
 **Checks.** Loader tests 14 OK; Worker tests 477 OK (6 added). SQL run twice on a throwaway local PostgreSQL 18: other searches get identical text, insurers don't affect each other, and short, older, incomplete and repeated runs are refused. Dry run on the Great Plains file: 245 of our providers listed in their own state. Three read-only requests to UnitedHealthcare's directory for plan counties; no supplier was looked up.
 
-**Database / System Result.** sql/066 has been run in Supabase. Commit `7853e96` pushed to main; Worker version `95dc5776-f7bc-455d-8ab7-d299ae201ce8`. Checked read-only: both tables exist and are empty, the filter runs on production (Nebraska, 1.9 s, 0 results), a normal Florida search still works (3.2 s), and the live site serves the new files. The filter is hidden until an insurer is loaded.
+**Database / System Result.** sql/066 has been run in Supabase. Commit `7853e96` pushed to main; Worker version `95dc5776-f7bc-455d-8ab7-d299ae201ce8`. Checked read-only: both tables exist and are empty, the filter runs on production (Nebraska, 1.9 s, 0 results), a normal Florida search still works (3.2 s), and the live site serves the new files.
+
+Great Plains Medicare Advantage loaded 2026-12-17 with Caro's OK: run `f2ddc4d1-9c69-4e00-a69c-ad1d756a8f21`, 245 listings written, plan year 2027, staging emptied. Production searches with the filter: NE 76, SD 44, MN 44, IA 38, ND 18 (0.7 to 2.3 s); in Nebraska 48 of the 76 have no regular Medicare billing on record.
 
 **Safety Status.** Two new tables, one new function, one replaced read-only function. Leads are never changed. Rollback is in the SQL file.
 
-**Still to do.** Load Great Plains, have a person read UnitedHealthcare's API terms before its full lookup, then a manual browser check.
+**Still to do.** A manual browser check, and a person reading UnitedHealthcare's API terms before its full lookup.
 
 ## 2026-12-16 — Prospect filter "No Medicare billing on record" (sql/065 run, deployed)
 

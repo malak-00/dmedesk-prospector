@@ -1,6 +1,6 @@
 # Medicare Advantage plan data
 
-**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phase B live 2026-12-17 (`sql/066` run, Worker and frontend deployed), no insurer loaded yet. Phase C not started.
+**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phase B live 2026-12-17 (`sql/066` run, Worker and frontend deployed), Great Plains loaded (245 suppliers). UnitedHealthcare waits for someone to read its terms. Phase C not started.
 
 ## Goal
 
