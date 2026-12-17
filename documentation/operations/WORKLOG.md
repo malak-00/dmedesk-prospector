@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-17 — Prospect returned 30 leads or fewer for a limit of 50, and Shuffle looked dead (built; not committed or deployed)
+## 2026-12-17 — Prospect returned 30 leads or fewer for a limit of 50, and Shuffle looked dead (deployed)
 
 **Author.** Caro (with Claude).
 
@@ -23,6 +23,8 @@
 **Database / System Result.** None. Read-only checks.
 
 **Safety Status.** No schema, claim or ownership change.
+
+**Deployed 2026-12-17.** Pushed as `3e808ff`; Worker version `ffd272ea-d239-4a1f-a3f1-9a0ee4cd03a7`, `/health` OK; live site confirmed serving call mode v20. That commit also changed this file's line endings by accident; the next one restores them.
 
 **Still to do.** Manual browser check. Released from a clean copy of `main`; the unreviewed redesign of Today, Prospect and Claimed is not part of it.
 
