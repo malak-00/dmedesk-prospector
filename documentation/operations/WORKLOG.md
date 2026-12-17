@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-17 — Today, Prospect and Claimed leads redesigned (built; not committed or deployed)
+## 2026-12-17 — Today, Prospect and Claimed leads redesigned (deployed)
 
 **Author.** Caro (with Claude).
 
@@ -29,7 +29,9 @@
 
 **Safety Status.** No database, claim or ownership change. The new filter only narrows a rep's own list, and values outside the two allowed ones are ignored.
 
-**Still to do.** Caro's review of the preview, then deploy the Worker BEFORE pushing the frontend: an older Worker ignores `callbacks`, so clicking "due today" would show the whole list.
+**Deployed 2026-12-17.** Approved by Caro. Worker version `0474c0e8-440a-4795-8ecc-e8089c8faa74` first, then pushed as `862746c`; `/health` OK and the live site confirmed serving style v123 and app v88. The first Worker deploy (`3e89b0ae`) was replaced 27 seconds later by the Shuffle fix's deploy, so the Worker was deployed again from a clean copy of `main` holding both. Worker tests 484 OK on that copy.
+
+**Still to do.** Manual check with real leads, and on a real phone and tablet.
 
 ## 2026-12-17 — Prospect returned 30 leads or fewer for a limit of 50, and Shuffle looked dead (deployed)
 
