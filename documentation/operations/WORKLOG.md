@@ -1,5 +1,31 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-17 — Prospect returned 30 leads or fewer for a limit of 50, and Shuffle looked dead (built; not committed or deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Agents reported that a search with the limit at 50 often brings back far fewer, and that Shuffle in call mode does not work.
+
+**Cause, limit.** A plain search runs one query per state and specialty pair, at most 30 per search, and took an even share of the limit from each. With more than 30 open pairs the share was one lead, so a search could never show more than 30, and fewer once some pairs had nothing new. The rest of each page it had already read was thrown away. The event log shows it: one rep's many-state searches on 2026-12-17 returned 27, 29, 29, 30, 30, 29.
+
+**Cause, Shuffle.** It reordered only the leads after the one on screen, and that list is at the bottom of the panel, so nothing visible changed. A second press switched it off, and because the setting is remembered, the first press in a later session could do the same.
+
+**Actions Completed.**
+
+- `worker/src/services/companyService.js`: keeps taking even shares from the pages already read until the limit is reached or the pages run out. No extra queries; bookmarks still move only past what was looked at.
+- `docs/callmode.js` (v20): every press of Shuffle gives a new random order, puts a different lead on screen and says so. "In order" appears beside it to go back. A lead already dialled, or with a result, callback or note entered, stays on screen until it is saved or skipped. A lead sent to Disconnected automatically is now marked by the lead, not by its place in the list.
+- Tests: `worker/test/callShuffle.test.js` (new, runs the real call mode file) and one in `searchFlow.test.js`.
+
+**Checks.** Worker tests 483 OK on a clean copy of `main`. Saved searches of the last three days were replayed against production data with every write blocked: the ones that gave 30 and 21 now give 50, and seven searches in a row on the two broadest gave 50 each time. Not checked in a browser.
+
+**Still short on purpose.** A search that has really run out still returns fewer. Most other short results in the log are narrow searches (one or two states with "last updated" years) where the rep has already been shown everything.
+
+**Database / System Result.** None. Read-only checks.
+
+**Safety Status.** No schema, claim or ownership change.
+
+**Still to do.** Manual browser check. Released from a clean copy of `main`; the unreviewed redesign of Today, Prospect and Claimed is not part of it.
+
 ## 2026-12-16 — Medicare Advantage label, filter and loader (sql/066 run, deployed and Great Plains loaded 2026-12-17)
 
 **Author.** Caro (with Claude).

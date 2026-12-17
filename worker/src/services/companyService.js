@@ -477,9 +477,8 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
     const ownedThisRound = await getOwnedGroupNpisAmongSafe(supabase, userId, unclaimedProviders);
     (await revocationsAmong(supabase, unclaimedProviders.map((p) => p.npi))).forEach((value, npi) => revocations.set(npi, value));
 
+    const pages = []; // the pages that came back with rows, and how far each has been looked at
     for (const pr of pageResults) {
-      if (acceptedCount() >= desiredLimit) break;
-
       const variant = variants[pr.v];
       const key = pr.key;
 
@@ -497,19 +496,29 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
 
       const results = pr.result.results;
       const fetched = pr.result.rawCount != null ? pr.result.rawCount : results.length;
-      let skip = pr.skip;
-
       if (fetched === 0) {
         variantExhausted[pr.v] = true;
-        skip = EXHAUSTED_SKIP;
-      } else {
-        totalScanned += fetched;
+        variantSkips[key] = EXHAUSTED_SKIP;
+        continue;
+      }
+      totalScanned += fetched;
+      pages.push({ pr, results, fetched, consumed: 0 });
+    }
+
+    // Each pass takes an even share from every page, so the leads are a mix of the
+    // states and specialties asked for. Passes repeat over the pages already read
+    // until there are enough leads or the pages run out: with one pass only, a
+    // search over more pairs than can be read at once (30) took one lead from each
+    // and could never show more than 30, whatever the rep asked for.
+    let open = pages.filter((page) => page.results.length > 0);
+    while (open.length > 0 && acceptedCount() < desiredLimit) {
+      const share = Math.max(1, Math.floor((desiredLimit - acceptedCount()) / open.length));
+      for (const page of open) {
         const acceptedBeforeThisTurn = acceptedCount();
-        let consumed = 0; // rows of this page that were actually looked at
-        for (; consumed < results.length; consumed++) {
+        for (; page.consumed < page.results.length; page.consumed++) {
           if (acceptedCount() >= desiredLimit) break;
-          if (acceptedCount() - acceptedBeforeThisTurn >= roundQuota) break;
-          const provider = results[consumed];
+          if (acceptedCount() - acceptedBeforeThisTurn >= share) break;
+          const provider = page.results[page.consumed];
           if (provider.npi && alreadySeen(provider.npi)) continue;
 
           const isClaimed = provider.npi && (claimedThisRound.has(String(provider.npi)) || ownedThisRound.has(String(provider.npi)));
@@ -523,22 +532,23 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
           }
           if (provider.npi) seenNpis[String(provider.npi)] = true;
         }
-
-        if (consumed < results.length) {
-          // Enough leads were found before the page ran out. The bookmark moves
-          // by what was looked at, so the rest of the page is still there for
-          // the next "Search more" (moving it by the whole page would silently
-          // drop the unread rows from every later click).
-          skip += consumed;
-        } else if (fetched < pr.size) {
-          variantExhausted[pr.v] = true;
-          skip = EXHAUSTED_SKIP;
-        } else {
-          skip += pr.size;
-        }
       }
+      open = open.filter((page) => page.consumed < page.results.length);
+    }
 
-      variantSkips[key] = skip;
+    for (const { pr, results, fetched, consumed } of pages) {
+      if (consumed < results.length) {
+        // Enough leads were found before the page ran out. The bookmark moves
+        // by what was looked at, so the rest of the page is still there for
+        // the next "Search more" (moving it by the whole page would silently
+        // drop the unread rows from every later click).
+        variantSkips[pr.key] = pr.skip + consumed;
+      } else if (fetched < pr.size) {
+        variantExhausted[pr.v] = true;
+        variantSkips[pr.key] = EXHAUSTED_SKIP;
+      } else {
+        variantSkips[pr.key] = pr.skip + pr.size;
+      }
     }
   }
 

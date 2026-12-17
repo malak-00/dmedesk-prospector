@@ -170,6 +170,32 @@ test('the first look at a search reads a small page, not 200 rows to show 20 lea
   assert.deepEqual(limits, [80], 'one query of 4x what is shown');
 });
 
+test('a search over more pairs than it can read at once still brings back the number asked for', async () => {
+  // 50 states x 2 specialties = 100 queries; only 30 are read per search. Taking one lead from each gave 30, not 50.
+  const states = Array.from({ length: 50 }, (_, i) => `S${String(i).padStart(2, '0')}`);
+  const codes = ['332B00000X', '335E00000X'];
+  const db = fakeDb({
+    search_providers_v2: async ({ p_criteria, p_limit, p_skip }) => {
+      const base = 1000000000 + (states.indexOf(p_criteria.state) * 2 + codes.indexOf(p_criteria.taxonomyCode)) * 1000;
+      const all = Array.from({ length: 300 }, (_, i) => row(String(base + i), `CO ${base + i}`, { state: p_criteria.state }));
+      return { data: all.slice(p_skip, p_skip + p_limit), error: null };
+    },
+  });
+  const seen = [];
+  let variantSkips = {};
+  for (let click = 0; click < 4; click++) {
+    const result = await searchCompanies(dmedesk, db, {
+      states, taxonomyDescriptions: ['DME', 'Prosthetics'], taxonomyCodes: codes, limit: 50, source: 'dmedesk', variantSkips, excludeNpis: seen,
+    }, { userId: 'user-1', clientProvidedVariantSkips: click > 0 });
+    assert.equal(result.companies.length, 50);
+    assert.equal(new Set(result.companies.map((c) => c.address.state)).size, 15, 'still a mix of every state that was read');
+    result.companies.forEach((c) => seen.push(String(c.npi)));
+    variantSkips = result.variantSkips;
+  }
+  assert.equal(new Set(seen).size, 200, 'no lead is shown twice');
+  assert.equal(variantSkips['S00|DME'] > 0 && variantSkips['S00|DME'] < 60, true, 'the bookmark moves only past what was looked at');
+});
+
 // ---- saved bookmarks from before the paging fix --------------------------------
 
 import { readPositions, fingerprint } from '../src/repos/searchProgressRepo.js';

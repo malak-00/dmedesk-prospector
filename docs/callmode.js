@@ -25,6 +25,7 @@
     status: "",
     remind: "",
     note: "",
+    called: false, // a number of the lead on screen was dialled
     startedAt: 0,
     shuffle: false,
     order: null, // each lead's place in the list as it was handed over, to undo a shuffle
@@ -163,11 +164,11 @@
       await apiPost("leads/disconnect", { npis: [item.npi] });
       state.claimedLoaded = false;
     }
-    run.outcome[run.pos] = { kind: "saved", label: "disconnected" };
+    run.outcome[run.queue.indexOf(item)] = { kind: "saved", label: "disconnected" }; // it may have been shuffled meanwhile
     run.undo = null;
     run.badUndo = null;
     showToast(`${item.name}: every number is not in service, so it was moved to Disconnected`);
-    goTo(nextOpen(run.pos + 1));
+    goTo(nextOpen(run.pos));
   }
 
   async function unflagBad(number) {
@@ -349,15 +350,21 @@
     }
   }
 
-  // Random order for the leads still to call; turning it off puts them back as they were given.
-  function reorderRest() {
+  // Random order for the leads still to call from `from` on, or (shuffle off) back to the order they were given in.
+  function reorderFrom(from) {
     const slots = [];
-    for (let i = run.pos + 1; i < run.queue.length; i++) if (!run.outcome[i]) slots.push(i);
+    for (let i = from; i < run.queue.length; i++) if (!run.outcome[i]) slots.push(i);
     const items = slots.map((i) => run.queue[i]);
+    const first = items[0];
     if (run.shuffle) {
       for (let i = items.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [items[i], items[j]] = [items[j], items[i]];
+      }
+      // The lead that was first never stays first, or a shuffle could look like it did nothing.
+      if (items.length > 1 && items[0] === first) {
+        const j = 1 + Math.floor(Math.random() * (items.length - 1));
+        [items[0], items[j]] = [items[j], items[0]];
       }
     } else {
       items.sort((a, b) => run.order.get(a) - run.order.get(b));
@@ -365,11 +372,21 @@
     slots.forEach((slot, k) => { run.queue[slot] = items[k]; });
   }
 
-  function toggleShuffle() {
-    run.shuffle = !run.shuffle;
-    try { localStorage.setItem(SHUFFLE_KEY, run.shuffle ? "1" : "0"); } catch { /* not remembered */ }
-    reorderRest();
-    render();
+  // The lead on screen moves with the rest, so the change is seen at once, unless it was already dialled or has
+  // something typed or picked: then it stays until it is saved or skipped.
+  function setShuffle(on) {
+    if (run.busy) return;
+    const working = Boolean(run.called || run.status || run.remind || run.note.trim());
+    const from = working ? run.pos + 1 : run.pos;
+    let left = 0;
+    for (let i = from; i < run.queue.length; i++) if (!run.outcome[i]) left++;
+    if (on && left < 2) { showToast("Nothing to shuffle: no other leads left to call"); return; }
+    run.shuffle = on;
+    try { localStorage.setItem(SHUFFLE_KEY, on ? "1" : "0"); } catch { /* not remembered */ }
+    reorderFrom(from);
+    showToast(on ? `Shuffled ${left} leads${working ? ". This one stays until you save or skip it" : ""}` : "Back in the original order");
+    if (working) render();
+    else goTo(left ? nextOpen(run.pos) : run.pos);
   }
 
   // A lead whose numbers were all flagged "not in service" earlier (by anyone) is sent to Disconnected when it comes
@@ -477,7 +494,8 @@
           <div class="cm-count">${run.pos + 1} of ${total}</div>
         </div>
         <div class="cm-head-meta"><span>${c.saved} logged</span><span>${c.skipped} skipped</span><span>${c.left} left</span></div>
-        ${total > 1 ? `<button type="button" class="btn btn-ghost btn-small cm-shuffle${run.shuffle ? " is-on" : ""}" data-cm="shuffle" aria-pressed="${run.shuffle}" title="Take the leads still to call in a random order">Shuffle</button>` : ""}
+        ${total > 1 ? `<button type="button" class="btn btn-ghost btn-small cm-shuffle${run.shuffle ? " is-on" : ""}" data-cm="shuffle" title="Put the leads still to call in a new random order">Shuffle</button>` : ""}
+        ${total > 1 && run.shuffle ? '<button type="button" class="btn btn-ghost btn-small" data-cm="inorder" title="Put the leads still to call back in their original order">In order</button>' : ""}
         <button type="button" class="btn btn-ghost btn-small" data-cm="close">Close</button>
       </div>
       <div class="cm-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
@@ -590,6 +608,7 @@
     run.status = "";
     run.remind = "";
     run.note = "";
+    run.called = false;
     render();
   }
 
@@ -762,12 +781,13 @@
       else if (act === "claim") claimLead();
       else if (act === "brief") setBrief(!run.briefOpen);
       else if (act === "undo") undoClaim();
-      else if (act === "shuffle") toggleShuffle();
+      else if (act === "shuffle") setShuffle(true);
+      else if (act === "inorder") setShuffle(false);
       else if (act === "meeting") bookMeeting();
       else if (act === "redo") redoSkipped();
       else if (act === "badnum") flagBad(cm.dataset.number, cm.dataset.reason);
       else if (act === "unbad") unflagBad(cm.dataset.number);
-      // "called" is a plain tel: link; nothing to do beyond letting it dial.
+      else if (act === "called") run.called = true; // a plain tel: link: it dials by itself
       return;
     }
     const chip = e.target.closest(".cm-status, .cm-remind");
@@ -817,10 +837,10 @@
     lastInfoNpi = "";
     briefShownFor = "";
     Object.assign(run, {
-      mode, queue: list, outcome: list.map(() => null), pos: -1, busy: false, status: "", remind: "", note: "", startedAt: Date.now(),
+      mode, queue: list, outcome: list.map(() => null), pos: -1, busy: false, status: "", remind: "", note: "", called: false, startedAt: Date.now(),
       shuffle, order: new Map(list.map((item, i) => [item, i])), undo: null, bad: new Map(), badUndo: null, briefOpen: false,
     });
-    if (shuffle) reorderRest(); // pos -1: every lead is still to call
+    if (shuffle) reorderFrom(0);
     run.pos = 0;
     backdrop.hidden = false;
     drawer.hidden = false;
