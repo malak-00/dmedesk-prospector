@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-16 — Medicare Advantage label, filter and loader (built; sql/066 not run, nothing loaded or deployed)
+## 2026-12-16 — Medicare Advantage label, filter and loader (sql/066 run, deployed 2026-12-17; no insurer loaded)
 
 **Author.** Caro (with Claude).
 
@@ -11,16 +11,16 @@
 - `sql/066_ma_network_listings.sql`: listings and staging tables, `apply_ma_network_listings(run)` (one insurer at a time), and the filter key `medicareAdvantage`.
 - `scripts/nppes_ingest/ma_networks.py`: reads insurers' published provider files, or looks our equipment suppliers up in UnitedHealthcare's directory. Only listings in the supplier's own state are kept.
 - Worker: `maListingsRepo.js`; searches, claimed leads and Today carry `medicareAdvantage`; filter, bookmark and capability.
-- Frontend: insurer names on the card, call panel and call brief; tag in Prospect and Claimed; filter checkbox under "More filters". `docs/app.js`, `docs/index.html` and `docs/style.css` also hold the Prospect and Claimed redesign made in another session the same day; this change is built on it, so they go live together or the redesign first.
+- Frontend: insurer names on the card, call panel and call brief; tag in Prospect and Claimed; filter checkbox among the Prospect filters. Released on the existing layout, without the Prospect and Claimed redesign from another session (Caro's choice), which is still uncommitted.
 - `AGENTS.md`: removed the reminder about "Add a teammate's keywords". Caro confirmed it works in the browser, along with the Medicare-revoked tag and switch and the "No Medicare billing on record" filter.
 
 **Checks.** Loader tests 14 OK; Worker tests 477 OK (6 added). SQL run twice on a throwaway local PostgreSQL 18: other searches get identical text, insurers don't affect each other, and short, older, incomplete and repeated runs are refused. Dry run on the Great Plains file: 245 of our providers listed in their own state. Three read-only requests to UnitedHealthcare's directory for plan counties; no supplier was looked up.
 
-**Database / System Result.** None yet.
+**Database / System Result.** sql/066 has been run in Supabase. Commit `7853e96` pushed to main; Worker version `95dc5776-f7bc-455d-8ab7-d299ae201ce8`. Checked read-only: both tables exist and are empty, the filter runs on production (Nebraska, 1.9 s, 0 results), a normal Florida search still works (3.2 s), and the live site serves the new files. The filter is hidden until an insurer is loaded.
 
 **Safety Status.** Two new tables, one new function, one replaced read-only function. Leads are never changed. Rollback is in the SQL file.
 
-**Still to do.** Run sql/066, deploy, load Great Plains, have a person read UnitedHealthcare's API terms before its full lookup, then a manual browser check.
+**Still to do.** Load Great Plains, have a person read UnitedHealthcare's API terms before its full lookup, then a manual browser check.
 
 ## 2026-12-16 — Prospect filter "No Medicare billing on record" (sql/065 run, deployed)
 
