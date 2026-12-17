@@ -4,6 +4,7 @@
 // All of it comes from sql/021's functions over DME Desk's own provider table,
 // so it only works when searches read from that table (NPI_SOURCE=dmedesk).
 import { baseLocationCriteria, quickPickDefinitions, relaxedVariants, toFilterPayload } from "../lib/searchFilters.js";
+import { hasMaListings } from "../repos/maListingsRepo.js";
 import * as searchProgressRepo from "../repos/searchProgressRepo.js";
 import * as taxonomiesRepo from "../repos/taxonomiesRepo.js";
 import * as ProviderSource from "./providerSource.js";
@@ -68,13 +69,16 @@ export async function getCapabilities(config, supabase) {
     // sql/065 the same way: noMedicareBilling adds its own clause to the text.
     let teamFilters = false;
     let noMedicareBilling = false;
+    let medicareAdvantage = false;
     try {
-      const probe = await supabase.rpc("provider_filter_sql", { p_criteria: { newSupplier: true, noMedicareBilling: true } });
+      const probe = await supabase.rpc("provider_filter_sql", { p_criteria: { newSupplier: true, noMedicareBilling: true, medicareAdvantage: true } });
       const text = probe.error ? "" : String(probe.data || "");
       teamFilters = /enumeration_date/.test(text);
       noMedicareBilling = /total_claims, 0\) = 0/.test(text);
+      // sql/066: offered once the filter exists and an insurer has been loaded.
+      medicareAdvantage = /ma_network_listings/.test(text) && await hasMaListings(supabase);
     } catch { /* not installed */ }
-    return { source, advanced: true, version: (data && data.version) || 1, teamFilters, noMedicareBilling };
+    return { source, advanced: true, version: (data && data.version) || 1, teamFilters, noMedicareBilling, medicareAdvantage };
   });
 }
 

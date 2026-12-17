@@ -18,6 +18,7 @@ export function readAdvancedCriteria(q) {
   if (truthy(q("hasDecisionMaker"))) out.hasDecisionMaker = true;
   if (truthy(q("activeMedicare"))) out.activeMedicare = true;
   if (truthy(q("noMedicareBilling"))) out.noMedicareBilling = true; // sql/065; the opposite of activeMedicare
+  if (truthy(q("medicareAdvantage"))) out.medicareAdvantage = true; // sql/066
   // What the team knows (sql/052). Only a lower-case word or two is ever sent on.
   if (truthy(q("newSupplier"))) out.newSupplier = true;
   if (truthy(q("establishedSupplier"))) out.establishedSupplier = true;
@@ -52,7 +53,7 @@ export function readAdvancedCriteria(q) {
 // what order (as opposed to the original state / city / specialty filters)?
 export function usesAdvancedSearch(criteria = {}) {
   return Boolean(
-    criteria.hasPhone || criteria.hasDecisionMaker || criteria.activeMedicare || criteria.noMedicareBilling ||
+    criteria.hasPhone || criteria.hasDecisionMaker || criteria.activeMedicare || criteria.noMedicareBilling || criteria.medicareAdvantage ||
     criteria.newSupplier || criteria.establishedSupplier || criteria.untouched || criteria.tag || criteria.objection ||
     criteria.zip || criteria.sortBy || criteria.lookupText || criteria.lookupPhone
   );
@@ -94,6 +95,7 @@ export function toFilterPayload(criteria = {}, { collapsed = false } = {}) {
     hasDecisionMaker: criteria.hasDecisionMaker || undefined,
     activeMedicare: criteria.activeMedicare || undefined,
     noMedicareBilling: criteria.noMedicareBilling || undefined,
+    medicareAdvantage: criteria.medicareAdvantage || undefined,
     newSupplier: criteria.newSupplier || undefined,
     establishedSupplier: criteria.establishedSupplier || undefined,
     untouched: criteria.untouched || undefined,
@@ -128,6 +130,7 @@ const RELAXATIONS = [
   { key: "hasDecisionMaker", active: (c) => c.hasDecisionMaker, label: () => "Don't require a decision maker on file", drop: { hasDecisionMaker: undefined } },
   { key: "activeMedicare", active: (c) => c.activeMedicare, label: () => "Include providers with no Medicare activity", drop: { activeMedicare: undefined } },
   { key: "noMedicareBilling", active: (c) => c.noMedicareBilling, label: () => "Include suppliers that bill Medicare", drop: { noMedicareBilling: undefined } },
+  { key: "medicareAdvantage", active: (c) => c.medicareAdvantage, label: () => "Include suppliers with no Medicare Advantage listing", drop: { medicareAdvantage: undefined } },
   { key: "newSupplier", active: (c) => c.newSupplier, label: () => "Include suppliers that are not new", drop: { newSupplier: undefined } },
   { key: "establishedSupplier", active: (c) => c.establishedSupplier, label: () => "Include suppliers that are not long established", drop: { establishedSupplier: undefined } },
   { key: "untouched", active: (c) => c.untouched, label: () => "Include leads the team has already touched", drop: { untouched: undefined } },

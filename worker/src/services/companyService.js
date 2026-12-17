@@ -31,6 +31,7 @@ import * as leadsRepo from "../repos/leadsRepo.js";
 import * as searchProgressRepo from "../repos/searchProgressRepo.js";
 import * as leadShownRepo from "../repos/leadShownRepo.js";
 import { revocationsAmong } from "../repos/revocationsRepo.js";
+import { maListingsAmong } from "../repos/maListingsRepo.js";
 import * as ProviderSource from "./providerSource.js";
 import * as taxonomiesRepo from "../repos/taxonomiesRepo.js";
 import { isLookup, usesAdvancedSearch } from "../lib/searchFilters.js";
@@ -542,10 +543,16 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
   }
 
   const companies = mergeBranches ? merger.list() : fresh.map(fromNppesProvider);
+  // Asked once, for the leads that are shown.
+  const maListings = await maListingsAmong(supabase, companies.map((company) => company.npi));
   return {
-    companies: companies.map((company) => (revocations.has(String(company.npi))
-      ? Object.assign({}, company, { medicareRevocation: revocations.get(String(company.npi)) })
-      : company)),
+    companies: companies.map((company) => {
+      const npi = String(company.npi);
+      const extra = {};
+      if (revocations.has(npi)) extra.medicareRevocation = revocations.get(npi);
+      if (maListings.has(npi)) extra.medicareAdvantage = maListings.get(npi);
+      return Object.keys(extra).length ? Object.assign({}, company, extra) : company;
+    }),
     totalScanned,
     excludedAsClaimed,
     excludedAsRevoked,

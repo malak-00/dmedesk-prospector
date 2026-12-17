@@ -247,6 +247,7 @@
         enumerationDate: item.enumerationDate || null,
         isOrganization: null,
         medicareRevocation: item.medicareRevocation || null,
+        medicareAdvantage: item.medicareAdvantage || null,
         locations: [],
       },
       opener: item.meetingAt && !meetingIsPast(item) ? (item.meetingOpenerNotes || "") : "",

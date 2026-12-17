@@ -1,6 +1,6 @@
 # Medicare Advantage plan data
 
-**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phases B and C not started.
+**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phase B built the same day, not live: `sql/066` not run, nothing loaded. Phase C not started.
 
 ## Goal
 
@@ -45,6 +45,15 @@ As built: `sql/065_no_medicare_billing_filter.sql`. The checkbox, and a grey "No
 - **Keep only the supplier's own state.** Listings can carry up to about 1,000 MA networks nationwide.
 - **No alerts and no automatic changes to leads.**
 
+As built:
+
+- `sql/066_ma_network_listings.sql`, `scripts/nppes_ingest/ma_networks.py`, `worker/src/repos/maListingsRepo.js`. The table holds `plans_in_state` (the insurer's MA plans in the supplier's own state that list it) instead of networks: one plan can have several networks.
+- A green "Medicare Advantage" tag in Prospect and Claimed, the insurer names on the card, in the call panel and in the call brief, and a filter that appears once an insurer is loaded. It can be combined with "No Medicare billing on record".
+- **Which state a UnitedHealthcare plan covers:** from its name ("TX-26"); a plan covering 2,000 or more counties counts everywhere; otherwise its counties are looked up, one request each (several ids in one request return nothing).
+- **Batches are checked first.** Suppliers are looked up one by one until two are found. Only if a batch of 25 holding both returns both are batches used, so a batch that quietly drops matches can't pass as "not listed".
+- The run can be stopped and carried on for 14 days. A trial (`--limit`) can never be loaded. A full run needs `--terms-checked`, which is stored on the run.
+- **Great Plains, dry run on the real file:** 1,100 facilities, 246 of ours, 245 in their own state. That is every kind of provider in the app, not only the 105 equipment suppliers.
+
 **Blocked until the terms are read.** UnitedHealthcare's API terms page refused automated reading, so it is not known whether looking up our whole list and storing the result is allowed. A person has to open <https://www.uhc.com/legal/interoperability-apis> in a browser and check use, bulk lookup and storage. Same check for each other insurer.
 
 ## Phase C: biggest MA insurers per county
@@ -62,7 +71,7 @@ Before any of it: check Supabase egress and database size. `sql/064` (a separate
 ## Open questions
 
 - ~~Should Phase A also leave out suppliers with no phone, or stay a plain filter?~~ Plain filter; "Phone number" can be ticked with it.
-- Is UnitedHealthcare alone enough to start Phase B?
+- Is UnitedHealthcare alone enough to start Phase B? Great Plains can be loaded without waiting for UnitedHealthcare's terms, but it only covers a few northern plains states.
 
 ## Test: one insurer's network file
 

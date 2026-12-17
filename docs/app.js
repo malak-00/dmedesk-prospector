@@ -1754,8 +1754,8 @@ function buildSearchParams(formData) {
 // filters are dropped for them. Phone, ZIP and name-by-owner need the DME Desk
 // provider table (sql/021); without it a name still works the old way.
 const LOOKUP_IGNORED_PARAMS = ["nameContainsTerms", "excludeKeywords", "states", "taxonomyDescriptions", "lastUpdatedYears", "city", "minMedicareClaims",
-  "hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection", "showRevoked"];
-const ADVANCED_PARAMS = ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection"];
+  "hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection", "showRevoked"];
+const ADVANCED_PARAMS = ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection"];
 
 function isNpiLookupValue(value) {
   return /^\d{10}$/.test(String(value || "").trim());
@@ -1768,6 +1768,11 @@ function searchAdvancedAvailable() {
 // The "No Medicare billing on record" filter and tag need sql/065.
 function noMedicareAvailable() {
   return searchAdvancedAvailable() && Boolean(state.searchCaps.noMedicareBilling);
+}
+
+// The "Medicare Advantage" filter needs sql/066 and at least one insurer loaded.
+function medicareAdvantageAvailable() {
+  return searchAdvancedAvailable() && Boolean(state.searchCaps.medicareAdvantage);
 }
 
 // What kind of lookup is this text? { type: "none" | "npi" | "phone" | "zip" | "name", value }
@@ -1788,6 +1793,7 @@ function applyLookupField(params) {
   // searches still reading the mirror) must not send anything.
   if (!searchAdvancedAvailable()) ADVANCED_PARAMS.forEach((key) => { delete params[key]; });
   if (!noMedicareAvailable()) delete params.noMedicareBilling;
+  if (!medicareAdvantageAvailable()) delete params.medicareAdvantage;
 
   const lookup = classifyLookup(params.npi);
   if (lookup.type === "none") { delete params.npi; return params; }
@@ -2274,7 +2280,7 @@ function leadRowHtml(company, index) {
     <tr class="lead-row ${isSelected ? "is-selected" : ""}" data-index="${index}" tabindex="0" aria-expanded="false" style="--i:${Math.min(index, 12)}">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" data-index="${index}" ${isSelected ? "checked" : ""}></td>
       <td>
-        <div class="company-name">${escapeHtml(company.name)}${window.dmeHooks.revokedBadge?.(company.medicareRevocation) || (noMedicareAvailable() && window.dmeHooks.noMedicareBadge?.(company.medicare)) || ""}${locationsBadge(company.locations)}${window.dmeHooks.ageBadge?.(company.enumerationDate) || ""}${priorContactBadgeHtml(company.priorContact)}${window.dmeHooks.rowTags?.(company) || ""}${window.dmeHooks.relatedChip?.("prospect", index) || ""}</div>
+        <div class="company-name">${escapeHtml(company.name)}${window.dmeHooks.revokedBadge?.(company.medicareRevocation) || (noMedicareAvailable() && window.dmeHooks.noMedicareBadge?.(company.medicare)) || ""}${window.dmeHooks.advantageBadge?.(company.medicareAdvantage) || ""}${locationsBadge(company.locations)}${window.dmeHooks.ageBadge?.(company.enumerationDate) || ""}${priorContactBadgeHtml(company.priorContact)}${window.dmeHooks.rowTags?.(company) || ""}${window.dmeHooks.relatedChip?.("prospect", index) || ""}</div>
         ${sourceBadges(company.sources)}
         ${leadSignalsHtml({
           phone: primaryContact?.phone || company.phone,
@@ -3834,7 +3840,7 @@ function claimedLeadRowHtml(lead, index) {
     <tr class="lead-row ${isSelected ? "is-selected" : ""}" data-claimed-index="${index}" tabindex="0" aria-expanded="false" style="--i:${Math.min(index, 12)}">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="claimed-row-check" data-index="${index}" ${isSelected ? "checked" : ""}></td>
       <td>
-        <div class="company-name">${escapeHtml(lead.name)}${window.dmeHooks.revokedBadge?.(lead.medicareRevocation) || ""}${window.dmeGroups?.inShownGroup("claimed", index) ? "" : claimedBranchesBadge(lead.branches)}${window.dmeHooks.ageBadge?.(lead.enumerationDate) || ""}${quietChip(lead)}${providerChangeBadge(lead.providerChange)}${window.dmeHooks.relatedChip?.("claimed", index) || ""}</div>
+        <div class="company-name">${escapeHtml(lead.name)}${window.dmeHooks.revokedBadge?.(lead.medicareRevocation) || ""}${window.dmeHooks.advantageBadge?.(lead.medicareAdvantage) || ""}${window.dmeGroups?.inShownGroup("claimed", index) ? "" : claimedBranchesBadge(lead.branches)}${window.dmeHooks.ageBadge?.(lead.enumerationDate) || ""}${quietChip(lead)}${providerChangeBadge(lead.providerChange)}${window.dmeHooks.relatedChip?.("claimed", index) || ""}</div>
         ${contactLine ? `<div class="company-taxonomy">${contactLine}</div>` : ""}
         ${lastTouchHtml(lead)}
         ${lead.taxonomy ? specialtyPillHtml(lead.taxonomy) : ""}
@@ -5328,6 +5334,7 @@ function renderFilterChips() {
   if (form.elements.hasDecisionMaker && form.elements.hasDecisionMaker.checked) chips.push({ key: "hasDecisionMaker", label: "Has decision maker" });
   if (form.elements.activeMedicare && form.elements.activeMedicare.checked) chips.push({ key: "activeMedicare", label: "Active Medicare biller" });
   if (form.elements.noMedicareBilling && form.elements.noMedicareBilling.checked) chips.push({ key: "noMedicareBilling", label: "No Medicare billing on record" });
+  if (form.elements.medicareAdvantage && form.elements.medicareAdvantage.checked) chips.push({ key: "medicareAdvantage", label: "Medicare Advantage" });
   if (form.elements.newSupplier && form.elements.newSupplier.checked) chips.push({ key: "newSupplier", label: "New supplier" });
   if (form.elements.establishedSupplier && form.elements.establishedSupplier.checked) chips.push({ key: "establishedSupplier", label: "Established supplier" });
   if (form.elements.untouched && form.elements.untouched.checked) chips.push({ key: "untouched", label: "Nobody has contacted" });
@@ -5354,7 +5361,7 @@ function renderFilterChips() {
 function removeFilterChip(key) {
   const form = els.form;
   if (["npi", "city", "minMedicareClaims"].includes(key)) form.elements[key].value = "";
-  else if (["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "newSupplier", "establishedSupplier", "untouched", "showRevoked"].includes(key)) form.elements[key].checked = false;
+  else if (["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked"].includes(key)) form.elements[key].checked = false;
   else if (key === "tag" || key === "objection") form.elements[key].value = "";
   else if (key === "states") document.getElementById("stateClearBtn").click();
   else if (key === "taxonomy") document.getElementById("taxonomyClearBtn").click();
@@ -5428,7 +5435,7 @@ applyNavRail();
 
 // Which "remove this" chip action undoes each suggestion the server offers.
 const RELAX_TO_CHIP = {
-  hasPhone: "hasPhone", hasDecisionMaker: "hasDecisionMaker", activeMedicare: "activeMedicare", noMedicareBilling: "noMedicareBilling",
+  hasPhone: "hasPhone", hasDecisionMaker: "hasDecisionMaker", activeMedicare: "activeMedicare", noMedicareBilling: "noMedicareBilling", medicareAdvantage: "medicareAdvantage",
   newSupplier: "newSupplier", establishedSupplier: "establishedSupplier", untouched: "untouched", tag: "tag", objection: "objection",
   minMedicareClaims: "minMedicareClaims", lastUpdatedYears: "years", city: "city", nameContains: "nameContains", taxonomy: "taxonomy",
 };
@@ -5456,6 +5463,8 @@ function applySearchCaps() {
   if (teamFilters) teamFilters.hidden = !(on && state.searchCaps && state.searchCaps.teamFilters); // sql/052
   const noMedicare = document.getElementById("noMedicareFilter");
   if (noMedicare) noMedicare.hidden = !noMedicareAvailable(); // sql/065
+  const advantage = document.getElementById("medicareAdvantageFilter");
+  if (advantage) advantage.hidden = !medicareAdvantageAvailable(); // sql/066
   document.getElementById("territoryBtn").hidden = !on;
   document.getElementById("availability").hidden = true;
   document.getElementById("quickPicks").hidden = true;
@@ -5897,7 +5906,7 @@ function savedSearchSummary(values) {
 // restoring only touches what a preset names -- so put them back to their
 // defaults first, or the new search would inherit whatever was set before.
 function resetAdvancedFields() {
-  ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "newSupplier", "establishedSupplier", "untouched", "showRevoked"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].checked = false; });
+  ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].checked = false; });
   ["tag", "objection"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].value = ""; });
   if (els.form.elements.sortBy) els.form.elements.sortBy.value = "";
 }

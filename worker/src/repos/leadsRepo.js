@@ -6,6 +6,7 @@
 import { createCompany } from "../lib/companyModel.js";
 import { enumerationDatesFor } from "./enumerationRepo.js";
 import { revocationsAmong } from "./revocationsRepo.js";
+import { maListingsAmong } from "./maListingsRepo.js";
 import { classifyRole } from "../lib/roleClassifier.js";
 import { findUserByUsernameExact } from "../lib/users.js";
 import { normalizeMeetingInput } from "../lib/meetings.js";
@@ -1180,7 +1181,7 @@ async function listClaimedPageGrouped(supabase, session, params) {
   });
   await attachProviderChanges(supabase, leads, session.id);
   await attachEnumerationDates(supabase, leads);
-  await attachRevocations(supabase, leads);
+  await attachMedicareFlags(supabase, leads);
   return {
     leads, total: keys.length, page: pageNumber, pageSize: params.pageSize,
     pages: Math.max(1, pages.length), groups, grouped: true, counts, statuses,
@@ -1203,14 +1204,17 @@ export async function listClaimedPage(supabase, session, params) {
   await attachGroupBranches(supabase, rows, leads, session.id);
   await attachProviderChanges(supabase, leads, session.id);
   await attachEnumerationDates(supabase, leads);
-  await attachRevocations(supabase, leads);
+  await attachMedicareFlags(supabase, leads);
   const total = count ?? leads.length;
   return { leads, total, page: params.page, pageSize: params.pageSize, pages: Math.max(1, Math.ceil(total / params.pageSize)), counts, statuses };
 }
 
-// Leads whose Medicare billing CMS has revoked (sql/063), for the red badge. Nothing is attached without sql/063.
-async function attachRevocations(supabase, leads) {
-  const found = await revocationsAmong(supabase, leads.map((l) => l.npi));
+// Leads whose Medicare billing CMS has revoked (sql/063), for the red badge, and those listed in a Medicare
+// Advantage network (sql/066). Nothing is attached without those files.
+async function attachMedicareFlags(supabase, leads) {
+  const npis = leads.map((l) => l.npi);
+  const [found, listings] = await Promise.all([revocationsAmong(supabase, npis), maListingsAmong(supabase, npis)]);
+  leads.forEach((l) => { if (listings.has(String(l.npi))) l.medicareAdvantage = listings.get(String(l.npi)); });
   leads.forEach((l) => { if (found.has(String(l.npi))) l.medicareRevocation = found.get(String(l.npi)); });
 }
 
@@ -1244,7 +1248,7 @@ export async function getTodayView(supabase, session, opts) {
   const view = buildTodayView(leads, { ...opts, me: session.displayName, taps });
   // Only the leads the screen shows, so call mode started from Today carries the Medicare-revoked flag too.
   const shown = Object.values(view).flatMap((v) => (Array.isArray(v) ? v : (v && v.items) || [])).filter((l) => l && l.npi);
-  await attachRevocations(supabase, shown);
+  await attachMedicareFlags(supabase, shown);
   return view;
 }
 

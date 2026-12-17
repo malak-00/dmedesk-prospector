@@ -77,6 +77,17 @@
     };
   }
 
+  // Insurers whose Medicare Advantage network lists this supplier (sql/066). No listing says nothing: only some
+  // insurers are loaded, so there is never a "not in network".
+  function advantageItem(listings) {
+    if (!Array.isArray(listings) || listings.length === 0) return null;
+    const each = listings.map((l) => `${l.insurer}: ${l.plans} plan${l.plans === 1 ? "" : "s"} in their state, ${l.planYear}`);
+    return {
+      key: "advantage", tone: "high", label: "Medicare Advantage", text: listings.map((l) => l.insurer).join(", "),
+      title: `Listed in the insurer's Medicare Advantage network (${each.join("; ")}). It doesn't say how much they bill`,
+    };
+  }
+
   function entityItem(isOrganization) {
     if (isOrganization === true) return { key: "entity", tone: "high", label: "Type", text: "Company (NPI-2)", title: "Registered as an organization" };
     if (isOrganization === false) {
@@ -131,7 +142,7 @@
   function buildWhyCall(company, opts = {}) {
     const now = opts.now != null ? opts.now : Date.now();
     const c = company || {};
-    const items = [revokedItem(c.medicareRevocation, now), medicareItem(c.medicare), entityItem(c.isOrganization), freshnessItem(c.lastUpdated, now), ageItem(c.enumerationDate, now), pickupItem(c.pickup)].filter(Boolean);
+    const items = [revokedItem(c.medicareRevocation, now), medicareItem(c.medicare), advantageItem(c.medicareAdvantage), entityItem(c.isOrganization), freshnessItem(c.lastUpdated, now), ageItem(c.enumerationDate, now), pickupItem(c.pickup)].filter(Boolean);
     const prior = opts.priorLine ? { text: opts.priorLine, note: opts.priorNote || "" } : null;
     return { items, prior };
   }
@@ -234,7 +245,7 @@
     return out;
   }
 
-  const api = { buildWhyCall, describeMix, describeTrend, describeTraits, describeEnrollment, describeShifts, describeTouch, describeStatePattern, revokedItem, noMedicareOnRecord, money };
+  const api = { buildWhyCall, describeMix, describeTrend, describeTraits, describeEnrollment, describeShifts, describeTouch, describeStatePattern, revokedItem, advantageItem, noMedicareOnRecord, money };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.dmeWhyCall = api;
 
@@ -245,6 +256,10 @@
 
   // The red tag beside a company name in the Prospect and Claimed lists.
   root.dmeHooks.noMedicareBadge = (medicare) => (noMedicareOnRecord(medicare) ? ` <span class="nomedicare-badge" title="${esc(NO_MEDICARE_TITLE)}">No Medicare billing</span>` : "");
+  root.dmeHooks.advantageBadge = (listings) => {
+    const it = advantageItem(listings);
+    return it ? ` <span class="advantage-badge" title="${esc(`${it.text}. ${it.title}`)}">Medicare Advantage</span>` : "";
+  };
   root.dmeHooks.revokedBadge = (revocation) => {
     const it = revokedItem(revocation);
     return it ? ` <span class="revoked-badge" title="${esc(`${it.text}. ${it.title}`)}">Medicare revoked</span>` : "";
@@ -275,7 +290,7 @@
   // join it when the CMS answer arrives. Everything else lives under "More about this lead".
   root.dmeHooks.whyCallSnapshot = (company, opts) => {
     const { items, prior } = buildWhyCall(company, opts);
-    const chips = items.filter((i) => i.key === "revoked" || i.key === "medicare" || i.key === "pickup" || (i.key === "age" && i.tone === "high"));
+    const chips = items.filter((i) => i.key === "revoked" || i.key === "medicare" || i.key === "advantage" || i.key === "pickup" || (i.key === "age" && i.tone === "high"));
     if (prior) chips.push({ tone: "mid", label: "Before", text: "Contacted before", title: prior.text });
     return `<div class="cm-snap" aria-label="Lead snapshot">${chips.map((it) =>
       `<span class="why-chip why-${it.tone}" title="${esc(it.title)}"><span class="why-label">${esc(it.label)}</span>${esc(it.text)}</span>`).join("")}<span class="why-snap" data-snap-npi="${esc(company && company.npi)}"></span>${(opts && opts.extraHtml) || ""}</div>`;

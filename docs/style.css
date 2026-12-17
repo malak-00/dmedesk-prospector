@@ -571,6 +571,19 @@ th.sort-desc .sort-arrow::after { content: "↓"; }
   vertical-align: middle;
 }
 
+.advantage-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--glow-high);
+  border: 1px solid var(--score-high);
+  vertical-align: middle;
+}
+
 .nomedicare-badge {
   display: inline-block;
   margin-left: 6px;

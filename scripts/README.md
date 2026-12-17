@@ -220,6 +220,28 @@ CMS reports, and the database refuses a list under 90% of the current one.
 `monthly_refresh.ps1 -Revocations` runs it with the rest, or alone. Install
 `sql/063_medicare_revocations.sql` first.
 
+### Medicare Advantage networks
+
+```powershell
+python -m nppes_ingest.ma_networks file --insurer "Great Plains Medicare Advantage" --path H7511_MAPROVIDERS.json --dry-run
+python -m nppes_ingest.ma_networks file --insurer "Great Plains Medicare Advantage" --path H7511_MAPROVIDERS.json --apply
+python -m nppes_ingest.ma_networks uhc --limit 200                              # a trial, writes nothing to the database
+python -m nppes_ingest.ma_networks uhc --terms-checked "<who, when>" --apply    # hours; rerun the same command to carry on
+```
+
+Records which of our suppliers are listed in an insurer's Medicare Advantage
+network in their own state, one insurer per run. `file` reads the provider files
+plans publish for Medicare Plan Finder (download them first, and give all of an
+insurer's files in one run). `uhc` looks our equipment suppliers up in
+UnitedHealthcare's public directory, and needs someone to have read
+<https://www.uhc.com/legal/interoperability-apis> first. A refusal stops the run.
+
+Rows are staged, then `apply_ma_network_listings()` makes that insurer's rows in
+`ma_network_listings` match. Other insurers and all leads are left alone. A list
+under 80% of the insurer's current one is refused. A staged run is applied with
+`apply-run --run <id>` or closed with `abort-run --run <id> --reason "..."`.
+Install `sql/066_ma_network_listings.sql` first.
+
 ### What happens to claimed leads
 
 Applying a release updates `npi_records` and records every changed field in
@@ -342,6 +364,7 @@ nppes_ingest/
   apply.py           drives the batched SQL apply
   medicare.py        CMS DMEPOS by-Supplier loader (python -m nppes_ingest.medicare)
   revocations.py     CMS revoked-supplier loader (python -m nppes_ingest.revocations)
+  ma_networks.py     Medicare Advantage network loader (python -m nppes_ingest.ma_networks)
   mapping.py         NPPES headers -> staging columns
   normalize.py       canonical values (phone, name, dates, postal)
   supabase_rest.py   minimal PostgREST client (stdlib only)
@@ -353,5 +376,6 @@ tests/
   test_ingest.py     ingest/apply suite
   test_medicare.py   Medicare loader suite
   test_revocations.py  Revoked-supplier loader suite
+  test_ma_networks.py  Medicare Advantage loader suite
   fixtures/          small NPPES-shaped CSVs
 ```

@@ -114,6 +114,8 @@
     if (why) {
       const revoked = why.revokedItem(c.medicareRevocation, now);
       if (revoked) add("Medicare status", `${revoked.text}. ${revoked.title}`);
+      const advantage = why.advantageItem(c.medicareAdvantage);
+      if (advantage) add("Medicare Advantage", `Listed with ${advantage.text}`);
       const enrolled = why.describeEnrollment(input.enrollment);
       if (enrolled) add("Enrolled", enrolled.text);
     }

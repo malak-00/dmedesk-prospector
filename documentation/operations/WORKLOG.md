@@ -1,5 +1,27 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-16 — Medicare Advantage label, filter and loader (built; sql/066 not run, nothing loaded or deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Label suppliers listed in an insurer's Medicare Advantage network and let reps search for them. Phase B of [`MEDICARE_ADVANTAGE_DATA_PLAN.md`](../plans/MEDICARE_ADVANTAGE_DATA_PLAN.md).
+
+**Actions Completed.**
+
+- `sql/066_ma_network_listings.sql`: listings and staging tables, `apply_ma_network_listings(run)` (one insurer at a time), and the filter key `medicareAdvantage`.
+- `scripts/nppes_ingest/ma_networks.py`: reads insurers' published provider files, or looks our equipment suppliers up in UnitedHealthcare's directory. Only listings in the supplier's own state are kept.
+- Worker: `maListingsRepo.js`; searches, claimed leads and Today carry `medicareAdvantage`; filter, bookmark and capability.
+- Frontend: insurer names on the card, call panel and call brief; tag in Prospect and Claimed; filter checkbox under "More filters". `docs/app.js`, `docs/index.html` and `docs/style.css` also hold the Prospect and Claimed redesign made in another session the same day; this change is built on it, so they go live together or the redesign first.
+- `AGENTS.md`: removed the reminder about "Add a teammate's keywords". Caro confirmed it works in the browser, along with the Medicare-revoked tag and switch and the "No Medicare billing on record" filter.
+
+**Checks.** Loader tests 14 OK; Worker tests 477 OK (6 added). SQL run twice on a throwaway local PostgreSQL 18: other searches get identical text, insurers don't affect each other, and short, older, incomplete and repeated runs are refused. Dry run on the Great Plains file: 245 of our providers listed in their own state. Three read-only requests to UnitedHealthcare's directory for plan counties; no supplier was looked up.
+
+**Database / System Result.** None yet.
+
+**Safety Status.** Two new tables, one new function, one replaced read-only function. Leads are never changed. Rollback is in the SQL file.
+
+**Still to do.** Run sql/066, deploy, load Great Plains, have a person read UnitedHealthcare's API terms before its full lookup, then a manual browser check.
+
 ## 2026-12-16 — Prospect filter "No Medicare billing on record" (sql/065 run, deployed)
 
 **Author.** Caro (with Claude).
