@@ -52,6 +52,7 @@ import { readAdvancedCriteria, usesAdvancedSearch } from "./lib/searchFilters.js
 import { parseListParams } from "./lib/leadView.js";
 import { applySourceTrial, SOURCE_HEADER } from "./lib/sourceTrial.js";
 import { buildEvent, isSearchRoute, saveEvent } from "./lib/events.js";
+import { outdatedPageMessage } from "./lib/appBuild.js";
 
 const app = new Hono();
 
@@ -148,8 +149,17 @@ function supabaseFor(c) {
 
 app.get("/health", (c) => c.json(ok({ name: "BD Lead Prospector", status: "running" })));
 
+// A page on the live site older than MIN_APP_BUILD is told to press F5 when it starts a search or signs in
+// (see lib/appBuild.js). Nothing else is refused, so nothing typed is ever lost.
+function outdatedPage(c, build, kind) {
+  const error = outdatedPageMessage({ origin: c.req.header("Origin"), build, kind });
+  return error ? c.json({ success: false, status: 409, code: "APP_UPDATED", error }, 409) : null;
+}
+
 app.post("/auth/login", async (c) => {
   const body = await c.req.json().catch(() => ({}));
+  const outdated = outdatedPage(c, body.appBuild, "login");
+  if (outdated) return outdated;
   const data = await Auth.login(c.get("config"), body.username, body.password);
   return c.json(ok(data));
 });
@@ -274,6 +284,8 @@ function mirrorCannotDo(c, criteria) {
 }
 
 app.get("/search/companies", async (c) => {
+  const outdated = outdatedPage(c, c.req.query("appBuild"), "search");
+  if (outdated) return outdated;
   let criteria = readSearchCriteria(c);
   if (!hasAnySearchCriteria(criteria)) {
     return c.json({ success: false, status: 400, error: "At least one of NPI, company name, city, or specialty is required -- a state alone isn't specific enough for NPPES" }, 400);

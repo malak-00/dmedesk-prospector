@@ -88,6 +88,7 @@ async function runPage(answers, { signedIn = () => true } = {}) {
     setSearchFormDisabled() {}, setStatus() {}, skeletonRows: () => '', searchStatusMsgEl: () => null, updateSortIndicators() {}, persistProspectResults() {},
     showToast: (text) => toasts.push(text), getSession: () => (signedIn() ? { username: 'a' } : null), emptyRowHtml: (...a) => a.slice(2, 4).join(': '),
     apiGet: (path, params) => s.ask(params),
+    APP_BUILD: 7, // a top-level const in app.js, outside the part cut out below
   };
   context.window = context;
   context.goToPage = (i) => { context.state.currentPage = i; };
@@ -127,4 +128,12 @@ test('leads found before a lost connection are shown, and Search more can carry 
   const out = await runPage([answer(14), () => { signedIn = false; throw new Error('Session expired'); }], { signedIn: () => signedIn });
   await out.search();
   assert.equal(out.state.resultPages.length, 0, 'signed out meanwhile: nothing is left on screen for the next person');
+});
+
+test('every search request says which version of the page sent it', async () => {
+  const page = await runPage([answer(10), answer(40, { exhaustedRegistry: true })]);
+  await page.search();
+  assert.equal(page.s.asked.length, 2);
+  assert.ok(page.s.asked.every((p) => p.appBuild === 7), 'the first request and the one that carries on both send it');
+  assert.equal(page.state.resultPages[0].companies.length, 50);
 });

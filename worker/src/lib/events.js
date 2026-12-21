@@ -33,7 +33,7 @@ const WHERE_AND_WHAT = new Set(["state", "states", "taxonomyDescription", "taxon
 // Typed text and identifiers: never kept, not even their names count as a "filter".
 const NEVER_KEEP = new Set(["nameContains", "nameContainsTerms", "excludeKeywords", "token", "npi", "lookupText", "lookupPhone", "companyName", "name", "city", "zip", "postalCode", "phone", "firstName", "lastName", "organizationName"]);
 // Plumbing, not filters.
-const PLUMBING = new Set(["excludeNpis", "source", "scrape", "rescan", "resetProgress", "variantSkips", "sortBy", "day", "limit", "skip", "page", "pageSize"]);
+const PLUMBING = new Set(["excludeNpis", "source", "scrape", "rescan", "resetProgress", "variantSkips", "sortBy", "day", "limit", "skip", "page", "pageSize", "appBuild"]);
 
 const list = (v) => String(v || "").split(/[|,]/).map((x) => x.trim()).filter(Boolean);
 const clip = (v, n) => String(v ?? "").slice(0, n);

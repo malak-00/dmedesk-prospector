@@ -49,6 +49,12 @@ function clearSession() {
   sessionStorage.removeItem(SESSION_STORAGE_KEY);
 }
 
+// Which version of the page this is. Sent only when starting a search and when signing in: the Worker answers
+// a page older than its MIN_APP_BUILD with "press F5" on those two (worker/src/lib/appBuild.js), where a reload
+// loses nothing (the searched leads and filters come back, see LAST_RESULTS_KEY). Raise this together with
+// MIN_APP_BUILD, this first, to bring everyone onto a new release at their next search.
+const APP_BUILD = 1;
+
 function authHeaders() {
   const token = getSession()?.token;
   if (!token) return {};
@@ -655,6 +661,7 @@ async function handleLogin(evt) {
     const data = await apiPost("auth/login", {
       username: formData.get("username"),
       password: formData.get("password"),
+      appBuild: APP_BUILD,
     });
     saveSession({ token: data.token, username: data.username, displayName: data.displayName, excludeKeywords: data.excludeKeywords, isAdmin: data.isAdmin, mustChangePassword: Boolean(data.mustChangePassword) });
     // Unconditionally resets to THIS user's own saved value (never "only if
@@ -2025,7 +2032,7 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
 
     // Carries on by itself while the limit isn't reached and the list hasn't ended (see searchfill.js).
     const data = await window.dmeSearchFill.collect({
-      ask: (query) => apiGet("search/companies", query),
+      ask: (query) => apiGet("search/companies", { ...query, appBuild: APP_BUILD }),
       first: requestParams,
       seen: isMore ? state.searchMoreSeenNpis : [],
       onProgress: (found, wanted) => {

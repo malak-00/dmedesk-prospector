@@ -1,5 +1,36 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-21 — Old pages are told to press F5 when they start a search or sign in
+
+**Author.** Caro (with Claude).
+
+**Objective.** Agents don't click "Click to reload", so tabs opened before today never got the swamp prank or other fixes. Get them onto the current page without anyone losing searched leads or typed notes.
+
+**Why this shape.** An open tab runs the code it loaded, and only its requests to the Worker can reach it. A reload already keeps the searched leads and filters (since 2026-10-12, `LAST_RESULTS_KEY` and `dmeProspectorLastSearch` in the tab's `sessionStorage`). Only unsaved typed text would be lost, so the Worker never refuses a save.
+
+**Actions Completed.**
+
+- `worker/src/lib/appBuild.js` (new): `MIN_APP_BUILD = 1`, the live site's origin, and `outdatedPageMessage`. A request from `https://malak-00.github.io` that carries no version, or one below the minimum, gets a message. Requests without that Origin are never refused: Apps Script, the spreadsheet workflow, scripts and local testing.
+- `worker/src/index.js`: only two routes check, both before doing any work.
+  - `POST /auth/login`: "The app has been updated. Press F5 to reload the page, then sign in."
+  - `GET /search/companies` (also Search more): "The app has been updated. Save anything you're typing, then press F5 to reload. Your leads and filters will still be there."
+  - Both answer 409 with `code: "APP_UPDATED"`. The search check runs after the session check. Every other route is unchanged, so old pages keep saving notes, call logs and claims.
+- `worker/src/lib/events.js`: `appBuild` counts as plumbing, not as a search filter in App health.
+- `docs/app.js` (v93): `APP_BUILD = 1`, sent as `appBuild` with each `search/companies` request and in the sign-in body. These are an extra query value and body field that the Worker already ignored, so the Worker's allowed-headers (CORS) setting is unchanged and the frontend could go live first.
+- Tests: `worker/test/appBuild.test.js` (new, 8). `worker/test/searchfill.test.js`: the harness now provides `APP_BUILD`, and a new test checks every search request carries it.
+
+**Checks.** Worker tests 512 OK. The real Worker app was also called in-process with no backend:
+- an old page signing in from the live site gets the F5 message, with CORS headers so the page can read it;
+- a new page and a request with no Origin go on to the normal sign-in;
+- a search without a session still meets sign-in first;
+- health and the CORS preflight are unchanged.
+
+**Order of deploy.** Frontend first (`docs/`, pushed to `main`), confirmed live; then `wrangler deploy` for the Worker. Pages loaded in between already send the version, so nobody on a new page is ever refused.
+
+**Database / System Result.** None. No schema or data change.
+
+**Safety Status.** Old pages keep working for everything except starting a search and signing in. The two refused requests are refused before any search or password check runs. No claim, ownership or audit change. To bring everyone onto a later release, raise `APP_BUILD` in `docs/app.js`, push and confirm it is live, then raise `MIN_APP_BUILD` and deploy the Worker.
+
 ## 2026-12-21 — "Swamp week" meme pop-ups and stickers until the end of 23 December
 
 **Author.** Caro (with Claude).
