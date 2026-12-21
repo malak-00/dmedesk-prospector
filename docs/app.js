@@ -128,7 +128,7 @@ function unwrap(payload) {
   return payload.data;
 }
 
-// Later scripts (today.js, callmode.js, team.js) register callbacks here; app.js
+// Later scripts (today.js, callmode.js, admin.js) register callbacks here; app.js
 // calls them with optional chaining because it finishes running before they load.
 window.dmeHooks = window.dmeHooks || {};
 
@@ -338,10 +338,6 @@ const els = {
   viewClaimed: document.getElementById("viewClaimed"),
   viewAdmin: document.getElementById("viewAdmin"),
   adminTab: document.getElementById("adminTab"),
-  statTotalUsers: document.getElementById("statTotalUsers"),
-  statClaimedLeads: document.getElementById("statClaimedLeads"),
-  statDisconnectedLeads: document.getElementById("statDisconnectedLeads"),
-  statSuggestions: document.getElementById("statSuggestions"),
   adminSuggestionsBody: document.getElementById("adminSuggestionsBody"),
   refreshAdminBtn: document.getElementById("refreshAdminBtn"),
   adminUserLeadsOverlay: document.getElementById("adminUserLeadsOverlay"),
@@ -723,20 +719,12 @@ async function handleSuggestionSubmit(evt) {
 // unless the signed-in session's isAdmin flag is set -- the actual
 // enforcement is server-side (index.js's requireAdmin), this is just UI.
 
-function renderAdminStats(stats) {
-  const num = (n) => Number(n || 0).toLocaleString();
-  els.statTotalUsers.textContent = num(stats.totalUsers);
-  els.statClaimedLeads.textContent = num(stats.totalClaimedLeads);
-  els.statDisconnectedLeads.textContent = num(stats.totalDisconnectedLeads);
-  els.statSuggestions.textContent = num(stats.totalSuggestions);
-}
-
 // Open suggestions first, then the ones marked done (dimmed, with who and when), each with a button to flip it.
 function renderAdminSuggestions(suggestions) {
   state.adminSuggestions = suggestions;
   setQueueCount("suggestionsCount", suggestions.filter((s) => !s.done).length);
   if (suggestions.length === 0) {
-    els.adminSuggestionsBody.innerHTML = `<tr class="empty-row"><td colspan="4">No suggestions yet.</td></tr>`;
+    els.adminSuggestionsBody.innerHTML = `<tr class="empty-row"><td colspan="4">No ideas yet.</td></tr>`;
     return;
   }
   const ordered = [...suggestions.filter((s) => !s.done), ...suggestions.filter((s) => s.done)];
@@ -748,8 +736,8 @@ function renderAdminSuggestions(suggestions) {
       return `
     <tr class="${s.done ? "suggestion-done" : ""}">
       <td>${escapeHtml(s.submittedBy || "")}</td>
-      <td class="wide" data-label="Suggestion">${escapeHtml(s.text || "")}${doneNote}</td>
-      <td class="nowrap" data-label="Submitted">${escapeHtml(rowDate(s.submittedAt))}</td>
+      <td class="wide" data-label="Idea">${escapeHtml(s.text || "")}${doneNote}</td>
+      <td class="nowrap" data-label="Sent">${escapeHtml(rowDate(s.submittedAt))}</td>
       <td class="cell-act"><button type="button" class="btn btn-ghost btn-small" data-sug-done="${escapeHtml(String(s.id))}" data-done="${s.done ? "0" : "1"}">${s.done ? "Reopen" : "Mark done"}</button></td>
     </tr>`;
     })
@@ -791,8 +779,8 @@ function renderConflicts(payload) {
   state.conflicts = conflicts;
   setQueueCount("conflictsCount", conflicts.length);
 
+  els.conflictsSummary.textContent = "";
   if (!available) {
-    els.conflictsSummary.textContent = "Not available";
     els.conflictsEmpty.hidden = false;
     els.conflictsEmpty.textContent = payload.reason || "Identity grouping isn't installed yet.";
     els.conflictsList.innerHTML = "";
@@ -800,19 +788,17 @@ function renderConflicts(payload) {
   }
 
   if (conflicts.length === 0) {
-    els.conflictsSummary.textContent = "No conflicts";
     els.conflictsEmpty.hidden = false;
-    els.conflictsEmpty.textContent = "Every identity group has a single active owner.";
+    els.conflictsEmpty.textContent = "Nothing to decide. Every business has one owner.";
     els.conflictsList.innerHTML = "";
     return;
   }
 
-  els.conflictsSummary.textContent = `${conflicts.length} group${conflicts.length === 1 ? "" : "s"} need${conflicts.length === 1 ? "s" : ""} an owner decision`;
   els.conflictsEmpty.hidden = true;
   els.conflictsList.innerHTML = conflicts
     .map((conflict) => {
       const owners = conflict.owners
-        .map((owner) => `<span class="conflict-owner-chip">${escapeHtml(owner.displayName)} · ${owner.leadCount}</span>`)
+        .map((owner) => `<button type="button" class="btn btn-ghost" data-resolve-conflict data-group-id="${escapeHtml(conflict.groupId)}" data-owner-id="${escapeHtml(owner.userId)}">Give to ${escapeHtml(owner.displayName)}</button>`)
         .join("");
       const rows = conflict.leads
         .map((lead) => {
@@ -826,22 +812,15 @@ function renderConflicts(payload) {
           </tr>`;
         })
         .join("");
-      const subtitle = [conflict.groupState, `${conflict.leads.length} active claims`].filter(Boolean).join(" · ");
-      const matchLine = [conflict.matchTier ? `Tier ${conflict.matchTier}` : "", conflict.matchReason || ""]
-        .filter(Boolean)
-        .join(" — ");
+      const subtitle = [conflict.groupState, conflict.owners.map((owner) => `${owner.displayName} has ${owner.leadCount}`).join(", "), conflict.matchReason].filter(Boolean).join(" · ");
       return `
       <div class="conflict-card">
         <div class="conflict-card-header">
           <div>
             <div class="conflict-title">${escapeHtml(rowName(conflict.groupName))}</div>
             <div class="conflict-subtitle">${escapeHtml(subtitle)}</div>
-            ${matchLine ? `<div class="conflict-match">Grouped by: ${escapeHtml(matchLine)}</div>` : ""}
-            <div class="conflict-owners">${owners}</div>
           </div>
-          <button type="button" class="btn btn-primary" data-resolve-conflict data-group-id="${escapeHtml(conflict.groupId)}">
-            Resolve
-          </button>
+          <div class="match-review-actions">${owners}</div>
         </div>
         <table class="ins-table conflict-leads">
           <thead>
@@ -856,7 +835,7 @@ function renderConflicts(payload) {
 
 async function loadConflicts(silent = false) {
   if (!silent) {
-    els.conflictsSummary.textContent = "Checking…";
+    els.conflictsSummary.textContent = "";
     els.conflictsEmpty.hidden = false;
     els.conflictsEmpty.textContent = "Checking…";
   }
@@ -867,25 +846,25 @@ async function loadConflicts(silent = false) {
       console.log("[admin] conflict refresh failed: " + err.message);
       return;
     }
-    els.conflictsSummary.textContent = "Failed to load";
     els.conflictsEmpty.hidden = false;
     els.conflictsEmpty.textContent = "Couldn't load ownership conflicts: " + err.message;
     els.conflictsList.innerHTML = "";
   }
 }
 
-function openConflictResolve(groupId) {
+// ownerId: the person whose "Give to" button was pressed.
+function openConflictResolve(groupId, ownerId) {
   const conflict = state.conflicts.find((c) => c.groupId === groupId);
   if (!conflict) return;
   state.conflictResolveGroupId = groupId;
-  els.conflictResolveGroup.textContent = `${conflict.groupName} — ${conflict.leads.length} active claims across ${conflict.owners.length} owners.`;
-  // No owner is pre-selected: picking one is the decision being made here,
-  // and a default would quietly become the answer.
+  els.conflictResolveGroup.textContent = `${rowName(conflict.groupName)}: ${conflict.leads.length} claimed leads, ${conflict.owners.length} owners.`;
+  // Only the owner whose button was pressed is selected: a default would
+  // quietly become the answer.
   els.conflictOwnerOptions.innerHTML = conflict.owners
     .map(
       (owner) => `
       <label class="conflict-owner-option">
-        <input type="radio" name="conflictOwner" value="${escapeHtml(owner.userId)}">
+        <input type="radio" name="conflictOwner" value="${escapeHtml(owner.userId)}"${owner.userId === ownerId ? " checked" : ""}>
         <span>${escapeHtml(owner.displayName)}</span>
         <span class="conflict-owner-count">holds ${owner.leadCount}</span>
       </label>`
@@ -1018,7 +997,7 @@ function renderMatchReviews() {
   if (payload.available === false) {
     state.matchReviewSelected.clear();
     renderMatchReviewBulkControls([]);
-    els.matchReviewsSummary.textContent = "Not available";
+    els.matchReviewsSummary.textContent = "";
     els.matchReviewsEmpty.hidden = false;
     els.matchReviewsEmpty.textContent = payload.reason || "The review queue isn't installed yet.";
     els.matchReviewsList.innerHTML = "";
@@ -1029,21 +1008,17 @@ function renderMatchReviews() {
   const all = payload.reviews || [];
   setQueueCount("matchReviewsCount", all.length);
   const isRegistry = state.matchReviewsScope === "registry";
-  const tier2 = all.filter((review) => review.tier === 2).length;
-  const tier3 = all.filter((review) => review.tier === 3).length;
-  els.matchReviewsSummary.textContent = all.length
-    ? isRegistry
-      ? `${all.length} pair${all.length === 1 ? "" : "s"} loaded${state.matchReviewsLoading ? " · loading more…" : state.matchReviewsHasMore ? " · more available" : " · all providers"}`
-      : `${all.length} pair${all.length === 1 ? "" : "s"} to review · Tier 2: ${tier2} · Tier 3: ${tier3}`
-    : "Nothing to review";
+  els.matchReviewsSummary.textContent = all.length && isRegistry
+      ? `${all.length} pair${all.length === 1 ? "" : "s"} loaded${state.matchReviewsLoading ? " · loading more…" : state.matchReviewsHasMore ? " · more available" : ""}`
+      : "";
 
   const reviews = filteredMatchReviews();
   renderMatchReviewBulkControls(reviews);
   if (reviews.length === 0) {
     els.matchReviewsEmpty.hidden = false;
     els.matchReviewsEmpty.textContent = all.length
-      ? "No pairs in this tier."
-      : "No possible duplicates are waiting for a decision.";
+      ? "No pairs with this kind of match."
+      : "Nothing to decide. No duplicates are waiting.";
     els.matchReviewsList.innerHTML = "";
     els.matchReviewsMoreBtn.hidden = true;
     return;
@@ -1077,28 +1052,27 @@ function renderMatchReviews() {
       <div class="conflict-card match-review-card match-review-tier-${review.tier}${bulkEligibility.eligible ? "" : " match-review-ineligible"}">
         <div class="conflict-card-header">
           <div>
-            <div class="conflict-title">Possible match <span class="role-badge">Tier ${review.tier}</span></div>
-            <div class="match-key-chips"><span class="match-key-lead">Same</span>${keyChips}</div>
+            <div class="match-key-chips"><span class="match-key-lead">${review.tier === 2 ? "Strong match" : "Weaker match"}, same</span>${keyChips}</div>
             <label class="checkbox match-review-select">
               <input type="checkbox" data-match-review-select data-review-key="${escapeHtml(reviewKey)}" ${state.matchReviewSelected.has(reviewKey) ? "checked" : ""} ${bulkEligibility.eligible ? "" : "disabled"}>
-              <span>${bulkEligibility.eligible ? "Select for bulk merge" : escapeHtml(bulkEligibility.reason)}</span>
+              <span>${bulkEligibility.eligible ? "Select" : escapeHtml(bulkEligibility.reason)}</span>
             </label>
           </div>
           <div class="match-review-actions">
             <button type="button" class="btn btn-ghost" data-match-review="dismissed" data-review-key="${escapeHtml(matchReviewKey(review))}">
-              Not the same
+              Keep both
             </button>
             <button type="button" class="btn btn-primary" data-match-review="merged" data-review-key="${escapeHtml(matchReviewKey(review))}">
-              Same business, merge
+              Merge
             </button>
           </div>
         </div>
         <div class="match-review-table-wrap">
           <table class="conflict-leads match-review-table">
             <tbody>
-              ${row("Name / NPI", "name", "name")}
+              ${row("Name", "name", "name")}
               ${row("State", "state", "state")}
-              ${row("Authorized official", "official", "official")}
+              ${row("Official", "official", "official")}
               ${row("Phone", "phone", "phone")}
               ${review.left.officialPhone || review.right.officialPhone ? row("Official's phone", "officialPhone", "phone") : ""}
               ${row("Group", "group", null)}
@@ -1149,7 +1123,7 @@ function renderProviderChanges() {
   if (!payload) return;
 
   if (payload.available === false) {
-    els.providerChangesSummary.textContent = "Not available";
+    els.providerChangesSummary.textContent = "";
     els.providerChangesEmpty.hidden = false;
     els.providerChangesEmpty.textContent = payload.reason || "Provider change alerts aren't installed yet.";
     els.providerChangesList.innerHTML = "";
@@ -1159,15 +1133,11 @@ function renderProviderChanges() {
 
   const all = payload.changes || [];
   setQueueCount("providerChangesCount", all.length);
-  const needGroupLook = all.filter((change) => change.groupReview).length;
-  els.providerChangesSummary.textContent = all.length
-    ? `${all.length} change${all.length === 1 ? "" : "s"} to look at` +
-      (needGroupLook ? ` · ${needGroupLook} may affect grouping` : "")
-    : "Nothing to look at";
+  els.providerChangesSummary.textContent = "";
 
   if (all.length === 0) {
     els.providerChangesEmpty.hidden = false;
-    els.providerChangesEmpty.textContent = "No claimed lead changed in the last refresh.";
+    els.providerChangesEmpty.textContent = "Nothing to look at. No claimed lead has changed.";
     els.providerChangesList.innerHTML = "";
     els.providerChangesMoreBtn.hidden = true;
     return;
@@ -1194,18 +1164,16 @@ function renderProviderChanges() {
           <div>
             <div class="conflict-title">${escapeHtml(rowName(change.companyName) || change.npi)}</div>
             <div class="match-key-chips">
-              <span class="match-key-chip">NPI ${escapeHtml(change.npi)}</span>
-              ${where ? `<span class="match-key-chip">${escapeHtml(where)}</span>` : ""}
-              <span class="match-key-chip">${escapeHtml(change.ownerName)}</span>
-              ${change.groupReview ? '<span class="match-key-chip match-request-chip">May affect grouping</span>' : ""}
+              <span class="match-key-lead">${escapeHtml([where, change.ownerName, `NPI ${change.npi}`].filter(Boolean).join(" · "))}</span>
+              ${change.groupReview ? '<span class="match-key-chip match-request-chip">Check who it is grouped with</span>' : ""}
             </div>
           </div>
           <div class="match-review-actions">
             <button type="button" class="btn btn-ghost" data-provider-change="dismissed" data-event-id="${escapeHtml(change.eventId)}">
-              No action needed
+              Ignore
             </button>
             <button type="button" class="btn btn-primary" data-provider-change="approved" data-event-id="${escapeHtml(change.eventId)}">
-              Handled
+              Mark done
             </button>
           </div>
         </div>
@@ -1221,7 +1189,7 @@ function renderProviderChanges() {
 
 async function loadProviderChanges(silent = false) {
   if (!silent) {
-    els.providerChangesSummary.textContent = "Checking…";
+    els.providerChangesSummary.textContent = "";
     if (!state.providerChanges) {
       els.providerChangesEmpty.hidden = false;
       els.providerChangesEmpty.textContent = "Checking…";
@@ -1235,7 +1203,6 @@ async function loadProviderChanges(silent = false) {
       console.log("[admin] provider change refresh failed: " + err.message);
       return;
     }
-    els.providerChangesSummary.textContent = "Failed to load";
     els.providerChangesEmpty.hidden = false;
     els.providerChangesEmpty.textContent = "Couldn't load provider changes: " + err.message;
     els.providerChangesList.innerHTML = "";
@@ -1256,7 +1223,7 @@ async function resolveProviderChange(eventId, decision) {
 async function loadMatchReviews(silent = false, append = false) {
   const token = ++matchReviewsLoadToken;
   if (!silent) {
-    els.matchReviewsSummary.textContent = "Checking…";
+    els.matchReviewsSummary.textContent = "";
     if (!state.matchReviews) {
       els.matchReviewsEmpty.hidden = false;
       els.matchReviewsEmpty.textContent = "Checking…";
@@ -1310,7 +1277,7 @@ async function loadMatchReviews(silent = false, append = false) {
       console.log("[admin] match review refresh failed: " + err.message);
       return;
     }
-    els.matchReviewsSummary.textContent = "Failed to load";
+    els.matchReviewsSummary.textContent = "";
     els.matchReviewsEmpty.hidden = false;
     els.matchReviewsEmpty.textContent = "Couldn't load possible duplicates: " + err.message;
     els.matchReviewsList.innerHTML = "";
@@ -1414,7 +1381,6 @@ async function loadAdminOverview(silent = false) {
   const providerChangesLoaded = loadProviderChanges(silent);
   try {
     const data = await apiGet("admin/overview");
-    renderAdminStats(data.stats);
     renderAdminSuggestions(data.suggestions);
     state.adminLoaded = true;
   } catch (err) {
@@ -1546,7 +1512,7 @@ function stopAdminAutoRefresh() {
   }
 }
 
-// Links between the admin pages: <button data-goto="admin" data-section="queues"> or data-goto="insights" data-section="pipeline".
+// Links between the admin pages: <button data-goto="admin" data-section="queues"> or data-goto="insights" data-section="leads".
 document.addEventListener("click", (e) => {
   const link = e.target.closest("[data-goto]");
   if (!link) return;
@@ -1554,7 +1520,7 @@ document.addEventListener("click", (e) => {
   const view = link.dataset.goto;
   const section = link.dataset.section || "";
   switchView(view);
-  if (view === "admin" && section) document.querySelector(`[data-admin-seg="${section}"]`)?.click();
+  if (view === "admin" && section) window.dmeAdmin?.open(section);
   if (view === "insights" && section) window.dmeInsights?.openTab?.(section);
 });
 
@@ -4336,7 +4302,7 @@ function renderMatchReviewBulkControls(reviews) {
   els.matchReviewsBulkMergeBtn.disabled = selectedCount === 0;
   els.matchReviewsBulkMergeBtn.textContent = selectedCount ? `Merge selected (${selectedCount})` : "Merge selected";
   els.matchReviewsBulkSummary.textContent = reviews.length
-    ? `Eligible ${eligible.length} · selected ${selectedCount} · excluded ${excluded}`
+    ? `${selectedCount} of ${eligible.length} picked${excluded ? `, ${excluded} to check one by one` : ""}`
     : "";
 }
 
@@ -5181,7 +5147,7 @@ wireSortableHeaders(els.adminUserLeadsTable, ADMIN_LEADS_DEFAULT_SORT_DIR, sortA
 els.conflictsList.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-resolve-conflict]");
   if (!btn) return;
-  openConflictResolve(btn.dataset.groupId);
+  openConflictResolve(btn.dataset.groupId, btn.dataset.ownerId);
 });
 els.conflictResolveForm.addEventListener("submit", handleConflictResolve);
 els.conflictResolveCancelBtn.addEventListener("click", closeConflictResolve);

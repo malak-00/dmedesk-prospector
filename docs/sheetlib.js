@@ -1,4 +1,4 @@
-/* Pure helpers for the Admin > Controls sheet import and CSV export. No DOM, no network,
+/* Pure helpers for the Admin > Settings sheet import and CSV export. No DOM, no network,
    so they can be tested on their own (worker/test/sheetlib.test.js loads this file).
    Follows documentation/plans/SHEET_LEAD_IMPORT_PROTOCOL.md: headers are found by name,
    not by column position; rows need a 10-digit NPI; campaign and rep exclusions are

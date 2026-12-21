@@ -2,7 +2,7 @@
    - Greets once a day (welcome back after a few days away), wraps up the day after 5pm, and recaps the week on Friday.
    - Reacts to the first call of the day, 10 calls, the daily goal, streaks, a booked meeting and an onboarded lead.
    - Marks birthdays and work anniversaries, and tells the team when someone onboards a lead (if the admin switched that on).
-   - Shows notes written in Admin > Controls (message of the day, a note for one person, repeating weekly notes); people can
+   - Shows notes written in Admin > Settings (message of the day, a note for one person, repeating weekly notes); people can
      react with an emoji or send a one-line reply.
    - A daily mini-challenge, badges (kept on this device), a tip, a joke of the day, and a click-me surprise.
    - Naps after ten idle minutes, wears a seasonal accessory, and keeps you company in call mode (no pop-ups there).

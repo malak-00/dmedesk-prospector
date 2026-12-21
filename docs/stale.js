@@ -1,8 +1,8 @@
-/* Stale leads (Admin tab): claimed leads nobody has touched for a while, so an admin can hand them back to Prospect or give them to another rep.
+/* Old leads (Admin tab): claimed leads nobody has touched for a while, so an admin can hand them back to Prospect or give them to another rep.
    Stale means what it means on a rep's Today screen: quiet for N days, no meeting or callback coming up, not won, lost or refused.
    GET admin/stale-leads lists them; POST admin/stale-leads/hand-back returns the ticked ones using the same release
    function a rep's own "Return to Prospect" uses, so the lead's history stays and anyone can claim it again.
-   Loaded after team.js, which shows this panel when the "Stale leads" button is chosen. */
+   Loaded after admin.js, which shows this panel when "Old leads" is chosen. */
 (function () {
   "use strict";
 
@@ -80,7 +80,7 @@
     } else if (!data) {
       body = `<div class="team-state"><span class="spinner"></span> Looking for quiet leads…</div>`;
     } else if (!data.total) {
-      body = `<div class="team-state">No claimed leads have been quiet for ${num(days)}+ days. Nothing to hand back.</div>`;
+      body = `<div class="team-state">Every claimed lead has been worked in the last ${num(days)} days.</div>`;
     } else {
       const list = visible();
       const chosen = list.filter((i) => picked.has(i.npi));
@@ -88,35 +88,33 @@
       const filtered = Object.values(filters).some(Boolean);
       body = `
         <div class="ins-card stale-card">
-        <div class="stale-top"><div class="results-count"><span class="count-big">${num(data.total)}</span> quiet lead${data.total === 1 ? "" : "s"}</div>
-          <p class="ins-sub">Nobody has touched ${data.total === 1 ? "it" : "them"} for ${num(days)} days or more${data.total > data.items.length ? `; the ${num(data.items.length)} quietest are listed` : ""}. Tick the ones to act on. Notes and history always stay with the lead.</p></div>
+        <div class="card-head"><h3>${num(data.total)} lead${data.total === 1 ? "" : "s"} nobody has touched ${window.helpTip("Claimed leads with no activity for the time chosen above, and no callback or meeting coming up. Notes and history always stay with the lead, whatever you choose here.", "old leads")}</h3>${list.length !== data.total ? `<span class="card-aside">${num(list.length)} shown</span>` : ""}</div>
         <div class="stale-bar">
           <label class="search-pill">${SEARCH_ICON}<input type="search" data-stale-filter="q" placeholder="Company or NPI" value="${esc(filters.q)}" aria-label="Search company or NPI"></label>
           <label class="inline-field"><span>Rep</span><select data-stale-filter="rep"><option value="">All</option>${data.reps.map((r) => `<option value="${esc(r.repId)}"${r.repId === filters.rep ? " selected" : ""}>${esc(r.rep)} (${num(r.count)})</option>`).join("")}</select></label>
           ${filterSelect("status", "Status", "status")}${filterSelect("state", "State", "state")}${filterSelect("specialty", "Specialty", "specialty")}
           ${filtered ? `<button type="button" class="link-btn" data-stale="clear-filters">Clear filters</button>` : ""}
-          <span class="muted-note">${num(list.length)} shown</span>
         </div>
         <div class="stale-bar stale-acts${chosen.length ? " is-on" : ""}">
           <span class="stale-picked"><b>${num(chosen.length)}</b> ticked</span>
           <label class="inline-field"><span>Give to</span><select data-stale="target"><option value="">Choose a rep…</option>${users.map((u) => `<option value="${esc(u.id)}"${u.id === targetId ? " selected" : ""}>${esc(u.displayName || u.username)}</option>`).join("")}</select></label>
-          <button type="button" class="btn btn-ghost btn-small" data-stale="reassign"${chosen.length && targetId && !busy ? "" : " disabled"} title="Moves the business to that rep. Notes and history stay, and a note records who moved it.">Reassign${chosen.length ? " " + num(chosen.length) : ""}</button>
-          <button type="button" class="btn btn-ghost btn-small" data-stale="disconnect"${chosen.length && !busy ? "" : " disabled"} title="For leads that can't be reached or aren't worth calling. They leave the rep's Claimed list and go to Disconnected.">${busy ? "Working…" : `Send ${chosen.length ? num(chosen.length) + " " : ""}to Disconnected`}</button>
-          <button type="button" class="btn btn-primary btn-small" data-stale="hand-back"${chosen.length && !busy ? "" : " disabled"}>${busy ? "Working…" : `Hand back ${chosen.length ? num(chosen.length) : ""} to Prospect`}</button>
+          <button type="button" class="btn btn-ghost btn-small" data-stale="reassign"${chosen.length && targetId && !busy ? "" : " disabled"} title="Moves the business to that rep. Notes and history stay, and a note records who moved it.">Give</button>
+          <button type="button" class="btn btn-ghost btn-small" data-stale="disconnect"${chosen.length && !busy ? "" : " disabled"} title="For leads that can't be reached or aren't worth calling. They leave the rep's Claimed list and go to Disconnected.">Disconnected</button>
+          <button type="button" class="btn btn-primary btn-small" data-stale="hand-back"${chosen.length && !busy ? "" : " disabled"}>${busy ? "Working…" : "Put back in Prospect"}</button>
         </div>
         <div class="ins-table-wrap"><table class="ins-table stale-table"><thead><tr>
           <th class="cell-check"><input type="checkbox" data-stale="all" aria-label="Tick every lead shown"${allOn ? " checked" : ""}></th>
           ${sortTh("name", "Company")}${sortTh("rep", "Rep")}${sortTh("status", "Status")}${sortTh("state", "State")}${sortTh("specialty", "Specialty")}${sortTh("quiet", "Quiet", "num")}</tr></thead><tbody>${list.length ? list.map((i) => `
           <tr${picked.has(i.npi) ? ' class="is-picked"' : ""}><td class="cell-check"><input type="checkbox" data-stale-npi="${esc(i.npi)}" aria-label="Tick ${esc(i.name)}"${picked.has(i.npi) ? " checked" : ""}></td>
-            <td class="cell-name">${esc(rowName(i.name))}<div class="cell-sub">NPI ${esc(i.npi)}</div></td>
+            <td class="cell-name" title="NPI ${esc(i.npi)}">${esc(rowName(i.name))}</td>
             <td data-label="Rep">${esc(i.rep)}</td><td data-label="Status"><span class="cap">${esc(i.status)}</span></td><td data-label="State">${esc(i.state)}</td><td data-label="Specialty">${esc(i.specialty)}</td>
             <td data-label="Quiet" class="num">${num(i.quietDays)} days</td></tr>`).join("") : `<tr class="empty-row"><td colspan="7">No leads match these filters.</td></tr>`}</tbody></table></div></div>`;
     }
     panel.innerHTML = `
       <div class="ins-head">
-        <div><h2 class="ins-title">Stale leads</h2><p class="ins-sub">Claimed leads nobody is working</p></div>
+        <h2 class="ins-title">Old leads</h2>
         <div class="ins-tools">
-          <label class="inline-field"><span>Quiet for</span><select data-stale="days">${RANGES.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${n}+ days</option>`).join("")}</select></label>
+          <label class="inline-field"><span>Untouched for</span><select data-stale="days">${RANGES.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${n}+ days</option>`).join("")}</select></label>
           <button type="button" class="btn btn-ghost" data-stale="reload"${loading ? " disabled" : ""}>${loading ? "Refreshing…" : "Refresh"}</button>
         </div>
       </div>
@@ -127,12 +125,12 @@
     const chosen = visible().filter((i) => picked.has(i.npi));
     if (!chosen.length || busy) return;
     const reps = new Set(chosen.map((i) => i.rep)).size;
-    if (!confirm(`Hand ${chosen.length} lead${chosen.length === 1 ? "" : "s"} from ${reps} rep${reps === 1 ? "" : "s"} back to Prospect?\n\nThey leave the rep's Claimed list. Notes and history stay with the lead, and anyone can claim it again.`)) return;
+    if (!confirm(`Put ${chosen.length} lead${chosen.length === 1 ? "" : "s"} from ${reps} rep${reps === 1 ? "" : "s"} back in Prospect?\n\nThey leave the rep's Claimed list. Notes and history stay with the lead, and anyone can claim it again.`)) return;
     busy = true;
     render();
     try {
       const out = await apiPost("admin/stale-leads/hand-back", { npis: chosen.map((i) => i.npi), days });
-      showToast(`Handed back ${num(out.returned)} lead${out.returned === 1 ? "" : "s"}${out.leftAlone ? `. ${num(out.leftAlone)} had been worked since, so they stayed` : ""}`);
+      showToast(`Put back ${num(out.returned)} lead${out.returned === 1 ? "" : "s"}${out.leftAlone ? `. ${num(out.leftAlone)} had been worked since, so they stayed` : ""}`);
       picked.clear();
       state.claimedLoaded = false; // the Claimed views are stale now
     } catch (err) {
@@ -224,7 +222,7 @@ The whole business moves with each lead, so a business is never split between tw
     }
   });
 
-  // Shown (or reloaded) when the admin chooses "Stale leads".
+  // Shown (or reloaded) when the admin chooses "Old leads".
   window.dmeHooks.onStaleShown = () => load();
   const previousSignedOut = window.dmeHooks.onSignedOut;
   window.dmeHooks.onSignedOut = () => {

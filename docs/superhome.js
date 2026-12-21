@@ -76,7 +76,7 @@
     const checks = [...(sys.integrations || []).map((i) => i.configured), ...(sys.installed || []).map((i) => i.installed)];
     const bad = checks.filter((ok) => !ok).length;
     return bad
-      ? `<p class="ins-note"><strong>${num(bad)} of ${num(checks.length)}</strong> checks need attention. <button type="button" class="link-btn" data-goto="insights" data-section="system">See which</button></p>`
+      ? `<p class="ins-note"><strong>${num(bad)} of ${num(checks.length)}</strong> checks need attention. <button type="button" class="link-btn" data-goto="admin" data-section="health">See which</button></p>`
       : `<p class="ins-note ins-allgood">All ${num(checks.length)} checks are fine.</p>`;
   }
 
@@ -117,7 +117,7 @@
         <li><span>Still ahead (all dates)</span><b>${num(ahead)}</b></li>
       </ul>
       ${reps.length ? `<ul class="home-people">${reps.slice(0, 6).map((r) => `<li><span class="home-person">${esc(r.name)}</span><small>${num(r.upcomingMeetings)} ahead</small><span>${num(sumOf(r.meetingsBooked))} booked</span></li>`).join("")}</ul>` : `<p class="ins-note">No meetings booked yet this week.</p>`}
-      <p class="ins-note"><button type="button" class="link-btn" data-goto="admin" data-section="team">Admin &rsaquo; Team activity</button></p></section>`;
+      <p class="ins-note"><button type="button" class="link-btn" data-goto="insights" data-section="team">See the team</button></p></section>`;
   }
 
   function render() {
@@ -144,7 +144,7 @@
       ["Possible duplicates", q.matchReviews, "admin", "queues"],
       ["Provider changes", q.providerChanges, "admin", "queues"],
       ["Suggestions this week", fr.suggestions.last7, "admin", "queues"],
-      ["Overdue callbacks (team)", d.pipeline.overdueCallbacks, "insights", "people"],
+      ["Overdue callbacks (team)", d.pipeline.overdueCallbacks, "insights", "team"],
     ];
 
     panel.innerHTML = `
@@ -176,7 +176,7 @@
             ${attention.length
               ? `<ul class="ins-list">${attention.map((s) => `<li class="ins-${esc(s.level)}"><span class="ins-dot"></span><span>${esc(s.text)}</span></li>`).join("")}</ul>`
               : `<p class="ins-note ins-allgood">Nothing stands out right now.</p>`}
-            <p class="ins-note"><button type="button" class="link-btn" data-goto="insights" data-section="overview">All signals and trends in Insights</button></p>
+            <p class="ins-note"><button type="button" class="link-btn" data-goto="insights" data-section="summary">All signals and trends in Insights</button></p>
           </section>
 
           <section class="ins-card"><h3>Waiting on you</h3>
@@ -191,7 +191,7 @@
               const cls = diff > 0 ? "ins-up" : diff < 0 ? "ins-down" : "";
               return `<li><span class="home-person">${esc(p.name)}</span><small>${esc(ago(p.lastActive))}</small><span class="${cls}">${diff > 0 ? "▲" : diff < 0 ? "▼" : "–"} ${num(p.weekNow)}</span></li>`;
             }).join("")}</ul>
-            <p class="ins-note">Last column: actions this week. <button type="button" class="link-btn" data-goto="insights" data-section="people">Everyone in Insights</button></p>` : `<p class="ins-empty">No reps yet.</p>`}
+            <p class="ins-note">Last column: actions this week. <button type="button" class="link-btn" data-goto="insights" data-section="team">Everyone in Insights</button></p>` : `<p class="ins-empty">No reps yet.</p>`}
           </section>
 
           ${meetingsCard()}

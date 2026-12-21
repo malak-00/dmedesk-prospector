@@ -1334,7 +1334,7 @@
         ? `<div class="xm-hearth"><img class="xm-hearth-img" src="${KIT}hearth.webp" alt="" draggable="false"><span class="xm-hearth-fire"></span>
             ${kimg("garland-gold", "", "xm-hearth-garland")}${people.map(one).join("")}</div>
            <p class="xm-muted">Everyone's stocking, hung by the fire. Tap one to see what's inside. Yours is the glowing one.</p>`
-        : `<p class="xm-muted">The team's stockings show up here once pictures are added in Controls.</p>`;
+        : `<p class="xm-muted">The team's stockings show up here once pictures are added in Admin, under People.</p>`;
       const TREATS = ["top-candycane", "orn-star", "st-gift", "top-gingerbread", "orn-red", "top-peppermint", "st-bow-red", "orn-gold"];
       stage.onclick = (e) => {
         const b = e.target.closest("[data-stk]"); if (!b) return;
@@ -1351,7 +1351,7 @@
     // festive frame). The photos sway on their pegs; tap one for a little wiggle.
     photowall(stage) {
       const people = teamPeople();
-      if (!people.length) { stage.innerHTML = '<p class="xm-muted">The team\'s pictures show up here once they are added in Controls.</p>'; return; }
+      if (!people.length) { stage.innerHTML = '<p class="xm-muted">The team\'s pictures show up here once they are added in Admin, under People.</p>'; return; }
       const frames = ["wreath", "gingerbread", "window", "santa"];
       const bulbs = ["red", "yellow", "blue", "green", "amber"];
       const per = 3; const rows = [];

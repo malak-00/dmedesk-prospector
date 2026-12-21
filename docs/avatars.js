@@ -1,8 +1,8 @@
-/* Profile pictures. An admin uploads one per person in Controls; the picture then shows next to their name in the
-   header, in Team activity and Controls, in kudos pop-ups and in birthday messages. A person without a picture
+/* Profile pictures. An admin uploads one per person in Admin > People; the picture then shows next to their name in the
+   header, in Insights and Admin, in kudos pop-ups and in birthday messages. A person without a picture
    gets a round badge with their initials.
    dmeAvatars.html(who, size) returns the markup for a person ({ userId, username, name } or just a name);
-   dmeAvatars.load() fetches everyone's pictures; dmeAvatars.upload(userId, file) / remove(userId) are for Controls.
+   dmeAvatars.load() fetches everyone's pictures; dmeAvatars.upload(userId, file) / remove(userId) are for Admin > People.
    Loaded after app.js (it needs the sign-in hooks and the API helpers). */
 (function () {
   "use strict";
@@ -75,7 +75,7 @@
     return loading;
   }
 
-  /* ---------- uploading (Controls) ---------- */
+  /* ---------- uploading (Admin > People) ---------- */
 
   // Centre-crop to a square and shrink until it is small enough to store (the server accepts about 45 KB). 320 px keeps
   // it sharp when someone clicks it to enlarge.

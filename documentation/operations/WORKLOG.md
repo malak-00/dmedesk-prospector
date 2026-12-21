@@ -1,5 +1,29 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-21 — Insights and Admin rebuilt with far less on them (not deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Caro: the two pages "have a lot of text and don't make sense". Insights now answers "how are we doing?"; Admin is where an admin acts. Built from the mockup Caro approved.
+
+**Actions Completed.** Frontend only.
+
+- Insights (`docs/insights.js`, rewritten): five tabs became three. Summary: one sentence on how it is going, four numbers against the period before, up to three things to do next (each with its button), one chart. Team: one row per person with a status (away, overdue, never called, on track), opening for the rest; it joins Admin's "Team activity" and "User activity" with Insights' "People". Leads: claimed to signed, one "Who signs most" list for specialty, state (with the map) or rep, one block for why they say no, why they sign and who bills for them now.
+- Comparison: a finished period is held against the one before it. "This week" is still going, so it is only called ahead when it already is, and otherwise says "so far". On a Monday the page opens on last week.
+- Admin (`docs/admin.js`, new): To review, Old leads, People, Settings. To review shows one queue and one item at a time, with arrows; the list for merging in bulk is one press away. "Give to" buttons name each owner of a conflict and still open the dialog that asks for a reason.
+- Settings (`docs/controls.js`): a list of rows that open in place. App health (connections, failed requests, searches that found nothing, features used) and the phone call log import moved there from Insights.
+- Explanations sit behind a small "?" beside a title.
+- `docs/stale.js` ("Old leads"), `docs/superhome.js` (links), `docs/app.js` (shorter review wording), `docs/index.html`, `docs/style.css` (rules nothing uses any more removed). `docs/team.js` and `docs/adminfold.js` deleted; their work is in `insights.js` and `admin.js`.
+- `admin/team-activity` is now asked twice when Insights opens (the chosen weeks, then the days before), one after the other.
+
+**Checks.** Worker tests 497 OK. The page was run in jsdom with invented data: no errors. At Caro's request the local preview (invented people and leads) was looked at in light and dark, clicked through, and measured from 320 to 2560 px wide with every part open. Not checked against real data.
+
+**Database / System Result.** None.
+
+**Safety Status.** No API, database, claim or ownership change. The same confirmations stand before a merge, a hand-over or a change of status.
+
+**Still to do.** Approval to publish; then a manual check with real data. A "signed this week" number needs a server change (signings are not counted by week).
+
 ## 2026-12-17 — The count of leads left times out less (deployed)
 
 **Author.** Caro (with Claude).

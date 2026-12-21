@@ -1,12 +1,15 @@
-/* Admin > Controls: add, edit and remove users, and see what the app is connected to.
+/* Admin > People: add, edit and remove users. Admin > Settings: a list of what can be set up, each row opening in place
+   (notes to the team, birthdays, call scripts, mood and kudos, search defaults, statuses, import and export, App health).
    Removing a user is reversible (they can no longer sign in; their leads and history
    stay as they are), because claimed leads and the ownership history point at them.
-   Loaded after app.js; team.js shows and hides this panel with the Admin switch. */
+   App health and the phone call log are drawn by insights.js into the [data-ins-host] elements here.
+   Loaded after app.js; admin.js shows and hides both panels. */
 (function () {
   "use strict";
 
   const panel = document.getElementById("controlsPanel");
-  if (!panel || !window.dmeSheet) return;
+  const peoplePanel = document.getElementById("peoplePanel");
+  if (!panel || !peoplePanel || !window.dmeSheet) return;
 
   let users = null;
   let features = { remove: true, claimForOthers: true };
@@ -65,33 +68,99 @@
   function render() {
     let usersBody;
     if (error) usersBody = `<div class="team-state">${escapeHtml(error)} <button type="button" class="link-btn" data-ctl="reload">Try again</button></div>`;
-    else if (!users) usersBody = '<div class="team-state"><span class="spinner"></span> Loading users…</div>';
+    else if (!users) usersBody = '<div class="team-state"><span class="spinner"></span> Loading people…</div>';
     else {
-      const active = users.filter((u) => !u.disabled).length;
       usersBody = `
-        <div class="ctl-summary">${active} active ${active === 1 ? "user" : "users"}${users.length > active ? `, ${users.length - active} removed` : ""}</div>
         <div class="ins-table-wrap"><table class="ins-table ctl-table">
-          <thead><tr><th>Person</th><th>Role</th><th>Status</th><th class="num" title="Leads they hold right now">Claimed</th><th>Added</th><th></th></tr></thead>
+          <thead><tr><th>Person</th><th>Role</th><th>Status</th><th class="num" title="Leads they hold right now">Leads</th><th>Added</th><th></th></tr></thead>
           <tbody>${userRows()}</tbody>
         </table></div>`;
     }
-    panel.innerHTML = `
+    const active = (users || []).filter((u) => !u.disabled).length;
+    const removed = (users || []).length - active;
+    peoplePanel.innerHTML = `
       <div class="ins-head">
-        <div><h2 class="ins-title">Controls</h2><p class="ins-sub">Users, notes to the team, statuses, and sheet import and export</p></div>
+        <h2 class="ins-title">People</h2>
         <div class="ins-tools">
-          <button type="button" class="btn btn-primary" data-ctl="add">+ Add user</button>
-          <button type="button" class="btn btn-ghost" data-ctl="reload" ${loading ? "disabled" : ""}>Refresh</button>
+          <button type="button" class="btn btn-ghost" data-ctl="reload" ${loading ? "disabled" : ""}>${loading && users ? "Refreshing…" : "Refresh"}</button>
+          <button type="button" class="btn btn-primary" data-ctl="add">Add person</button>
         </div>
       </div>
-      <div class="team-body${loading && users ? " is-stale" : ""}">
-        <section class="ins-card"><h3 class="ctl-h">Users</h3>${usersBody}</section>
-        <section class="ins-card"><h3 class="ctl-h">Avatar notes</h3><div id="ctlBuddyHost">${buddyHtml()}</div></section>
-        <section class="ins-card"><h3 class="ctl-h">System health</h3><div class="ins-more"><span>Connected services, and what is installed in the database</span><button type="button" class="link-btn" data-goto="insights" data-section="system">Open system health</button></div></section>
-        <section class="ins-card"><h3 class="ctl-h">Search defaults</h3>${defaultsHtml()}</section>
-        <section class="ins-card"><h3 class="ctl-h">Statuses</h3>${statusesHtml()}</section>
-        <section class="ins-card"><h3 class="ctl-h">Sheet import &amp; export</h3><div id="ctlSheetHost">${users ? sheetHtml() : ""}</div></section>
-      </div>`;
+      <section class="ins-card">${users ? `<h3>${active} ${active === 1 ? "person" : "people"}${removed ? ` <small>and ${removed} removed</small>` : ""}</h3>` : ""}${usersBody}</section>`;
+    panel.innerHTML = `
+      <div class="ins-head"><h2 class="ins-title">Settings</h2></div>
+      <section class="ins-card set-list">${SETTINGS.map(([key, icon, title, , body]) => `
+        <details class="set-row" data-set="${key}"${openSets.has(key) ? " open" : ""}>
+          <summary><span class="set-icon">${ICONS[icon]}</span><span class="set-name">${title}</span><span class="set-state" data-set-state="${key}"${key === "health" ? ' data-ins-host="health-count"' : ""}></span></summary>
+          <div class="set-body" data-set-body="${key}">${body()}</div>
+        </details>`).join("")}</section>`;
+    window.dmeLabelTable(peoplePanel);
+    afterDraw();
   }
+
+  /* ---------- the Settings list ---------- */
+
+  const line = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICONS = {
+    note: line('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'),
+    cake: line('<path d="M4 20h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16c2 0 2-1.500 4-1.500s2 1.500 4 1.500 2-1.500 4-1.500 2 1.500 4 1.500M12 11V7M12 4v.5"/>'),
+    script: line('<path d="M6 3h4l2 5-2.500 1.500a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/>'),
+    mood: line('<circle cx="12" cy="12" r="9"/><path d="M8.500 14.500a4.500 4.500 0 0 0 7 0M9 10h.01M15 10h.01"/>'),
+    search: line('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>'),
+    tag: line('<path d="M4 4h8l8.500 8.500-8 8L4 12z"/><path d="M8.500 8.500h.01"/>'),
+    sheet: line('<path d="M12 4v11M8 11l4 4 4-4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
+    health: line('<path d="M3 12h4l2.500-6 4.500 12 2.500-6H21"/>'),
+  };
+  const openSets = new Set();
+  const notesReady = (fn) => (buddyError ? `<p class="ins-note ins-warn-note">${escapeHtml(buddyError)}</p>` : !buddyData ? '<span class="muted-note">Loading…</span>' : fn());
+
+  // key, icon, title, the short state at the end of the row, what opens
+  const SETTINGS = [
+    ["notes", "note", "Notes to the team", () => { const n = buddyData && (buddyData.notes || []).filter((x) => x.state !== "expired").length; return n ? `${n} active` : ""; }, () => notesReady(notesHtml)],
+    ["people", "cake", "Birthdays and start dates", () => "", () => notesReady(peopleHtml)],
+    ["scripts", "script", "Call scripts", () => { const n = buddyData && (buddyData.scripts || []).length; return n ? `${n} script${n === 1 ? "" : "s"}` : ""; }, () => notesReady(scriptsHtml)],
+    ["mood", "mood", "Team mood and kudos", () => "", () => notesReady(moodKudosHtml)],
+    ["search", "search", "Starting specialty", () => { const t = taxonomies && taxonomies.find((x) => x.defaultForSearch); return taxonomies ? escapeHtml(t ? t.facilityType || t.description : "None") : ""; }, defaultsHtml],
+    ["statuses", "tag", "Statuses", () => { const n = tidyCount(); return !statusData ? "" : n ? `${n} to tidy` : "All tidy"; }, statusesHtml],
+    ["sheet", "sheet", "Import and export", () => "", () => `<div id="ctlSheetHost">${users ? sheetHtml() : ""}</div><h4>Phone call log ${window.helpTip("Upload the call log exported from the phone system, a CSV with one row per call. Calls already imported are skipped, and calls are matched to leads by phone number.", "the phone call log")}</h4><div data-ins-host="calllog"></div>`],
+    ["health", "health", "App health", () => null, () => '<div data-ins-host="health"></div>'],
+  ];
+  const tidyCount = () => (statusData ? statusData.statuses.filter((r) => r.why !== "ok" && r.why !== "disconnected" && r.why !== "custom").length : 0);
+
+  // The states at the end of each row, names for the table cells, and the parts insights.js draws.
+  function afterDraw() {
+    SETTINGS.forEach(([key, , , stateOf]) => {
+      const text = stateOf();
+      const at = panel.querySelector(`[data-set-state="${key}"]`);
+      if (at && text !== null) { at.innerHTML = text; at.classList.toggle("is-warn", key === "statuses" && tidyCount() > 0); }
+    });
+    window.dmeLabelTable(panel);
+    window.dmeInsights?.paint();
+  }
+
+  // Redraws one row's contents and leaves the rest of the page (and anything typed there) alone.
+  function redraw(...keys) {
+    keys.forEach((key) => {
+      const body = panel.querySelector(`[data-set-body="${key}"]`);
+      if (body) body.innerHTML = SETTINGS.find(([k]) => k === key)[4]();
+    });
+    afterDraw();
+  }
+
+  panel.addEventListener("toggle", (e) => {
+    const key = e.target.dataset && e.target.dataset.set;
+    if (key) { if (e.target.open) openSets.add(key); else openSets.delete(key); }
+  }, true);
+
+  // From a link elsewhere: open one row and bring it into view.
+  window.dmeSettings = {
+    open(key) {
+      openSets.add(key);
+      const row = panel.querySelector(`[data-set="${key}"]`);
+      if (row) row.open = true;
+      setTimeout(() => panel.querySelector(`[data-set="${key}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+    },
+  };
 
   /* ---------- dialogs ---------- */
 
@@ -288,9 +357,8 @@
     const list = (users || []).filter((u) => !u.disabled);
     if (!list.length) return "";
     const byId = new Map((buddyData.people || []).map((p) => [p.userId, p]));
-    return `<h4>Birthdays and work anniversaries</h4>
-      <p class="ctl-help">Optional. The avatar wishes them a happy birthday (month and day only, no year is stored) and marks each work anniversary, and tells their teammates.</p>
-      <table class="ins-table ctl-table ctl-people-table"><thead><tr><th>Person</th><th>Birthday (month and day)</th><th>Started</th><th></th></tr></thead><tbody>
+    return `<p class="ctl-help">The avatar marks both, and tells their teammates. No birth year is kept.</p>
+      <table class="ins-table ctl-table ctl-people-table"><thead><tr><th>Person</th><th>Birthday</th><th>Started</th><th></th></tr></thead><tbody>
       ${list.map((u) => {
         const p = byId.get(u.id) || {};
         const [mm, dd] = String(p.birthday || "").split("-");
@@ -302,14 +370,11 @@
       }).join("")}</tbody></table>`;
   }
 
-  function buddyHtml() {
-    if (buddyError) return `<div class="team-block"><div class="team-state">${escapeHtml(buddyError)}</div></div>`;
-    if (!buddyData) return '<div class="team-block"><span class="muted-note">Loading…</span></div>';
+  function notesHtml() {
     const people = (users || []).filter((u) => !u.disabled);
     const notes = buddyData.notes || [];
-    return `<div class="team-block">
-      <h4>Write a note</h4>
-      <p class="ctl-help">Your avatar shows it as a pop-up the next time each person opens the app, once. Choose everyone for a message of the day, or one person for a personal note. It stays under the avatar's face until it expires.${buddyData.unavailable ? ' <strong>Run sql/031_avatar_notes.sql in Supabase first: notes cannot be saved until you do.</strong>' : ""}</p>
+    return `<h4>Write a note ${window.helpTip("The avatar shows it once, as a pop-up, the next time each person opens the app. It stays under the avatar's face until it runs out.", "notes")}</h4>
+      ${buddyData.unavailable ? '<p class="ins-note ins-warn-note">Run sql/031_avatar_notes.sql in Supabase first: notes cannot be saved until you do.</p>' : ""}
       <textarea id="ctlBuddyBody" class="ctl-note-input" rows="3" maxlength="500" placeholder="e.g. Great week, everyone. Georgia is the focus on Monday." aria-label="Note"></textarea>
       <div class="ctl-run ctl-note-row">
         <label class="ctl-inline">For <select id="ctlBuddyTo"><option value="">Everyone</option>${people.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.displayName)}</option>`).join("")}</select></label>
@@ -318,43 +383,40 @@
         <label class="ctl-inline">Starting <input type="datetime-local" id="ctlBuddyFrom" aria-label="Start time (optional)"></label>
         <button type="button" class="btn btn-primary btn-small" data-ctl="buddy-send">Send</button>
       </div>
-      <label class="checkbox ctl-wins"><input type="checkbox" id="ctlBuddyWins" ${buddyData.settings && buddyData.settings.teamWins ? "checked" : ""}><span>Tell the team when someone onboards a lead (a pop-up for everyone else, for a day)</span></label>
+      <label class="checkbox ctl-wins"><input type="checkbox" id="ctlBuddyWins" ${buddyData.settings && buddyData.settings.teamWins ? "checked" : ""}><span>Tell everyone when someone onboards a lead</span></label>
       ${notes.length ? `<table class="ins-table ctl-table ctl-note-table"><thead><tr><th>Note</th><th>For</th><th>Status</th><th class="num" title="People who have been shown it">Seen</th><th></th></tr></thead><tbody>
         ${notes.map((n) => `<tr><td class="ctl-note-cell">${escapeHtml(n.body)}${n.reactions && n.reactions.length ? `<div class="ctl-react-list">${n.reactions.map((r) => `${escapeHtml(r.name)}${r.reaction ? ` (${escapeHtml(REACTION_WORDS[r.reaction] || r.reaction)})` : ""}${r.reply ? ` \u201c${escapeHtml(r.reply)}\u201d` : ""}`).join(" \u00b7 ")}</div>` : ""}</td><td>${escapeHtml(n.to)}${n.repeatWeekday !== null && n.repeatWeekday !== undefined ? `<div class="ctl-sub">every ${WEEKDAY_NAMES[n.repeatWeekday]}</div>` : ""}</td>
           <td><span class="status-pill ${n.state === "showing" ? "is-active" : "is-quiet"}">${NOTE_STATE[n.state] || n.state}</span><div class="ctl-sub">${n.state === "scheduled" ? `from ${escapeHtml(when(n.showFrom))}` : n.expiresAt ? `until ${escapeHtml(when(n.expiresAt))}` : ""}</div></td>
           <td class="num">${n.seenBy}</td>
           <td class="cell-act"><button type="button" class="link-btn" data-ctl="buddy-retire" data-id="${escapeHtml(n.id)}">Retire</button></td></tr>`).join("")}
-      </tbody></table>` : '<div class="muted-note">No notes yet.</div>'}
-      ${peopleHtml()}
-      ${teamHtml()}
-    </div>`;
+      </tbody></table>` : ""}`;
   }
 
   /* ---------- the avatar's team features: scripts, mood, kudos ---------- */
 
-  function teamHtml() {
-    const unavailable = buddyData.teamUnavailable
-      ? '<p class="ctl-help"><strong>Run sql/033_avatar_team.sql in Supabase to use scripts, kudos and the mood check-in.</strong></p>'
-      : "";
+  const teamMissing = () => (buddyData.teamUnavailable ? '<p class="ins-note ins-warn-note">Run sql/033_avatar_team.sql in Supabase to use scripts, kudos and the mood check-in.</p>' : "");
+
+  function scriptsHtml() {
     const scripts = buddyData.scripts || [];
-    const mood = buddyData.mood || [];
-    const kudos = buddyData.kudos || [];
-    return `${unavailable}
-      <h4>Call scripts</h4>
-      <p class="ctl-help">Openers and voicemail scripts shown beside call mode. Leave the specialty blank for every lead, or type part of a specialty name (for example "orthotic") to show it only for those leads.</p>
+    return `${teamMissing()}
+      <h4>Add a script ${window.helpTip("Scripts show beside call mode. Leave the specialty blank to show one for every lead, or type part of a specialty, such as orthotic.", "scripts")}</h4>
       <div class="ctl-run ctl-note-row">
         <label class="ctl-inline">Title <input type="text" id="ctlScriptTitle" maxlength="60" placeholder="Opener"></label>
-        <label class="ctl-inline">Specialty (optional) <input type="text" id="ctlScriptSpecialty" maxlength="80" placeholder="all leads"></label>
+        <label class="ctl-inline">Specialty <input type="text" id="ctlScriptSpecialty" maxlength="80" placeholder="all leads"></label>
       </div>
       <textarea id="ctlScriptBody" class="ctl-note-input" rows="3" maxlength="800" placeholder="Hi, this is [name] from [company]. I'm calling because..." aria-label="Script"></textarea>
       <div class="ctl-run"><button type="button" class="btn btn-primary btn-small" data-ctl="buddy-script">Add script</button></div>
       ${scripts.length ? `<table class="ins-table ctl-table ctl-note-table"><thead><tr><th>Script</th><th>For</th><th></th></tr></thead><tbody>
         ${scripts.map((sc) => `<tr><td class="ctl-note-cell"><strong>${escapeHtml(sc.title)}</strong><div>${escapeHtml(sc.body)}</div></td><td>${escapeHtml(sc.specialty || "All leads")}</td>
           <td class="cell-act"><button type="button" class="link-btn" data-ctl="buddy-script-retire" data-id="${escapeHtml(sc.id)}">Retire</button></td></tr>`).join("")}
-      </tbody></table>` : '<div class="muted-note">No scripts yet.</div>'}
+      </tbody></table>` : ""}`;
+  }
 
-      <h4>How the team is feeling</h4>
-      ${moodHtml(mood)}
+  function moodKudosHtml() {
+    const kudos = buddyData.kudos || [];
+    return `${teamMissing()}
+      <h4>How the team is feeling ${window.helpTip("At the start of each shift the avatar asks everyone how their day is going. You see totals for the last 7 days, never who answered what.", "the mood check-in")}</h4>
+      ${moodHtml(buddyData.mood || [])}
 
       <h4>Recent kudos</h4>
       ${kudos.length ? `<table class="ins-table ctl-table"><thead><tr><th>From</th><th>To</th><th>Message</th><th>When</th></tr></thead><tbody>
@@ -369,11 +431,9 @@
     const total = (d) => d.great + d.okay + d.rough;
     const sum = (key) => days.reduce((n, d) => n + d[key], 0);
     const answered = days.reduce((n, d) => n + total(d), 0);
-    const intro = '<p class="ctl-help">At the start of each shift Caro asks everyone &ldquo;How\'s your day going?&rdquo; with three choices: Great, Okay or Rough. These are the answers from the last 7 days. You only see totals, never who answered what.</p>';
-    if (!answered) return `${intro}<div class="muted-note">No answers yet.</div>`;
+    if (!answered) return '<div class="muted-note">No answers yet.</div>';
     const label = (d) => new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-    return `${intro}
-      <div class="mood-summary">
+    return `<div class="mood-summary">
         <span class="mood-pill m3">${uiIcon("smile")} <strong>${sum("great")}</strong> Great</span>
         <span class="mood-pill m2">${uiIcon("meh")} <strong>${sum("okay")}</strong> Okay</span>
         <span class="mood-pill m1">${uiIcon("frown")} <strong>${sum("rough")}</strong> Rough</span>
@@ -427,7 +487,7 @@
     if (Boolean(mm) !== Boolean(dd)) { showToast("Choose both a month and a day, or neither", true); return; }
     try {
       await apiPost("admin/buddy/person", { userId: row.dataset.person, birthday: mm && dd ? `${mm}-${dd}` : "", startedOn: row.querySelector("[data-person-start]").value });
-      buddyData = await apiGet("admin/buddy");
+      buddyData = await apiGet("admin/buddy"); // not redrawn: other rows may still have unsaved dates
       showToast("Saved");
     } catch (err) {
       showToast(err.message, true);
@@ -435,8 +495,7 @@
   }
 
   function refreshBuddy() {
-    const host = document.getElementById("ctlBuddyHost");
-    if (host) host.innerHTML = buddyHtml();
+    redraw("notes", "scripts", "mood");
   }
 
   async function sendBuddy() {
@@ -474,22 +533,20 @@
   }
 
   function defaultsHtml() {
-    if (!taxonomies) return '<div class="team-block"><span class="muted-note">Loading\u2026</span></div>';
+    if (!taxonomies) return '<span class="muted-note">Loading\u2026</span>';
     const current = taxonomies.find((t) => t.defaultForSearch);
-    return `<div class="team-block">
-      <h4>Starting specialty</h4>
-      <p class="ctl-help">The specialty ticked for people when they open the search form in a new session. They can change it freely; a saved search or an earlier choice in the same tab always wins.</p>
+    return `<p class="ctl-help">Already ticked when someone opens the search form. They can change it.</p>
       <div class="ctl-run"><select id="ctlDefaultTaxonomy" aria-label="Starting specialty">
         <option value="">None (all specialties)</option>
         ${taxonomies.map((t) => `<option value="${escapeHtml(t.rowNumber)}" ${current && current.rowNumber === t.rowNumber ? "selected" : ""}>${escapeHtml(t.facilityType || t.description)}</option>`).join("")}
-      </select></div>
-    </div>`;
+      </select></div>`;
   }
 
   async function saveDefaultTaxonomy(rowNumber) {
     try {
       const data = await apiPost("admin/taxonomies/default", { rowNumber });
       taxonomies = data.taxonomies || taxonomies;
+      afterDraw();
       showToast(rowNumber ? "Starting specialty saved" : "Starting specialty cleared");
     } catch (err) {
       showToast(err.message, true);
@@ -516,15 +573,13 @@
       if (picked && !list.includes(picked)) list.push(picked);
       return `<option value="">Leave as it is</option>${list.map((c) => `<option value="${escapeHtml(c)}" ${picked === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}`;
     };
-    const note = (r) => ({ "same meaning": "Same as", "tidy spelling": "Tidier as", meaningless: "Says nothing: back to new", disconnected: "Use Send to Disconnected", custom: "Custom" }[r.why] || "");
+    const note = (r) => ({ "same meaning": "Same as", "tidy spelling": "Tidier as", meaningless: "Says nothing", disconnected: "", custom: "Custom" }[r.why] || "");
 
     return `<div class="team-block">
-      <h4>Tidy the statuses</h4>
-      <p class="ctl-help">${clean.length} status${clean.length === 1 ? " is" : "es are"} already clean (${clean.map((r) => `${escapeHtml(r.status)} ${r.count}`).join(", ") || "none yet"}).
-        ${todo.length ? `Below are the others: spellings that mean the same thing, and ones that say nothing. Pick what each should become and apply. Only the status text changes (not who owns the lead), and an undo file downloads.` : "Nothing to tidy."}</p>
+      ${todo.length ? `<h4>Choose what each should become ${window.helpTip(`These mean the same as another status, or say nothing. Only the wording changes, not who owns the lead, and a file to undo it downloads. Already fine: ${clean.map((r) => `${r.status} (${r.count})`).join(", ") || "none yet"}.`, "tidying statuses")}</h4>` : '<p class="ctl-help">Nothing to tidy.</p>'}
       ${todo.length ? `<table class="ins-table ctl-table ctl-status-table"><thead><tr><th>Stored as</th><th class="num">Leads</th><th></th><th>Becomes</th></tr></thead><tbody>${todo.map((r) => `
-        <tr class="${r.junk ? "is-junk" : ""}"><td><strong>${escapeHtml(r.status)}</strong></td><td class="num">${r.count}</td><td class="muted-note">${escapeHtml(note(r))}</td>
-          <td class="wide">${r.why === "disconnected" ? '<span class="muted-note">Handled by Send to Disconnected</span>' : `<select data-status-from="${escapeHtml(r.status)}">${options(r)}</select>`}</td></tr>`).join("")}</tbody></table>
+        <tr class="${r.junk ? "is-junk" : ""}"><td>${escapeHtml(r.status)}</td><td class="num">${r.count}</td><td class="muted-note">${escapeHtml(note(r))}</td>
+          <td class="wide">${r.why === "disconnected" ? '<span class="muted-note">Send these to Disconnected instead</span>' : `<select data-status-from="${escapeHtml(r.status)}">${options(r)}</select>`}</td></tr>`).join("")}</tbody></table>
         <div class="ctl-run"><button type="button" class="btn btn-primary" data-status="apply" ${pending.length ? "" : "disabled"}>Apply ${pending.length} change${pending.length === 1 ? "" : "s"}</button>
           <span class="muted-note">${pending.reduce((n, r) => n + r.count, 0)} lead${pending.reduce((n, r) => n + r.count, 0) === 1 ? "" : "s"} affected</span></div>` : ""}
       ${statusResult ? `<div class="ctl-summary">Changed ${statusResult.leadsChanged} lead${statusResult.leadsChanged === 1 ? "" : "s"}: ${statusResult.summary.filter((x) => x.leads).map((x) => `${escapeHtml(x.from)} \u2192 ${escapeHtml(x.to)} (${x.leads})`).join(", ")}.</div>` : ""}
@@ -587,8 +642,7 @@
     const opt = imp.options;
     let body = `
       <div class="team-block">
-        <h4>Import leads from a sheet</h4>
-        <p class="ctl-help">Export a tab of BD MEETINGS as CSV (File, Download, CSV) and choose it here. Each row is claimed for the rep named in its Opener column, in the same way the BD MEETINGS sync does, and the sheet's status and notes come with it.</p>
+        <h4>Import leads from a sheet ${window.helpTip("In BD MEETINGS choose File, Download, CSV, then pick that file here. Each row is claimed for the rep in its Opener column, with the sheet's status and notes. You can check what would happen before anything is saved.", "importing leads")}</h4>
         <label class="btn btn-ghost ctl-file"><input type="file" accept=".csv,text/csv" data-sheet-file><span>${imp.fileName ? escapeHtml(imp.fileName) : "Choose CSV file…"}</span></label>`;
 
     if (q && q.missingNpi) {
@@ -621,8 +675,7 @@
 
     body += `
       <div class="team-block">
-        <h4>Export leads to CSV</h4>
-        <p class="ctl-help">Every active claimed lead with its status, contact, callback, meeting and call log, to open in Excel or Google Sheets.</p>
+        <h4>Download claimed leads ${window.helpTip("Every active claimed lead with its status, contact, callback, meeting and call log, to open in Excel or Google Sheets.", "the download")}</h4>
         <div class="ctl-run">
           <label class="inline-field"><span>Whose</span><select id="ctlExportUser"><option value="">All reps</option>${activeUsers().map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.displayName)}</option>`).join("")}</select></label>
           <button type="button" class="btn btn-ghost" data-sheet="export">Download CSV</button>
@@ -736,8 +789,7 @@
         <td>${actions}</td></tr>`;
     }).join("");
     return `<div class="team-block ctl-conflicts">
-      <h4>Sheet conflicts <span class="role-badge">${open} to decide</span></h4>
-      <p class="ctl-help">The sheet and the app disagree about who owns these, or the sheet has no usable rep for them. Nothing was taken over. Where there is no rep, choose one. "Give to" moves the lead (and the rest of that business) and records why; "Claim for" adds a lead the app doesn't have; "Keep"/"Skip" leaves it as it is.</p>
+      <h4>The sheet and the app disagree <span class="role-badge">${open} to decide</span> ${window.helpTip("They name different owners, or the sheet has no usable rep. Nothing was taken over. Give to moves the lead and the rest of that business, and records why. Claim for adds a lead the app doesn't have. Keep or Skip leaves it as it is.", "these leads")}</h4>
       <table class="ins-table ctl-table"><thead><tr><th>Row</th><th>Company</th><th>Sheet says</th><th>App says</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     </div>`;
   }
@@ -863,7 +915,7 @@
 
   function refreshSheet() {
     const host = panel.querySelector("#ctlSheetHost");
-    if (host) host.innerHTML = sheetHtml();
+    if (host) { host.innerHTML = sheetHtml(); window.dmeLabelTable(host); }
   }
 
   async function onSheetFile(file) {
@@ -910,7 +962,7 @@
     if (e.target.id === "ctlDefaultTaxonomy") { saveDefaultTaxonomy(e.target.value); return; }
     if (e.target.id === "ctlBuddyWins") { saveTeamWins(e.target.checked); return; }
     const pick = e.target.closest("[data-status-from]");
-    if (pick) { statusPick[pick.dataset.statusFrom] = pick.value; statusResult = null; panel.querySelector(".ctl-status-table")?.closest(".team-block")?.replaceWith(Object.assign(document.createElement("div"), { innerHTML: statusesHtml() }).firstElementChild); return; }
+    if (pick) { statusPick[pick.dataset.statusFrom] = pick.value; statusResult = null; panel.querySelector(".ctl-status-table")?.closest(".team-block")?.replaceWith(Object.assign(document.createElement("div"), { innerHTML: statusesHtml() }).firstElementChild); window.dmeLabelTable(panel); return; }
     if (e.target.matches("[data-sheet-file]")) { onSheetFile(e.target.files[0]); return; }
     const conflictPick = e.target.closest("[data-conflict-pick]");
     if (conflictPick) {
@@ -942,7 +994,7 @@
 
   /* ---------- wiring ---------- */
 
-  panel.addEventListener("click", (e) => {
+  [panel, peoplePanel].forEach((host) => host.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-ctl]");
     if (!btn) return;
     if (btn.dataset.ctl === "reload") load();
@@ -953,7 +1005,7 @@
     else if (btn.dataset.ctl === "buddy-person") savePerson(btn.closest("tr"));
     else if (btn.dataset.ctl === "buddy-script") addScript();
     else if (btn.dataset.ctl === "buddy-script-retire") retireScript(btn.dataset.id);
-  });
+  }));
 
   document.addEventListener("click", (e) => {
     if (!dialog || !dialog.contains(e.target)) return;
@@ -979,7 +1031,7 @@
     if (dialog && e.target.matches && e.target.matches("[data-ctl-avatar-file]") && e.target.files[0]) changeAvatar(e.target.files[0]);
   });
 
-  window.dmeHooks.onControlsShown = load;
+  window.dmeHooks.onControlsShown = () => { load(); if (!panel.hidden) window.dmeInsights?.loadHealth(); }; // App health is only on Settings
   const previousSignedOut = window.dmeHooks.onSignedOut;
   window.dmeHooks.onSignedOut = () => {
     previousSignedOut?.();
@@ -988,6 +1040,8 @@
     taxonomies = null;
     statusData = null;
     buddyData = null;
+    openSets.clear();
     panel.innerHTML = "";
+    peoplePanel.innerHTML = "";
   };
 })();
