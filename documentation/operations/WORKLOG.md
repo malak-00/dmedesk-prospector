@@ -1,5 +1,37 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-21 — "Merge all eligible" count times out: cause found, fix written (sql/068, not run)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Find out why `GET /admin/match-reviews/merge-all-preview` fails at the 8 s database limit, and propose the smallest fix.
+
+**Cause.** Reading from disk, not the calculation. Measured read-only on production (counts and timings only):
+
+- The count itself: 2.9 s, then 1.2 s when repeated. It failed at 9.0 s earlier the same day.
+- `registry_merge_next_batch()`, which reads the same tables: 7.5 s, then 1.2 s, then 7.0 s a few minutes later.
+- Counting the rows of `lead_group_members` failed at the 8 s limit, then took 0.6 s.
+- 92,918 of the 100,739 pairs in `registry_match_candidates` fit the merge rules, so nearly all are checked each time, although 0 are waiting to be merged now.
+
+On a throwaway PostgreSQL 18 with invented data at production size, one call read 53 MB into an emptied cache. 31 MB of that was `lead_group_members`, read whole for two short columns because no index holds both. The query plan was sound: 0.4 s with the data in memory, and 0.8 s with 30,478 pairs waiting.
+
+**Actions Completed.**
+
+- `sql/068_group_lookup_index.sql` (new): one index on `lead_group_members (npi)` that also holds `group_id`, 3.3 MB locally. `registry_merge_preview()` is not changed.
+- `sql/README.md`: 068 added. 067 is used on the branch `claude/trusting-blackwell-52eca4`; both branches add lines in the same places here and in the README, so keep both when merging.
+
+**Local result.** Read from an emptied cache by one call: 53 MB before, 22 MB after (82 and 52 MB with many pairs waiting). The merge batch gains the same. `total`, `blocked` and `mergeable` were identical for 11 sets of rules on mixed data (up to 38,278 pairs, 4,153 blocked, NPIs without a group, several owners, stray lead rows). File run twice without error. With the data already in memory there is no clear difference in speed.
+
+**Limits.** The gain on production is not measured. Less than half the reading should bring a slow call under 8 s, but the disk speed there varies a lot. The separate `vacuum` line is needed: without it the local test still read the whole table. Moving 5,000 members to another group took roughly twice as long with the index (0.5 s to 1.0 s); single claims and merges move only a few.
+
+**Checks.** Worker tests 500 OK (no Worker change).
+
+**Database / System Result.** None. Read-only requests only. The local database was deleted.
+
+**Safety Status.** No production, claim, ownership or schema change. Nothing deployed or pushed.
+
+**Still to do.** Run sql/068 (steps 1 to 3 in the file) when nobody is claiming or merging, then press "Merge all eligible" once, check the count appears, and cancel. If it still times out, have the Worker ask once more after a timeout, as the search count does since 2026-12-17: the second read finds most of the data in memory.
+
 ## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (live)
 
 **Author.** Caro (with Claude).
