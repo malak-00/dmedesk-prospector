@@ -82,6 +82,21 @@ export function calendarDay(clientDay, now = new Date()) {
   return { year: y, day: m === 12 ? d : 0 };
 }
 
+// Doors that open early because the team is on its Christmas break: { year: { day: last door open from that day } }.
+// 2026: the last working days are 21 to 23 December, so the later doors are shared out over those three.
+export const EARLY_DOORS = { 2026: { 21: 23, 22: 27, 23: 31 } };
+export function openThrough(year, day) {
+  return Object.entries(EARLY_DOORS[year] || {}).reduce((last, [from, to]) => (day >= Number(from) ? Math.max(last, to) : last), day);
+}
+// The date in December a door opens on.
+export function opensOn(year, door) {
+  for (let day = 1; day < door; day += 1) if (openThrough(year, day) >= door) return day;
+  return door;
+}
+// From this day everyone can play every game, whether or not it was behind one of their doors.
+export const GAMES_FOR_ALL_FROM = { 2026: 22 };
+export const gamesForAll = (year, day) => Boolean(GAMES_FOR_ALL_FROM[year]) && day >= GAMES_FOR_ALL_FROM[year];
+
 // A small steady hash, so a person's colours don't change between visits.
 function hash(s) {
   let h = 2166136261;
@@ -152,15 +167,16 @@ export function wrappedPresents(userId, place, year, opened = []) {
   return out;
 }
 
-// The whole month for one person. Doors after today stay wrapped and say nothing about what's inside.
+// The whole month for one person. Doors that aren't open yet (openThrough) stay wrapped and say nothing about what's inside.
 // opened: rows from advent_doors ({ day, item_key, variant, opened_at }), which keep what was actually opened
 // even if the team changes later.
 export function monthFor(userId, place, year, today, opened = []) {
   const byDay = keptDoors(opened);
   const wrapped = wrappedPresents(userId, place, year, opened);
   const doors = [];
+  const last = openThrough(year, today);
   for (let day = 1; day <= 31; day += 1) {
-    if (day > today) { doors.push({ day, locked: true }); continue; }
+    if (day > last) { doors.push({ day, locked: true, opensOn: opensOn(year, day) }); continue; }
     const row = byDay.get(day);
     const item = row && itemFor(row.item_key);
     const present = item ? { key: item.key, kind: item.kind, title: item.title, variant: Number(row.variant) || 0 } : wrapped.get(day) || presentFor(userId, place, year, day);
@@ -239,7 +255,14 @@ export function cleanScore(input = {}) {
   const stars = Number(input.stars);
   if (!GAME_KEYS.has(key)) throw Object.assign(new Error("That isn't a game"), { status: 400 });
   if (!Number.isInteger(stars) || stars < 1 || stars > 3) throw Object.assign(new Error("Stars are 1 to 3"), { status: 400 });
-  return { key, stars };
+  // How long the round took, for splitting ties. Left out when it isn't a sensible time (or the round was lost).
+  const ms = Number(input.ms);
+  return Number.isInteger(ms) && ms >= 1000 && ms <= 3600000 ? { key, stars, ms } : { key, stars };
+}
+// Is a round better than the best kept so far? More stars first, then the faster time.
+export function beatsScore(prev, { stars, ms }) {
+  if (!prev || Number(prev.s) < stars) return true;
+  return Number(prev.s) === stars && Boolean(ms) && (!prev.t || ms < Number(prev.t));
 }
 
 export const LIMITS = { SWEATERS, MUGS, TOPPINGS, MAX_TOPPINGS };

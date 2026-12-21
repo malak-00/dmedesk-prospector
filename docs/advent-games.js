@@ -3,7 +3,8 @@
    match and a sliding puzzle of your festive picture.
    Shared pieces: a 3-2-1 countdown before the timed games, a timer bar, pop-up points, and 1 to 3 stars at the end.
    dmeAdventGames.play(key, stage, ctx, onEnd) starts one and returns a stop function;
-   ctx = { me, team: [avatars], worn, variant, design }. onEnd({ won, label, stars }) when it ends. */
+   ctx = { me, team: [avatars], worn, variant, design }. onEnd({ won, label, stars, ms }) when it ends;
+   ms is how long a finished round took, which splits ties on the team board. */
 (function () {
   "use strict";
 
@@ -138,7 +139,7 @@
               h.score(score); g.el.remove(); items.splice(i, 1);
             } else if (g.gy > H()) { if (g.value > 0) combo = 0; g.el.remove(); items.splice(i, 1); }
           }
-          if (score >= goal) return end({ won: true, label: `${score} points with ${Math.ceil(left / 1000)} seconds to spare`, stars: starsFor(left, [0, 6000, 12000]) });
+          if (score >= goal) return end({ won: true, label: `${score} points with ${Math.ceil(left / 1000)} seconds to spare`, stars: starsFor(left, [0, 6000, 12000]), ms: Math.round(elapsed) });
           if (left <= 0) return end({ won: false, label: `${score} of ${goal} points`, stars: starsFor(score, [goal * 0.5, goal * 0.75, goal]) });
           later.frame(frame);
         };
@@ -171,13 +172,13 @@
       // Boss round: once you reach the goal, a giant Caro rises with a giant snowball. Hit her twice before she
       // throws it for a bonus star; if she throws first the screen goes white and you keep the stars you had.
       let boss = null; // { el, hits, base, label, done }
-      const startBoss = (base, label) => {
+      const startBoss = (base, label, ms) => {
         hides.forEach((x) => x.classList.remove("is-up"));
         const hint = stage.querySelector(".xm-g-hint"); if (hint) hint.textContent = "Boss round! Hit Big Caro twice before she throws the big one.";
         const banner = document.createElement("div");
         banner.className = "xm-g-banner"; banner.innerHTML = "<b>Boss round!</b><span>Hit Big Caro twice before she throws</span>";
         field.append(banner);
-        boss = { el: null, hits: 0, base, label, done: false };
+        boss = { el: null, hits: 0, base, label, ms, done: false };
         later.wait(() => {
           banner.remove();
           const el = document.createElement("div");
@@ -193,7 +194,7 @@
         boss.el.classList.add("is-throw");
         later.wait(() => {
           const white = document.createElement("div"); white.className = "xm-g-whiteout"; field.append(white);
-          end({ won: true, label: `${boss.label}, but Boss Caro got you with the big one`, stars: boss.base, delay: 1300 });
+          end({ won: true, label: `${boss.label}, but Boss Caro got you with the big one`, stars: boss.base, ms: boss.ms, delay: 1300 });
         }, 450);
       };
       const hitBoss = (tx, ty) => {
@@ -203,7 +204,7 @@
         if (boss.hits < 2) return;
         boss.done = true;
         boss.el.classList.add("is-down");
-        end({ won: true, label: `${boss.label}, and you beat Boss Caro!`, stars: Math.min(3, boss.base + 1), delay: 1100 });
+        end({ won: true, label: `${boss.label}, and you beat Boss Caro!`, stars: Math.min(3, boss.base + 1), ms: boss.ms, delay: 1100 });
       };
       field.addEventListener("pointermove", (e) => { const r = field.getBoundingClientRect(); aim.style.transform = `translate(${e.clientX - r.left - 30}px, ${e.clientY - r.top - 30}px)`; aim.style.opacity = "1"; });
       field.addEventListener("pointerleave", () => { aim.style.opacity = "0"; });
@@ -263,7 +264,7 @@
           if (spot.dataset.who === "snowman") { combo = 0; hits = Math.max(0, hits - 1); h.score(hits); popText(field, tx, ty, "Not the snowman! -1", "is-bad"); return; }
           combo += 1; hits += 1; h.score(hits);
           popText(field, tx, ty, combo >= 3 ? `Hit! x${combo}` : "Hit!", combo >= 3 ? "is-gold" : "");
-          if (hits >= goal) { running = false; startBoss(starsFor(hits / throws, [0, 0.55, 0.8]) || 1, `${hits} hits from ${throws} snowballs`); }
+          if (hits >= goal) { running = false; startBoss(starsFor(hits / throws, [0, 0.55, 0.8]) || 1, `${hits} hits from ${throws} snowballs`, Date.now() - startedAt); }
         };
       });
       const tick = () => {
@@ -525,7 +526,7 @@
         const r = field.getBoundingClientRect(); const s = b.getBoundingClientRect();
         if (!b.classList.contains("is-me")) { penalty += 2000; b.classList.add("is-wrong"); popText(field, s.left - r.left + 25, s.top - r.top, "-2s", "is-bad"); later.wait(() => b.classList.remove("is-wrong"), 400); return; }
         found += 1; h.score(found); popText(field, s.left - r.left + 25, s.top - r.top, "That's you!", "is-gold");
-        if (found >= rounds) { running = false; const used = Date.now() - startedAt + penalty; return end({ won: true, label: `Found yourself ${rounds} times in ${Math.round(used / 1000)} seconds`, stars: starsFor(seconds * 1000 - used, [0, 12000, 24000]) || 1, delay: 400 }); }
+        if (found >= rounds) { running = false; const used = Date.now() - startedAt + penalty; return end({ won: true, label: `Found yourself ${rounds} times in ${Math.round(used / 1000)} seconds`, stars: starsFor(seconds * 1000 - used, [0, 12000, 24000]) || 1, ms: used, delay: 400 }); }
         b.classList.add("is-found");
         later.wait(round, 350);
       };
@@ -546,13 +547,14 @@
       const fill = ["orn-red", "orn-gold", "orn-snowman", "orn-gingerbread", "orn-reindeer", "orn-stocking"];
       while (cards.length < 6) cards.push(kimg(fill[cards.length], "width:50px;height:50px;object-fit:contain"));
       const deck = L ? L.memoryDeck(6, rand) : shuffle([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
-      let open = []; let moves = 0; let matched = 0; let lock = false; const startedAt = Date.now();
+      let open = []; let moves = 0; let matched = 0; let lock = false; let startedAt = 0; // the clock starts at the first card
       stage.innerHTML = `<div class="xm-g-memory">${deck.map((p, i) => `<button type="button" class="xm-g-card" data-i="${i}" style="animation-delay:${i * 40}ms" aria-label="Card ${i + 1}"><span class="xm-g-back">${kimg("st-holly", "width:58%")}</span><span class="xm-g-front">${cards[p]}</span></button>`).join("")}</div>
         <div class="xm-g-hint">Match the pairs. Fewer moves, more stars.</div>`;
       const h = hud(stage, { label: "pairs", goal: 6 });
       stage.querySelector(".xm-g-memory").onclick = (e) => {
         const card = e.target.closest(".xm-g-card");
         if (!card || lock || card.classList.contains("is-up")) return;
+        if (!startedAt) startedAt = Date.now();
         card.classList.add("is-up"); open.push(card);
         if (open.length < 2) return;
         moves += 1;
@@ -560,7 +562,7 @@
         if (deck[a.dataset.i] === deck[b.dataset.i]) {
           matched += 1; h.score(matched);
           later.wait(() => { a.classList.add("is-matched"); b.classList.add("is-matched"); }, 300);
-          if (matched === 6) end({ won: true, label: `All pairs in ${moves} moves and ${Math.round((Date.now() - startedAt) / 1000)} seconds`, stars: starsFor(-moves, [-18, -14, -10]) || 1, delay: 800 });
+          if (matched === 6) end({ won: true, label: `All pairs in ${moves} moves and ${Math.round((Date.now() - startedAt) / 1000)} seconds`, stars: starsFor(-moves, [-18, -14, -10]) || 1, ms: Date.now() - startedAt, delay: 800 });
         } else {
           lock = true;
           later.wait(() => { a.classList.add("is-miss"); b.classList.add("is-miss"); }, 350);
@@ -578,7 +580,7 @@
       const src = ch ? A.charImg(ch, "cocoa") : photo;
       const art = src ? `<img src="${src}" alt="" draggable="false" style="width:240px;height:277.5px;object-fit:cover;display:block">` : faceSvg(ctx.me, 240, ctx.worn || "santa", ctx.variant, ctx.design);
       let state = L.slideShuffleTo ? L.slideShuffleTo(3, 10, 14, rand) : L.slideShuffle(3, 30, rand);
-      let moves = 0; let hints = 0; let done = false; let numbers = false;
+      let moves = 0; let hints = 0; let done = false; let numbers = false; const startedAt = Date.now();
       stage.innerHTML = `<div class="xm-g-slidewrap"><div class="xm-g-slide"></div><div class="xm-g-whole" hidden>${art}</div></div>
         <div class="xm-actions"><button type="button" class="btn btn-ghost btn-small" data-peek>Hold to peek</button><button type="button" class="btn btn-ghost btn-small" data-numbers>Show numbers</button>${L.slideHint ? '<button type="button" class="btn btn-ghost btn-small" data-hint>Hint</button>' : ""}</div>
         <div class="xm-g-hint">Click a piece next to the gap to slide it.</div>`;
@@ -595,7 +597,7 @@
         if (L.isSlideSolved(state, 3)) {
           done = true; board.classList.add("is-solved");
           const stars = hints ? Math.min(2, moves <= 30 ? 2 : 1) : moves <= 20 ? 3 : moves <= 35 ? 2 : 1;
-          end({ won: true, label: `Solved in ${moves} moves${hints ? ` with ${hints} hint${hints === 1 ? "" : "s"}` : ""}`, stars, delay: 700 });
+          end({ won: true, label: `Solved in ${moves} moves${hints ? ` with ${hints} hint${hints === 1 ? "" : "s"}` : ""}`, stars, ms: Date.now() - startedAt, delay: 700 });
         }
       };
       draw();

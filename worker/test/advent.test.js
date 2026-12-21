@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POOL, FINALES, calendarDay, presentFor, monthFor, teamPlace, unlockedLooks, cleanDesign, wrappedPresents } from '../src/lib/advent.js';
+import { POOL, FINALES, calendarDay, presentFor, monthFor, teamPlace, unlockedLooks, cleanDesign, wrappedPresents, openThrough, opensOn } from '../src/lib/advent.js';
 import { getMonth, openDoor, wear, saveDesign, saveScore } from '../src/repos/adventRepo.js';
 import { variantFor } from '../src/lib/advent.js';
 const presentForVariant = (id) => variantFor(id, 2026, 'santa');
@@ -73,7 +73,7 @@ test('the browser\'s own date only counts if it is really that date somewhere in
 test('the month hides what is behind tomorrow\'s doors and keeps what was opened', () => {
   const doors = monthFor('u', 0, 2026, 3, [{ day: 2, item_key: 'cocoa', variant: 0, opened_at: 'x' }]);
   assert.equal(doors.length, 31);
-  assert.deepEqual(doors[3], { day: 4, locked: true });
+  assert.deepEqual(doors[3], { day: 4, locked: true, opensOn: 4 });
   assert.equal(doors[1].key, 'cocoa');
   assert.equal(doors[1].opened, true);
   assert.equal(doors[0].opened, false);
@@ -250,4 +250,39 @@ test('game scores: only for an opened game, 1 to 3 stars, only the best is kept,
   const seen = await getMonth(db, { id: 'b' }, { day: '2026-12-03' }, DEC3);
   assert.deepEqual(seen.team[0].design.scores, { catch: { s: 2, at: DEC3.toISOString() } });
   assert.equal(seen.team[0].design.cocoa.mug, 'red');
+});
+
+test('the break: doors 24 to 31 open early on 21, 22 and 23 December 2026, and only then', async () => {
+  assert.deepEqual([20, 21, 22, 23, 24, 31].map((d) => openThrough(2026, d)), [20, 23, 27, 31, 31, 31]);
+  assert.equal(openThrough(2027, 22), 22);
+  assert.deepEqual([20, 21, 22, 23, 24, 27, 28, 31].map((d) => opensOn(2026, d)), [20, 21, 21, 21, 22, 22, 23, 23]);
+  const on = (d) => new Date(Date.UTC(2026, 11, d, 12));
+  const db = fakeDb();
+  await assert.rejects(openDoor(db, { id: 'a' }, { day: 25, today: '2026-12-21' }, on(21)), /Door 25 opens on 22 December/);
+  const month = await getMonth(db, { id: 'a' }, { day: '2026-12-22' }, on(22));
+  assert.equal(month.today, 22);
+  assert.equal(month.through, 27);
+  assert.equal(month.doors[24].key, 'finale-christmas');
+  assert.deepEqual(month.doors[27], { day: 28, locked: true, opensOn: 23 });
+  for (let day = 1; day <= 31; day += 1) await openDoor(db, { id: 'a' }, { day, today: '2026-12-23' }, on(23));
+  assert.equal(new Set(db.tables.advent_doors.map((d) => d.item_key)).size, 31);
+});
+
+test('ties on stars go to the faster time, and only a better round is kept', async () => {
+  const db = fakeDb({ doors: [{ user_id: 'a', year: 2026, day: 1, item_key: 'catch', variant: 0, opened_at: 'x' }] });
+  const play = async (stars, ms) => { await saveScore(db, { id: 'a' }, { key: 'catch', stars, ms, today: '2026-12-03' }, DEC3); const { s, t } = db.tables.advent_people[0].design.scores.catch; return [s, t]; };
+  assert.deepEqual(await play(3), [3, undefined]); // a best from before times were kept
+  assert.deepEqual(await play(3, 15000), [3, 15000]);
+  assert.deepEqual(await play(3, 16000), [3, 15000]);
+  assert.deepEqual(await play(2, 9000), [3, 15000]);
+  assert.deepEqual(await play(3, 12), [3, 15000]); // not a real time
+  assert.deepEqual(await play(3, 14200), [3, 14200]);
+});
+
+test('from 22 December every game counts, even without its door', async () => {
+  const db = fakeDb();
+  await assert.rejects(saveScore(db, { id: 'a' }, { key: 'slide', stars: 2, today: '2026-12-21' }, new Date('2026-12-21T12:00:00Z')), /Open that present first/);
+  const month = await saveScore(db, { id: 'a' }, { key: 'slide', stars: 2, ms: 60000, today: '2026-12-22' }, new Date('2026-12-22T12:00:00Z'));
+  assert.equal(month.gamesOpen, true);
+  assert.equal(month.design.scores.slide.t, 60000);
 });

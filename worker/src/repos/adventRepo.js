@@ -1,6 +1,6 @@
 // The December advent calendar (sql/058): which doors a person has opened, the look they wear, what they made.
 // Before that file is run the tables don't exist: the month still shows (nothing opened), and writes say which file to run.
-import { WEARABLE, calendarDay, variantFor, cleanDesign, cleanScore, keptDoors, monthFor, teamPlace, unlockedLooks, wrappedPresents } from "../lib/advent.js";
+import { GAMES_FOR_ALL_FROM, WEARABLE, beatsScore, calendarDay, variantFor, cleanDesign, cleanScore, gamesForAll, keptDoors, monthFor, openThrough, opensOn, teamPlace, unlockedLooks, wrappedPresents } from "../lib/advent.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -54,6 +54,9 @@ export async function getMonth(supabase, session, { day } = {}, now = new Date()
     active: true,
     year: at.year,
     today: at.day,
+    through: openThrough(at.year, at.day),
+    gamesOpen: gamesForAll(at.year, at.day),
+    gamesFrom: GAMES_FOR_ALL_FROM[at.year] || 0,
     doors: monthFor(session.id, place, at.year, at.day, opened.rows),
     worn: (mine && mine.worn) || null,
     wornVariant: mine && mine.worn ? variantFor(session.id, at.year, mine.worn) : 0,
@@ -64,12 +67,12 @@ export async function getMonth(supabase, session, { day } = {}, now = new Date()
   };
 }
 
-// Open one door (today's or an earlier one; never a later one). Opening it again just returns what's inside.
+// Open one door (today's, an earlier one, or one opened early for the break; never a later one). Opening it again just returns what's inside.
 export async function openDoor(supabase, session, input = {}, now = new Date()) {
   const at = dayOrThrow(input.today, now);
   const day = Number(input.day);
   if (!Number.isInteger(day) || day < 1 || day > 31) throw httpError(400, "Choose a door");
-  if (day > at.day) throw httpError(400, `Door ${day} opens on ${day} December`);
+  if (day > openThrough(at.year, at.day)) throw httpError(400, `Door ${day} opens on ${opensOn(at.year, day)} December`);
   const opened = await openedRows(supabase, session.id, at.year);
   if (opened.unavailable) throw httpError(503, NEEDS_058);
   if (!keptDoors(opened.rows).has(day)) {
@@ -116,17 +119,17 @@ export async function saveDesign(supabase, session, input = {}, now = new Date()
 }
 
 // Keep a game's best stars for the team leaderboard (in advent_people.design.scores, no extra table). Only for a game
-// behind a door this person has opened, and only ever goes up. "at" is when the best was first reached (ties: earlier first).
+// behind a door this person has opened (or any game once they're open to everyone), and only ever gets better: more
+// stars, or the same stars in less time. "t" is the time in ms, "at" is when this best was reached.
 export async function saveScore(supabase, session, input = {}, now = new Date()) {
   const at = dayOrThrow(input.today, now);
-  const { key, stars } = cleanScore(input);
-  const opened = await openedRows(supabase, session.id, at.year);
-  if (!opened.rows.some((r) => r.item_key === key)) throw httpError(400, "Open that present first");
+  const { key, stars, ms } = cleanScore(input);
+  const opened = gamesForAll(at.year, at.day) ? null : await openedRows(supabase, session.id, at.year);
+  if (opened && !opened.rows.some((r) => r.item_key === key)) throw httpError(400, "Open that present first");
   await savePerson(supabase, session, at.year, (cur) => {
     const design = cur.design || {};
     const scores = { ...(design.scores || {}) };
-    const prev = scores[key];
-    if (!prev || Number(prev.s) < stars) scores[key] = { s: stars, at: now.toISOString() };
+    if (beatsScore(scores[key], { stars, ms })) scores[key] = { s: stars, ...(ms ? { t: ms } : {}), at: now.toISOString() };
     return { design: { ...design, scores } };
   });
   return getMonth(supabase, session, { day: input.today }, now);

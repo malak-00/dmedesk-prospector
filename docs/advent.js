@@ -31,6 +31,17 @@
   const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
   const active = () => Boolean(month && month.active);
   const door = (day) => (month && month.doors ? month.doors.find((d) => d.day === day) : null);
+  // The last door open today: doors 24 to 31 open early because of the Christmas break (worker/src/lib/advent.js).
+  const through = () => Math.max(month.today, Number(month.through) || 0);
+  const waitingDoors = () => month.doors.filter((x) => !x.locked && !x.opened);
+  // "Door 5 opens" / "Doors 24 to 27 open": what tomorrow brings.
+  function nextOpens() {
+    const next = month.doors.find((d) => d.locked);
+    if (!next) return "";
+    const on = next.opensOn || next.day;
+    const last = Math.max(...month.doors.filter((d) => d.locked && (d.opensOn || d.day) === on).map((d) => d.day));
+    return last > next.day ? `Doors ${next.day} to ${last} open` : `Door ${next.day} opens`;
+  }
   const todayDoor = () => (active() ? door(month.today) : null);
   const reduced = () => Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -179,7 +190,7 @@
     return ch && active() && month.doors.some((d) => d.key === "finale-christmas" && d.opened) ? ch : null;
   };
   const petOn = () => Boolean(petCharacter()) && readJson(PET_KEY, true) !== false;
-  const petsOut = () => active() && month.today >= 25; // the team's pets show on the tree and the photo wall from Christmas Day
+  const petsOut = () => active() && through() >= 25; // the team's pets show on the tree and the photo wall once door 25 is open
   let petTries = 0;
 
   const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -269,24 +280,25 @@
       ? A.wearing(me(), d.key, d.variant, month.design, 64)
       : `<span class="xm-card-gift" aria-hidden="true">${presentImg(month.today, "xm-card-present")}</span>`;
     const line = !d ? "" : d.opened
-      ? `Today's present: <strong>${esc(d.title)}</strong>.${month.today < 31 ? ` Door ${month.today + 1} opens tomorrow.` : ""}`
+      ? `Today's present: <strong>${esc(d.title)}</strong>.${nextOpens() ? ` ${nextOpens()} tomorrow.` : ""}`
       : `Door ${month.today} is ready, ${esc(String(p.name || "").split(" ")[0] || "you")}. There's a present with your name on it.`;
     return `<section class="today-card side-card xm-today-card"><header class="today-card-head"><h3>Advent calendar</h3></header>
       <div class="side-body"><div class="xm-card-row">${pic}<div class="xm-card-text"><div>${line}</div>
         <div class="xm-card-meta">${opened} of 31 opened${waiting > (d && !d.opened ? 1 : 0) ? ` · ${waiting} waiting for you` : ""}</div></div></div>
-        ${newCardsHtml()}
+        ${newCardsHtml()}${overtakenHtml()}
         <button type="button" class="btn ${d && !d.opened ? "btn-primary" : "btn-ghost"} btn-small" data-advent="open">${d && !d.opened ? "Open today's present" : "Open the calendar"}</button></div></section>`;
   }
 
   function nudge() {
     const d = todayDoor();
+    const early = month && month.today && through() > month.today ? through() : 0;
     const api = window.dmeBuddy && window.dmeBuddy.api;
     if (!d || d.opened || !api) return;
     const first = String(myPerson().name || "").split(" ")[0];
     api.say({
       key: `advent:${month.year}:${month.today}`, kind: "small", pose: "christmas",
       title: month.today === 1 ? "The advent calendar is here" : `Door ${month.today} is ready`,
-      text: month.today === 1 ? `A present a day until the end of December, all starring you${first ? `, ${first}` : ""}. Want to open the first one?` : `Today's present has your name on it${first ? `, ${first}` : ""}.`,
+      text: month.today === 1 ? `A present a day until the end of December, all starring you${first ? `, ${first}` : ""}. Want to open the first one?` : `Today's present has your name on it${first ? `, ${first}` : ""}.${early ? ` With the break coming, the doors up to ${early} are open early too.` : ""}`,
       choices: [{ label: "Open it", value: "open" }], onChoice: () => openWall(month.today),
     });
   }
@@ -484,7 +496,7 @@
       return `<button type="button" class="xm-box is-open${big}" data-day="${d.day}" aria-label="Door ${d.day}, opened: ${esc(d.title)}">
         <span class="xm-string"></span><span class="xm-reward">${rewardArt(d, BIG.has(d.day) ? 96 : 64)}</span><span class="xm-tag is-open">${d.day}</span>${d.kind === "special" ? '<span class="xm-se-ribbon">Special edition</span>' : ""}<span class="xm-box-title">${esc(d.kind === "special" ? "Your gingerbread" : d.title)}</span></button>`;
     }
-    return `<button type="button" class="xm-box is-wrapped${big}${d.locked ? " is-locked" : ""}${isToday ? " is-today" : ""}" data-day="${d.day}" aria-label="Door ${d.day}${d.locked ? `, opens on ${d.day} December` : ", ready to open"}">
+    return `<button type="button" class="xm-box is-wrapped${big}${d.locked ? " is-locked" : ""}${isToday ? " is-today" : ""}" data-day="${d.day}" aria-label="Door ${d.day}${d.locked ? `, opens on ${d.opensOn || d.day} December` : ", ready to open"}">
       <span class="xm-string"></span>${hangingImg(d.day)}<span class="xm-tag">${d.day}</span><span class="xm-sparks" aria-hidden="true"></span></button>`;
   }
 
@@ -516,8 +528,9 @@
     for (let i = 0; i < 31; i += 8) rows.push(month.doors.slice(i, i + 8));
     return `<div class="xm-wall"><div class="xm-lights-top" aria-hidden="true"></div>${rows.map((r, i) => `<div class="xm-row${i === rows.length - 1 ? " is-last" : ""}">${r.map(boxHtml).join("")}</div>`).join("")}</div>
       ${month.unavailable ? `<p class="xm-note">The calendar's table isn't set up yet, so doors can't be opened. An admin needs to run sql/058_advent_calendar.sql.</p>` : ""}
-      <div class="xm-foot">Missed a day? Its present waits for you; tomorrow's stays wrapped.</div>
+      <div class="xm-foot">${through() > month.today ? `The break is coming, so doors up to ${through()} are open early. Open them all by 31 December, when the calendar ends.` : "Missed a day? Its present waits for you; tomorrow's stays wrapped."}</div>
       ${month.doors.some((d) => d.opened) ? `<div class="xm-recap-cta"><button type="button" class="btn btn-ghost" data-adv="recap">✨ Your December so far</button></div>` : ""}
+      <div data-games>${gamesHtml()}</div>
       ${jumperLineHtml()}
       ${cocoaTableHtml()}
       ${receivedCardsHtml()}
@@ -557,7 +570,7 @@
     if (stopGame) { stopGame(); stopGame = null; }
     overlay.querySelector("[data-sub]").textContent = `December ${month.today} · a present a day, each one starring you`;
     overlay.querySelector("[data-stats]").innerHTML = statsHtml();
-    overlay.querySelector("[data-body]").innerHTML = todayBannerHtml() + newCardsHtml() + wallHtml();
+    overlay.querySelector("[data-body]").innerHTML = todayBannerHtml() + newCardsHtml() + `<div data-overtaken>${overtakenHtml()}</div>` + wallHtml();
     nextDoorTimer();
   }
 
@@ -578,10 +591,10 @@
         <div class="xm-today-text"><b>Door ${d.day} is ready for you</b><span>There's a present with your name on it.</span></div>
         <button type="button" class="btn btn-primary" data-open-today>Open it</button></div>`;
     }
-    const waiting = month.doors.filter((x) => !x.locked && !x.opened).length;
+    const left = waitingDoors(); const waiting = left.length; const next = left.find((x) => x.day > month.today) || left[0];
     return `<div class="xm-today"><span class="xm-today-art">${rewardArt(d, 54)}</span>
-      <div class="xm-today-text"><b>Today: ${esc(d.title)}</b><span>${month.today < 31 ? `Door ${month.today + 1} opens in <span data-next-in>a few hours</span>.` : "That was the last door. Happy New Year!"}${waiting ? ` You also have ${waiting} earlier present${waiting === 1 ? "" : "s"} to catch up on.` : ""}</span></div>
-      <button type="button" class="btn btn-ghost" data-day-open="${d.day}">See it again</button></div>`;
+      <div class="xm-today-text"><b>Today: ${esc(d.title)}</b><span>${nextOpens() ? `${nextOpens()} in <span data-next-in>a few hours</span>.` : waiting ? "Every door is open now." : month.today < 31 ? "That was the last door. Merry Christmas!" : "That was the last door. Happy New Year!"}${waiting ? ` You have ${waiting} more present${waiting === 1 ? "" : "s"} to open.` : ""}</span></div>
+      ${next ? `<button type="button" class="btn btn-primary" data-open-next="${next.day}">Open door ${next.day}</button>` : `<button type="button" class="btn btn-ghost" data-day-open="${d.day}">See it again</button>`}</div>`;
   }
   function nextDoorTimer() {
     const tick = () => {
@@ -595,10 +608,28 @@
     tick();
   }
 
+  // Teammates may have played since this page loaded: fetch the month again (at most once a minute) and redraw the boards.
+  let boardsAt = 0;
+  function refreshBoards() {
+    if (Date.now() - boardsAt < 60000) return;
+    boardsAt = Date.now();
+    apiGet("buddy/advent", { day: localDay() }).then((data) => {
+      if (busy || !data || !data.active) return; // a present is being opened: it brings its own fresh month
+      take(data);
+      redrawBoards();
+    }).catch(() => {});
+  }
+  function redrawBoards() {
+    if (!overlay) return;
+    const games = overlay.querySelector("[data-games]"); if (games) games.innerHTML = gamesHtml();
+    const over = overlay.querySelector("[data-overtaken]"); if (over) over.innerHTML = overtakenHtml();
+  }
+
   async function openWall(day) {
     if (!active()) return;
     frame();
     showWall();
+    refreshBoards();
     if (day) {
       const d = door(day);
       if (d && !d.locked && !d.opened) await unwrap(day);
@@ -652,9 +683,9 @@
 
   function showDoor(d, fresh) {
     if (!overlay || !d) return;
-    currentDay = d.day;
+    currentDay = d.day || -1; // -1: a game played without its door
     if (stopGame) { stopGame(); stopGame = null; }
-    overlay.querySelector("[data-sub]").textContent = `Door ${d.day} · ${KIND_LABEL[d.kind] || "A present"}`;
+    overlay.querySelector("[data-sub]").textContent = `${d.day ? `Door ${d.day}` : "Team games"} · ${KIND_LABEL[d.kind] || "A present"}`;
     overlay.querySelector("[data-stats]").innerHTML = statsHtml();
     const opened = month.doors.filter((x) => x.opened).map((x) => x.day);
     const at = opened.indexOf(d.day);
@@ -662,7 +693,7 @@
     const body = overlay.querySelector("[data-body]");
     body.innerHTML = `<div class="xm-door"><div class="xm-door-nav">
         <button type="button" class="xm-pill" data-adv="wall">← All presents</button>
-        <span class="xm-door-step">${prev ? `<button type="button" class="xm-pill is-round" data-day-open="${prev}" aria-label="Door ${prev}">‹</button>` : ""}<span>Door ${d.day}</span>${next ? `<button type="button" class="xm-pill is-round" data-day-open="${next}" aria-label="Door ${next}">›</button>` : ""}</span></div>
+        <span class="xm-door-step">${prev ? `<button type="button" class="xm-pill is-round" data-day-open="${prev}" aria-label="Door ${prev}">‹</button>` : ""}<span>${d.day ? `Door ${d.day}` : "Team games"}</span>${next ? `<button type="button" class="xm-pill is-round" data-day-open="${next}" aria-label="Door ${next}">›</button>` : ""}</span></div>
       <div class="xm-door-card is-${esc(d.kind)}"><span class="xm-kind">${esc(KIND_LABEL[d.kind] || "A present")}</span>
       <h3 class="xm-door-title">${esc(d.title)}</h3><div class="xm-door-stage" data-stage></div></div></div>`;
     const stage = body.querySelector("[data-stage]");
@@ -704,7 +735,7 @@
     game(stage, d) {
       const blurb = { catch: "Steer your stocking under the falling presents: 20 points in 30 seconds. Gold stars are worth 3, ice freezes you.", snowball: "Caro is hiding all over the snowy hill. Hit her 10 times in 35 seconds, and leave the snowmen alone.", tree: "Hang 10 ornaments on the tree and you go on top as the star.", findme: "Find your own face in a growing snowy crowd, 5 times in a minute.", teammatch: "Match the pairs of team pictures in as few moves as you can.", slide: "Put your festive picture back together. Hold Peek to see it whole." }[d.key] || "";
       const best = readJson(`dmeAdventBest:${d.key}`, 0);
-      stage.innerHTML = `<div class="xm-look-big">${A.wearing(me(), month.worn || "", month.wornVariant, month.design, 120)}</div><p class="xm-muted">${esc(blurb)}</p>
+      stage.innerHTML = `<div class="xm-look-big">${A.wearing(me(), month.worn || "", month.wornVariant, month.design, 120)}</div><p class="xm-muted">${esc(blurb)}</p>${toBeatHtml(d.key)}
         <div class="xm-actions"><button type="button" class="btn btn-primary" data-play="${esc(d.key)}">Play</button></div>${best ? `<div class="xm-muted">Your best: ${"★".repeat(best)}</div>` : ""}
         <div data-board>${teamBoardHtml(d.key)}</div>`;
     },
@@ -813,20 +844,119 @@
       }).join("")}</div></div>`;
   }
 
-  // The team's game stars for one game: everyone's best (kept on the server once they finish a round), most stars
-  // first and, on a tie, whoever got there first. Shown on the game's intro and its result screen.
-  function teamBoardHtml(key) {
+  // The games, for the boards. Decorating the tree always gives three stars, so it has no race and no champion's points.
+  const GAMES_LIST = [["catch", "Catch the presents"], ["snowball", "Snowball fight with Caro"], ["findme", "Find yourself in the snow"],
+    ["teammatch", "Team memory match"], ["slide", "Your festive puzzle"], ["tree", "Decorate the tree"]];
+  const RACES = GAMES_LIST.filter(([k]) => k !== "tree");
+  const gameTitle = (key) => (GAMES_LIST.find(([k]) => k === key) || [])[1] || "the game";
+  const firstName = (p) => String((p && p.name) || "").split(" ")[0];
+  const NO_TIME = 1e9; // a best from before times were kept: behind anyone with a time
+  const timeText = (ms) => (ms < 60000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60000)}m ${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}s`);
+
+  // Everyone's best at one game (kept on the server once they finish a round): most stars first, then the fastest
+  // time, then whoever got there first.
+  function gameRows(key) {
     const mine = myPerson();
-    const rows = teamPeople().map((p) => {
+    return teamPeople().map((p) => {
       const sc = p.userId === mine.userId ? (month.design && month.design.scores && month.design.scores[key]) || (wornFor(p.userId)?.design?.scores?.[key])
         : wornFor(p.userId)?.design?.scores?.[key];
-      return sc && Number(sc.s) > 0 ? { p, s: Math.min(3, Number(sc.s)), at: String(sc.at || ""), me: p.userId === mine.userId } : null;
-    }).filter(Boolean).sort((a, b) => b.s - a.s || a.at.localeCompare(b.at)).slice(0, 5);
-    if (!rows.length) return `<div class="xm-board"><div class="xm-board-title">Team stars</div><p class="xm-muted">No one has played yet. Be the first on the board!</p></div>`;
-    const medal = ["#f6c945", "#c9d1da", "#d99a5b"];
-    return `<div class="xm-board"><div class="xm-board-title">Team stars</div><ol>${rows.map((r, i) => `<li class="${r.me ? "is-me" : ""}">
-      <span class="xm-board-n" style="${i < 3 ? `background:${medal[i]}` : ""}">${i + 1}</span>${window.dmeAvatars ? window.dmeAvatars.html(r.p, 26) : ""}
-      <span class="xm-board-name">${esc(String(r.p.name || "").split(" ")[0])}${r.me ? " (you)" : ""}</span><span class="xm-board-stars">${"★".repeat(r.s)}<i>${"★".repeat(3 - r.s)}</i></span></li>`).join("")}</ol></div>`;
+      return sc && Number(sc.s) > 0 ? { p, s: Math.min(3, Number(sc.s)), t: Number(sc.t) || NO_TIME, at: String(sc.at || ""), me: p.userId === mine.userId } : null;
+    }).filter(Boolean).sort((a, b) => b.s - a.s || a.t - b.t || a.at.localeCompare(b.at));
+  }
+  const MEDALS = ["#f6c945", "#c9d1da", "#d99a5b"];
+  const boardPlace = (i) => `<span class="xm-board-n" style="${i < 3 ? `background:${MEDALS[i]}` : ""}">${i + 1}</span>`;
+  const boardName = (r) => `${window.dmeAvatars ? window.dmeAvatars.html(r.p, 26) : ""}<span class="xm-board-name">${esc(firstName(r.p))}${r.me ? " (you)" : ""}</span>`;
+
+  // One game's board, on its intro and its result screen: the top five, and you if you're further down.
+  function teamBoardHtml(key) {
+    const all = gameRows(key).map((r, i) => ({ ...r, i }));
+    if (!all.length) return `<div class="xm-board"><div class="xm-board-title">Team stars</div><p class="xm-muted">No one has played yet. Be the first on the board!</p></div>`;
+    const race = key !== "tree";
+    const rows = all.filter((r) => r.i < 5 || r.me);
+    return `<div class="xm-board"><div class="xm-board-title">Team stars</div><ol>${rows.map((r) => `<li class="${r.me ? "is-me" : ""}">
+      ${boardPlace(r.i)}${boardName(r)}${race ? `<span class="xm-board-time">${r.t < NO_TIME ? timeText(r.t) : "no time yet"}</span>` : ""}<span class="xm-board-stars">${"★".repeat(r.s)}<i>${"★".repeat(3 - r.s)}</i></span></li>`).join("")}</ol>
+      ${race ? '<p class="xm-board-note">Same stars? The fastest time wins.</p>' : ""}</div>`;
+  }
+
+  // Before a round: who to beat and by how much.
+  function toBeatHtml(key) {
+    const first = key === "tree" ? null : gameRows(key)[0];
+    if (!first) return "";
+    const time = first.t < NO_TIME ? ` in <b>${timeText(first.t)}</b>` : "";
+    return `<p class="xm-beat">${first.me ? `You're in first place with ${"★".repeat(first.s)}${time}.${time ? " Can you go faster?" : " Play again to put a time on it."}`
+      : `To beat: ${esc(firstName(first.p))}, ${"★".repeat(first.s)}${time}`}</p>`;
+  }
+  // After a round: how it compares with the best of everyone else.
+  function gapHtml(key, stars, ms) {
+    const rival = key === "tree" ? null : gameRows(key).find((r) => !r.me);
+    if (!rival || !stars) return "";
+    const who = esc(firstName(rival.p)); const timed = ms && rival.t < NO_TIME;
+    let line;
+    if (stars > rival.s) line = `More stars than ${who}, the next best on the team.`;
+    else if (stars < rival.s) line = `${who} leads with ${"★".repeat(rival.s)}${rival.t < NO_TIME ? ` in ${timeText(rival.t)}` : ""}.`;
+    else if (!timed) line = ms ? `Level with ${who} on stars, and your time puts you ahead.` : "";
+    else if (ms < rival.t) line = `${timeText(rival.t - ms)} faster than ${who}!`;
+    else if (ms > rival.t) line = `${who} is ${timeText(ms - rival.t)} ahead.`;
+    else line = `Exactly the same time as ${who}!`;
+    return line ? `<p class="xm-beat">${line}</p>` : "";
+  }
+
+  // The champions: 3 points for first in a game, 2 for second, 1 for third. Level on points: more first places wins.
+  function champions() {
+    const byId = new Map();
+    for (const [key] of RACES) {
+      gameRows(key).slice(0, 3).forEach((r, i) => {
+        const c = byId.get(r.p.userId) || { p: r.p, me: r.me, points: 0, golds: 0 };
+        c.points += 3 - i; if (!i) c.golds += 1;
+        byId.set(r.p.userId, c);
+      });
+    }
+    return [...byId.values()].sort((a, b) => b.points - a.points || b.golds - a.golds || String(a.p.name).localeCompare(String(b.p.name)));
+  }
+  const gameDoor = (key) => month.doors.find((d) => d.key === key && d.opened) || (month.gamesOpen ? { day: 0, key, kind: "game", title: gameTitle(key) } : null);
+  function openGame(key) { const d = gameDoor(key); if (d) showDoor(d, false); }
+
+  // On the calendar page: the champions board and every game with its leader.
+  function gamesHtml() {
+    const champs = champions(); const top = champs[0];
+    const isTop = (c) => c.points === top.points && c.golds === top.golds;
+    const board = champs.length ? `<div class="xm-board is-champs"><div class="xm-board-title">Games champions</div><ol>${champs.map((c, i) => ({ ...c, i })).filter((c) => c.i < 5 || c.me).map((c) => `<li class="${c.me ? "is-me" : ""}">
+        ${boardPlace(c.i)}${boardName(c)}${isTop(c) ? '<span class="xm-board-crown" title="Champion">👑</span>' : ""}<span class="xm-board-time">${c.golds ? `${c.golds} first place${c.golds === 1 ? "" : "s"}` : ""}</span><span class="xm-board-pts">${c.points} pt${c.points === 1 ? "" : "s"}</span></li>`).join("")}</ol>
+        <p class="xm-board-note">3 points for first in a game, 2 for second, 1 for third.</p></div>`
+      : `<div class="xm-board is-champs"><div class="xm-board-title">Games champions</div><p class="xm-muted">No scores yet. Play a game to get on the board.</p></div>`;
+    const tiles = GAMES_LIST.map(([key, title]) => {
+      const lead = key === "tree" ? null : gameRows(key)[0]; const can = gameDoor(key);
+      const sub = lead ? `👑 ${esc(lead.me ? "You" : firstName(lead.p))}${lead.t < NO_TIME ? ` · ${timeText(lead.t)}` : ""}` : key === "tree" ? "Just for fun" : "No one yet";
+      return `<button type="button" class="xm-gtile" data-game-open="${key}" ${can ? "" : "disabled"}><span class="xm-gtile-art">${rewardArt({ key, kind: "game" }, 44)}</span>
+        <span class="xm-gtile-text"><b>${esc(title)}</b><span>${sub}</span></span><span class="xm-gtile-go">${can ? "Play" : "🔒"}</span></button>`;
+    }).join("");
+    const note = month.gamesOpen ? "open to everyone" : month.gamesFrom ? `open to everyone from ${month.gamesFrom} December` : "";
+    return `<div class="xm-extra-title">Team games <span>${note}</span></div><div class="xm-games">${board}<div class="xm-gtiles">${tiles}</div></div>`;
+  }
+
+  // Told when a teammate takes your first place. This browser remembers which games you led; the message stays on Today
+  // and the calendar until you play that game again or close it.
+  function lostFirsts() {
+    if (!active()) return [];
+    const k = `dmeAdventLead:${month.year}:${(me() || {}).username || ""}`;
+    const was = readJson(k, {}); const now = { ...was }; const lost = [];
+    for (const [key] of RACES) {
+      const first = gameRows(key)[0];
+      if (!first) continue; // the team isn't loaded yet, or nobody has played
+      if (first.me) now[key] = "lead";
+      else if (was[key]) { now[key] = "lost"; lost.push({ key, by: first }); }
+    }
+    if (JSON.stringify(now) !== JSON.stringify(was)) writeJson(k, now);
+    return lost;
+  }
+  function clearLost(key) {
+    const k = `dmeAdventLead:${month.year}:${(me() || {}).username || ""}`;
+    const was = readJson(k, {});
+    if (was[key] === "lost") { delete was[key]; writeJson(k, was); }
+  }
+  function overtakenHtml() {
+    return lostFirsts().map(({ key, by }) => `<div class="xm-newcards xm-overtaken"><img src="${ART}${REWARD[key]}.webp" alt=""><span><b>${esc(firstName(by.p))}</b> took your first place in ${esc(gameTitle(key))}${by.t < NO_TIME ? ` with ${"★".repeat(by.s)} in ${timeText(by.t)}` : ""}</span>
+      ${gameDoor(key) ? `<button type="button" class="btn btn-primary btn-small" data-lost-play="${key}">Play again</button>` : ""}<button type="button" class="link-btn" data-lost-ok="${key}" aria-label="Close this message">Close</button></div>`).join("");
   }
 
   // The team's cocoa table: every mug a teammate has shared, with their picture. Shown on the calendar page for
@@ -1388,23 +1518,28 @@
   function playGame(key, stage) {
     const games = G();
     if (!games) return;
+    clearLost(key);
     const ctx = { me: myPerson(), team: teamPeople(), worn: month.worn, variant: month.wornVariant, design: month.design };
     stopGame = games.play(key, stage, ctx, (result) => {
       stopGame = null;
       if (!stage.isConnected) return;
       const stars = Math.max(0, Math.min(3, Number(result.stars) || 0));
       const best = readJson(`dmeAdventBest:${key}`, 0);
+      const ms = key === "tree" ? 0 : Math.round(Number(result.ms) || 0);
+      const had = (month.design && month.design.scores && month.design.scores[key]) || {};
+      const hadS = Number(had.s) || 0; const hadT = Number(had.t) || 0;
+      const faster = Boolean(ms) && stars > 0 && stars === hadS && (!hadT || ms < hadT);
       if (stars > best) writeJson(`dmeAdventBest:${key}`, stars);
       stage.innerHTML = `<div class="bg-result xm-g-result ${result.won ? "is-won" : ""}"><div class="xm-g-stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? "is-on" : ""}" style="animation-delay:${n * 180}ms">★</span>`).join("")}</div>
         <div class="bg-result-title">${result.won ? (stars === 3 ? "Perfect!" : "Nice one!") : "So close!"}</div><div class="bg-result-label">${esc(result.label || "")}</div>
-        ${stars > best && best ? '<div class="xm-g-best">New best!</div>' : best ? `<div class="xm-muted">Your best: ${"★".repeat(Math.max(best, stars))}</div>` : ""}
+        ${ms ? `<div class="xm-g-time-done">${timeText(ms)}</div>` : ""}${gapHtml(key, stars, ms)}
+        ${(stars > best && best) || (faster && hadT) ? '<div class="xm-g-best">New best!</div>' : best ? `<div class="xm-muted">Your best: ${"★".repeat(Math.max(best, stars))}${hadT && hadS >= stars ? ` in ${timeText(hadT)}` : ""}</div>` : ""}
         <div class="bg-result-actions"><button type="button" class="btn btn-primary" data-play="${esc(key)}">Play again</button><button type="button" class="btn btn-ghost" data-adv="wall">Back to the calendar</button></div>
         <div data-board>${teamBoardHtml(key)}</div></div>`;
       if (result.won && window.dmeBuddy && window.dmeBuddy.api) window.dmeBuddy.api.confetti(stage);
       // Put the stars on the team board. The server keeps only the best; quietly skip it if that isn't live yet.
-      const had = Number(month.design?.scores?.[key]?.s) || 0;
-      if (stars > had) {
-        apiPost("buddy/advent/score", { key, stars, today: localDay() }).then((data) => {
+      if (stars > hadS || faster) {
+        apiPost("buddy/advent/score", { key, stars, ...(ms ? { ms } : {}), today: localDay() }).then((data) => {
           take(data);
           const board = stage.isConnected && stage.querySelector("[data-board]");
           if (board) board.innerHTML = teamBoardHtml(key);
@@ -1426,6 +1561,10 @@
     const dl = e.target.closest("[data-download]");
     if (dl) { downloadScene(dl.dataset.download, dl.closest("[data-download-root]") || overlay.querySelector("[data-stage]")); return; }
     if (e.target.closest("[data-open-today]")) { unwrap(month.today); return; }
+    const on = e.target.closest("[data-open-next]");
+    if (on) { unwrap(Number(on.dataset.openNext)); return; }
+    const go = e.target.closest("[data-game-open]");
+    if (go) { openGame(go.dataset.gameOpen); return; }
     const jump = e.target.closest("[data-day-open]");
     if (jump) { showDoor(door(Number(jump.dataset.dayOpen)), false); return; }
     const oc = e.target.closest("[data-open-card]");
@@ -1455,7 +1594,7 @@
     if (box) {
       const d = door(Number(box.dataset.day));
       if (!d) return;
-      if (d.locked) { showToast(`Door ${d.day} opens on ${d.day} December`); return; }
+      if (d.locked) { showToast(`Door ${d.day} opens on ${d.opensOn || d.day} December`); return; }
       if (d.opened) showDoor(d, false); else unwrap(d.day);
       return;
     }
@@ -1557,6 +1696,10 @@
   // The Today card's button (Today redraws itself, so listen at the document).
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-open-new-card]")) { const list = newCards(); if (list.length) showCard(list[list.length - 1]); return; }
+    const lp = e.target.closest("[data-lost-play]");
+    if (lp) { const key = lp.dataset.lostPlay; clearLost(key); if (!overlay) openWall(0); openGame(key); window.dmeToday?.rerender?.(); return; }
+    const lo = e.target.closest("[data-lost-ok]");
+    if (lo) { clearLost(lo.dataset.lostOk); redrawBoards(); window.dmeToday?.rerender?.(); return; }
     if (e.target.closest('[data-advent="open"]')) { const d = todayDoor(); openWall(d && !d.opened ? d.day : 0); }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && overlay) { e.stopPropagation(); closeWall(); } }, true);
