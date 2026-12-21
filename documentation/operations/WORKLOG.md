@@ -1,5 +1,28 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (not deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** "12 callbacks are overdue, See who" opened the whole team. It should show who. Also check whether the 2026-12-17 count fix worked.
+
+**Actions Completed.**
+
+- `docs/insights.js` (v19), `docs/style.css` (v126): "See who" lists only the people with overdue callbacks, or only those who did nothing in the app this week, worst first. Each has View leads and, for a super admin, Write note with the words ready to change. The names come from the same numbers as the count; callbacks on accounts outside the team list are mentioned under it.
+- A note being written is no longer wiped when numbers finish loading.
+
+**Count timeouts.** Read from the event log. Since the fix: 2 in 52 searches (2026-12-17 to 21). On 2026-12-17: 27 in 76. No further change needed.
+
+**Found, not fixed.** The duplicates list in To review (`identity_review_queue`) takes 7 to 9 s against an 8 s limit, for 1 row: 28 timeouts since 2026-12-01. Opening it also asks a second time only to learn there is no next page. Not caused by the rebuild.
+
+**Checks.** Worker tests 500 OK, page run in jsdom: no errors. Local preview (invented people) clicked through, light and dark, 320 to 1920 px. No note was really sent.
+
+**Database / System Result.** None. Read-only queries of the event log and the review list.
+
+**Safety Status.** No API, schema, claim or ownership change.
+
+**Still to do.** Approval to publish. The advent changes in the same folder belong to another session.
+
 ## 2026-12-21 — Insights and Admin rebuilt with far less on them (live)
 
 **Author.** Caro (with Claude).

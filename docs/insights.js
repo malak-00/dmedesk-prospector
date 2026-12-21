@@ -42,8 +42,9 @@
   let loadToken = 0;
 
   // What is chosen on the page. Not remembered.
-  const view = { chart: "calls", by: "week", segment: "specialties", step: "won", map: false, allSegments: false, why: "objections" };
+  const view = { chart: "calls", by: "week", segment: "specialties", step: "won", map: false, allSegments: false, why: "objections", only: "" }; // only: "overdue" or "away" lists just those people on Team
   const openRows = new Set(); // people whose row is open, and other folds, so a refresh does not close them
+  const drafts = new Map(); // notes being written, so numbers arriving meanwhile do not wipe them
 
   const num = (n) => Number(n || 0).toLocaleString();
   const esc = (s) => escapeHtml(String(s ?? ""));
@@ -160,14 +161,14 @@
     const away = Math.max(0, d.team.total - d.team.active7);
     const old = `claimed over ${d.pipeline.staleDays} days ago and never called`;
     const list = [
-      [d.pipeline.overdueCallbacks, "callback is overdue", "callbacks are overdue", "See who", "insights", "team"],
+      [d.pipeline.overdueCallbacks, "callback is overdue", "callbacks are overdue", "See who", "", "overdue"],
       [d.pipeline.neverContacted, `lead was ${old}`, `leads were ${old}`, "Open old leads", "admin", "stale"],
       [review, "item is waiting for your decision", "items are waiting for your decision", "Review", "admin", "queues"],
-      [away, "person did nothing in the app this week", "people did nothing in the app this week", "See who", "insights", "team"],
+      [away, "person did nothing in the app this week", "people did nothing in the app this week", "See who", "", "away"],
       [healthCount(), "app problem needs a look", "app problems need a look", "Open app health", "admin", "health"],
     ].filter(([n]) => n > 0).slice(0, 3);
     if (!list.length) return `<p class="ins-note ins-allgood">Nothing needs you right now.</p>`;
-    return `<ul class="do-next">${list.map(([n, one, many, label, page, section]) => `<li><b>${num(n)}</b><span>${n === 1 ? one : many}</span><button type="button" class="link-btn" data-goto="${page}" data-section="${section}">${label}</button></li>`).join("")}</ul>`;
+    return `<ul class="do-next">${list.map(([n, one, many, label, page, section]) => `<li><b>${num(n)}</b><span>${n === 1 ? one : many}</span><button type="button" class="link-btn" ${page ? `data-goto="${page}" data-section="${section}"` : `data-ins-only="${section}"`}>${label}</button></li>`).join("")}</ul>`;
   }
 
   function columns(d) {
@@ -250,14 +251,50 @@
       </div>`, `<span class="card-aside">${num(d.team.active7)} of ${num(d.team.total)} active this week</span>`);
   }
 
+  // Where a note is written: the words can be changed first. The key names the draft.
+  const noteBox = (key, name, text) => `<textarea rows="3" maxlength="500" data-draft="${esc(key)}" aria-label="Note to ${esc(name)}">${esc(drafts.get(key) ?? text)}</textarea>
+        <div class="ins-nudge-actions"><button type="button" class="btn btn-primary btn-small" data-ins="nudge">Send</button><span class="ins-nudge-status" aria-live="polite"></span></div>`;
+
+  // Only the people "Do next" counted, from the same numbers, worst first, each with what to do about it.
+  const BEHIND = {
+    overdue: {
+      title: "Overdue callbacks", none: "No callbacks are overdue.",
+      who: (d) => d.adoption.people.filter((p) => p.overdue > 0).sort((a, b) => b.overdue - a.overdue),
+      about: (p) => `${some(p.overdue, "overdue callback")}, last active ${ago(p.lastActive)}`,
+      note: (p, first) => `Hi ${first}, you have ${some(p.overdue, "callback")} past due. ${p.overdue === 1 ? "It's" : "They're"} waiting on your Today page whenever you're ready.`,
+      // Leads can still belong to an account that is not on the team list.
+      rest: (d, people) => { const n = d.pipeline.overdueCallbacks - sum(people.map((p) => p.overdue)); return n > 0 ? `${num(n)} more belong${n === 1 ? "s" : ""} to accounts that aren't on the team list.` : ""; },
+    },
+    away: {
+      title: "Nothing done in the app this week", none: "Everyone was active this week.",
+      who: (d) => d.adoption.people.filter((p) => (Date.parse(p.lastActive) || 0) < Date.parse(d.generatedAt) - 7 * DAY).sort((a, b) => (Date.parse(a.lastActive) || 0) - (Date.parse(b.lastActive) || 0)),
+      about: (p) => `${p.lastActive ? `Last active ${ago(p.lastActive)}` : "Not started"}, ${some(p.openLeads, "open lead")}`,
+      note: (p, first) => `Hi ${first}, we haven't seen you in the app this week. Anything getting in the way? Reply here and we'll help.`,
+      rest: () => "",
+    },
+  };
+  function behindCard(d) {
+    const kind = BEHIND[view.only];
+    const people = kind.who(d);
+    const rest = kind.rest(d, people);
+    return card(kind.title, `${people.length ? `<ul class="behind">${people.map((p) => {
+      const key = `${view.only}-${p.id}`;
+      const open = openRows.has(key);
+      const last = (d.nudges || []).find((n) => n.userId === p.id && n.lastNoteAt);
+      return `<li data-note-to="${esc(p.id)}">
+        <span class="rep-who">${window.dmeAvatars ? window.dmeAvatars.html(p.name, 30) : ""}<span>${esc(p.name)}<small>${esc(kind.about(p))}${last ? `, last note ${esc(ago(last.lastNoteAt))}` : ""}</small></span></span>
+        <span class="behind-do"><button type="button" class="link-btn" data-admin-view-leads data-user-id="${esc(p.id)}" data-display-name="${esc(p.name)}">View leads</button>${isSuper ? `<button type="button" class="link-btn" data-ins-note="${esc(key)}" aria-expanded="${open}">Write note</button>` : ""}</span>
+        ${isSuper ? `<div class="behind-note"${open ? "" : " hidden"}>${noteBox(key, p.name, kind.note(p, p.name.split(" ")[0]))}</div>` : ""}</li>`;
+    }).join("")}</ul>` : empty(kind.none)}${rest ? `<p class="ins-note">${rest}</p>` : ""}`, `<button type="button" class="link-btn" data-ins-only="">Show everyone</button>`);
+  }
+
   function nudgeCard(list) {
     if (!isSuper || !list.length) return "";
     return card(`Send a note ${tip("The avatar shows them the note within a minute if they are signed in, or the next time they open the app. Change the words before you send it.", "notes")}`, `
-      <ul class="ins-nudges">${list.map((n, i) => `
-      <li data-nudge="${i}"><details data-fold="note-${esc(n.userId)}-${esc(n.reason)}"${openRows.has(`note-${n.userId}-${n.reason}`) ? " open" : ""}>
+      <ul class="ins-nudges">${list.map((n) => `
+      <li data-note-to="${esc(n.userId)}"><details data-fold="note-${esc(n.userId)}-${esc(n.reason)}"${openRows.has(`note-${n.userId}-${n.reason}`) ? " open" : ""}>
         <summary><span class="rep-who">${window.dmeAvatars ? window.dmeAvatars.html(n.name, 30) : ""}<span>${esc(n.name)}<small>${esc(n.reason)}${n.lastNoteAt ? `, last note ${esc(ago(n.lastNoteAt))}` : ""}</small></span></span><span class="link-btn">Write note</span></summary>
-        <textarea rows="3" maxlength="500" aria-label="Note to ${esc(n.name)}">${esc(n.text)}</textarea>
-        <div class="ins-nudge-actions"><button type="button" class="btn btn-primary btn-small" data-ins="nudge" data-i="${i}">Send</button><span class="ins-nudge-status" aria-live="polite"></span></div>
+        ${noteBox(`note-${n.userId}-${n.reason}`, n.name, n.text)}
       </details></li>`).join("")}</ul>`);
   }
 
@@ -300,7 +337,7 @@
       <div class="fold-row">${fold("heat", "See the whole week", heatmap(d.callAt))}${phone}</div>`, `<span class="card-aside">Last ${num(d.days)} days</span>`);
   }
 
-  const teamTab = (d) => `${repsCard(d)}${nudgeCard(d.nudges || [])}${callingCard(d)}`;
+  const teamTab = (d) => (view.only ? behindCard(d) : `${repsCard(d)}${nudgeCard(d.nudges || [])}${callingCard(d)}`);
 
   /* ---------- Leads ---------- */
 
@@ -552,7 +589,10 @@
     }
     const d = data;
     const max = iso(Date.now());
-    const time = tab === "leads"
+    const typing = document.activeElement && panel.contains(document.activeElement) ? document.activeElement : null;
+    const caret = typing && typing.dataset.draft ? [typing.dataset.draft, typing.selectionStart, typing.selectionEnd] : null;
+    // Who is behind is as of now, so there is no time to choose.
+    const time = tab === "team" && view.only ? "" : tab === "leads"
       ? picker("funnel-days", "Claimed", FUNNEL_RANGES, funnelDays)
       : `${picker("period", "Show", PERIODS, period)}${period === "custom" ? `<span class="inline-field"><input type="date" data-ins="from" value="${from}" max="${max}" aria-label="From"><span>to</span><input type="date" data-ins="to" value="${to}" max="${max}" aria-label="To"></span>` : ""}`;
     panel.innerHTML = `
@@ -563,6 +603,8 @@
         ${problemBanner(d.problems)}
         ${{ summary: summaryTab, team: teamTab, leads: leadsTab }[tab](d)}
       </div>`;
+    const box = caret && [...panel.querySelectorAll("[data-draft]")].find((t) => t.dataset.draft === caret[0]);
+    if (box) { box.focus(); box.setSelectionRange(caret[1], caret[2]); }
   }
 
   /* ---------- loading ---------- */
@@ -640,6 +682,7 @@
     const known = OLD_TABS[key] || key;
     if (!TABS.some(([k]) => k === known)) return;
     tab = known;
+    view.only = "";
     remember(KEYS.tab, tab);
     if (data) render();
   }
@@ -671,6 +714,21 @@
       openTab(tabBtn.dataset.insTab);
       panel.querySelector(`[data-ins-tab="${tab}"]`)?.focus();
     }
+    const only = e.target.closest("[data-ins-only]");
+    if (only) {
+      openTab("team");
+      view.only = only.dataset.insOnly;
+      render();
+      window.scrollTo({ top: 0 });
+      panel.querySelector(view.only ? '[data-ins-only=""]' : '[data-ins-tab="team"]')?.focus({ preventScroll: true });
+    }
+    const write = e.target.closest("[data-ins-note]");
+    if (write) {
+      const box = write.closest("li").querySelector(".behind-note");
+      box.hidden = !box.hidden;
+      write.setAttribute("aria-expanded", String(!box.hidden));
+      if (box.hidden) openRows.delete(write.dataset.insNote); else { openRows.add(write.dataset.insNote); box.querySelector("textarea").focus(); }
+    }
     const leads = e.target.closest("[data-admin-view-leads]");
     if (leads) openAdminUserLeads(leads.dataset.userId, leads.dataset.displayName);
   });
@@ -681,18 +739,22 @@
     if (e.target.open) openRows.add(key); else openRows.delete(key);
   }, true);
 
+  document.addEventListener("input", (e) => {
+    if (e.target.dataset && e.target.dataset.draft) drafts.set(e.target.dataset.draft, e.target.value);
+  });
+
   async function sendNudge(btn) {
-    const nudge = data?.nudges?.[Number(btn.dataset.i)];
-    const row = btn.closest("[data-nudge]");
+    const row = btn.closest("[data-note-to]");
+    const userId = row.dataset.noteTo;
     const status = row.querySelector(".ins-nudge-status");
     const body = row.querySelector("textarea").value.trim();
-    if (!nudge || !body) { status.textContent = "Write the note first."; return; }
+    if (!body) { status.textContent = "Write the note first."; return; }
     btn.disabled = true;
     status.textContent = "Sending\u2026";
     try {
-      await apiPost("admin/insights/nudge", { userId: nudge.userId, body });
+      await apiPost("admin/insights/nudge", { userId, body });
       status.textContent = "Sent. The avatar will show it within a minute.";
-      nudge.lastNoteAt = new Date().toISOString();
+      (data?.nudges || []).filter((n) => n.userId === userId).forEach((n) => { n.lastNoteAt = new Date().toISOString(); });
     } catch (err) {
       status.textContent = err.message;
       btn.disabled = false;
@@ -756,6 +818,8 @@
     funnelAlt = null;
     error = "";
     openRows.clear();
+    drafts.clear();
+    view.only = "";
     setAccess({ admin: false, superAdmin: false });
     if (panel) panel.innerHTML = "";
   };
