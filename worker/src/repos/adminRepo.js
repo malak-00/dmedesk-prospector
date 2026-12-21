@@ -28,7 +28,9 @@ const FETCH_ALL_PAGE_SIZE = 1000;
 const FETCH_ALL_MAX_PAGES = 200; // safety net (200k+ rows even at a pessimistic 1k/page cap), not an expected ceiling
 
 // byId: also order by the table's id, so paging never skips or repeats a row (not for views, which have no id).
-async function fetchAllRows(queryFactory, errorContext, byId = false) {
+// endBelow: a page with fewer rows than this is the last one. Keep it well under any row cap the server may have
+// (the project's is 1,000), or a capped page would pass for the end of the list.
+async function fetchAllRows(queryFactory, errorContext, byId = false, endBelow = 1) {
   const rows = [];
   let offset = 0;
   for (let page = 0; page < FETCH_ALL_MAX_PAGES; page++) {
@@ -37,7 +39,7 @@ async function fetchAllRows(queryFactory, errorContext, byId = false) {
     if (error) throw httpError(500, `Failed to load ${errorContext}: ` + error.message);
     const batch = data || [];
     rows.push(...batch);
-    if (batch.length === 0) break;
+    if (batch.length < endBelow) break;
     offset += batch.length;
     // When the query asked for { count: "exact" } the total is known, so the last page ends the loop. Without it the
     // loop needed one more, empty, request to find the end: one wasted subrequest per table, and a Worker request
@@ -351,10 +353,16 @@ const QUEUE_COLUMNS = "tier, matched_keys, left_npi, left_name, left_group_id, r
 // still works on a database that has 009 but not 010 yet.
 const QUEUE_REQUEST_COLUMNS = ", source, requested_by, requested_npi, request_snapshot";
 
+// Every read of this view compares all active leads again, seconds of work, so a short page ends the list instead of
+// one more read that comes back empty. Not { count: "exact" }: the count makes the database run the view once more.
+const REVIEW_QUEUE_SHORT_PAGE = 100;
+
 async function fetchQueuePairs(supabase, columns) {
   return fetchAllRows(
     () => supabase.from("identity_review_queue").select(columns).order("tier").order("left_npi").order("right_npi"),
-    "review flags"
+    "review flags",
+    false,
+    REVIEW_QUEUE_SHORT_PAGE
   );
 }
 

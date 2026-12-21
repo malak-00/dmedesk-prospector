@@ -1,5 +1,30 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-21 — Duplicates list times out: cause found, fix written (sql/067 not run, Worker not deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Make Admin > To review > Duplicates load quickly and stop timing out (28 timeouts since 2026-12-01).
+
+**Cause.** Measured read-only on production, counts and timings only: `identity_review_candidates`, the part that compares leads, took 7.7 to 8.7 s, and later the same day 6 of 6 reads of the two views hit the 8 s limit. The held-claims part of the list takes under 1 s including the network. Measured on a throwaway PostgreSQL 18 with invented data at production size (275,000 providers, 7,540 active leads): of 3.9 s, 3.2 s went on calling `identity_candidate_keys()` once per lead, 0.4 s on the "already decided" check, 0.1 s on pairing. The cost grows with active leads (7,544 on production now). The Worker then read the whole list a second time only to learn it had ended.
+
+**Actions Completed.**
+
+- `sql/067_review_candidates_one_pass.sql` (new): replaces that one view. Same four key functions and the same rules, but one join to `npi_records` instead of a function call per lead, as sql/057 did for claims. Has a read-only check to run first.
+- `worker/src/repos/adminRepo.js`: for this list only, a page of under 100 rows ends the reading. Longer lists are read as before. `{ count: "exact" }` was not used because the count needs another pass over the view.
+- `sql/README.md`: 067 added.
+
+**Local result.** Median of 9 alternating runs: the view 2.3 s before, 0.5 s after; with the "already decided" check 1.9 s before, 0.8 s after. Old and new rows identical (2,891 pairs, 182 in the list, 0 differences either way), and the keys of all 11,394 lead NPIs too, including NPIs missing from `npi_records`, blank names, accents and stray spaces.
+
+**Who else reads these views.** `bulkMergeEligibleMatchReviews`, the duplicates count in Insights and `scripts/merge_duplicates.py` read `identity_review_queue`: same rows, sooner. Claims (`claim_leads`) do not read either view. `merge-all-preview` does not either: it runs `registry_merge_preview()` (sql/035), so its timeouts have another cause and this does not fix them. One read of it today also failed at the 8 s limit.
+
+**Checks.** Worker tests 502 OK (2 new). Not measured on production after the change: the gain there may be smaller. On 2026-11-02 the same change to the claim step was 2.2 times faster on production, against 4 to 5 times here.
+
+**Database / System Result.** None. Read-only queries only. The local database was deleted.
+
+**Safety Status.** No production, claim, ownership or schema change. Nothing deployed or pushed.
+
+**Still to do.** Run the check in sql/067, then the file; deploy the Worker; time the list again. If it is still slow, the next step is to store each lead's keys instead of working them out at every read.
 ## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (live)
 
 **Author.** Caro (with Claude).
