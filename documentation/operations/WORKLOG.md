@@ -77,6 +77,16 @@ No browser check (AGENTS.md).
 
 **Deployed 2026-12-21.** Caro asked for it to be committed and pushed to `main`; pushed as `a84fb2e`. About a minute later the live site was confirmed serving `swamp.js` v1, `buddy.js` v26 (with the switch) and all six pictures. The two `scripts/` files changed in the same folder were not part of it.
 
+**Changed later on 2026-12-21 (`swamp.js` v2).** Caro refreshed and saw nothing for the first minutes, and asked for more swarming. Changes:
+- The first sticker now comes 15 to 25 seconds after the page opens (was 1 to 3 minutes).
+- Pop-ups come as a swarm half the time (was a quarter), of 4 to 7 windows (was 3 to 5).
+- Up to 12 windows can be open (was 8).
+- Pop-up timing is unchanged: the first 2 to 6 minutes in, then every 10 to 25.
+
+The jsdom checks were updated to the new numbers and one was added for the swarm share: 36 OK.
+
+**Removal scheduled.** A one-off desktop scheduled task (`remove-swamp-prank`) runs on 2026-12-24 at 12:00 Cairo time, after midnight on the 23rd in every US time zone. It deletes `docs/swamp.js`, `docs/swamp/`, the script line and the switch in `docs/buddy.js`, runs the Worker tests, records it here, pushes to `main` and checks the live site. It keeps the press-F5 check.
+
 **Still to do.** A manual look on the live site with `?swamp=swarm` and `?swamp=stickers`.
 
 ## 2026-12-21 — "Merge all eligible" count times out: cause found, index added, retry deployed (sql/068 run)

@@ -1,10 +1,11 @@
 /* Swamp week: a harmless fake-virus prank that runs until the end of 23 December, by each person's own clock.
    Two kinds of meme:
-   - Pop-ups: every so often an old-style error window appears somewhere on the screen with a meme in it. Sometimes
-     several appear at once, the way old viruses did. Every window closes with its X or either button, Escape closes
-     them all, and they can be dragged out of the way by the title bar.
-   - Stickers: every few minutes a meme sticker slaps onto the left or right edge of the screen, half off it. Clicking
-     one peels it off. At most four are stuck on at once; a new one replaces the oldest.
+   - Pop-ups: every so often an old-style error window appears somewhere on the screen with a meme in it. Half the
+     time a swarm of 4 to 7 appears at once, the way old viruses did. Every window closes with its X or either button,
+     Escape closes them all, and they can be dragged out of the way by the title bar.
+   - Stickers: about 20 seconds after the page opens, then every few minutes, a meme sticker slaps onto the left or
+     right edge of the screen, half off it. Clicking one peels it off. At most four are stuck on at once; a new one
+     replaces the oldest.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in, and pop-ups also wait while
    someone is typing. Nothing is sent or saved anywhere except the on/off switch, which is kept on this device.
    Anyone can turn it all off with "Swamp memes" in Caro's panel (rendered by buddy.js from window.dmeSwamp).
@@ -50,12 +51,12 @@
   const GAP = [10 * MIN, 25 * MIN]; // after that, one every 10 to 25 minutes
   const RETRY = MIN; // if the person is busy (a call, typing, the tab hidden, switched off), try again a minute later
   const TYPING_MS = 15 * 1000; // a key pressed this recently counts as typing
-  const SWARM_CHANCE = 0.25; // a quarter of the time, 3 to 5 windows at once
+  const SWARM_CHANCE = 0.5; // half the time, 4 to 7 windows at once
   const STUBBORN_CHANCE = 0.15; // closing one of these brings it back once, somewhere else
-  const MAX_OPEN = 8;
+  const MAX_OPEN = 12;
   const WIDTH = 300;
   // Stickers
-  const STICKER_FIRST = [1 * MIN, 3 * MIN];
+  const STICKER_FIRST = [15 * 1000, 25 * 1000]; // about 20 seconds in, so a reload shows something straight away
   const STICKER_GAP = [5 * MIN, 12 * MIN];
   const MAX_STICKERS = 4;
   // Where a sticker can sit on each edge, as a share of the screen's height. The right edge stops higher up,
@@ -208,7 +209,7 @@ html.call-open .swamp-sticker{display:none}
 
   // Several windows, each a little below and to the right of the last.
   function swarm() {
-    const n = 3 + Math.floor(Math.random() * 3);
+    const n = 4 + Math.floor(Math.random() * 4);
     const step = 30;
     const x = rand(0, window.innerWidth - WIDTH - n * step);
     const y = rand(0, window.innerHeight - 360 - n * step);
