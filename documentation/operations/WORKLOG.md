@@ -20,11 +20,20 @@
 
 **Checks.** Worker tests 502 OK (2 new). Not measured on production after the change: the gain there may be smaller. On 2026-11-02 the same change to the claim step was 2.2 times faster on production, against 4 to 5 times here.
 
-**Database / System Result.** None. Read-only queries only. The local database was deleted.
+**Update 2026-12-21, after Caro ran sql/067.** The check on production: 7,377 rows both ways, 0 and 0 differences. The list timed read-only from outside, network included (1 row in it):
 
-**Safety Status.** No production, claim, ownership or schema change. Nothing deployed or pushed.
+- Soon after the change: failed at 9.4 s, then 7.9, 7.4, 1.5 and 2.3 s.
+- After 5 idle minutes: the lead pairs alone 5.3 s, then the full list 1.0, 0.8 and 0.8 s.
+- After 15 idle minutes: the lead pairs alone 4.8 s, then the full list 1.2, 0.9 and 0.9 s. A 13-row table read just before took 13.9 s, so something besides this view was slow at that moment.
 
-**Still to do.** Run the check in sql/067, then the file; deploy the Worker; time the list again. If it is still slow, the next step is to store each lead's keys instead of working them out at every read.
+Repeated reads are now about 1 s, where 6 of 6 failed before. The first read after a quiet spell is still slow, most likely because the provider rows come from disk (inferred: the database's own plan was not read). A first read can still time out.
+
+**Database / System Result.** sql/067 run by Caro on 2026-12-21: one view replaced, no data changed. Otherwise read-only queries. The local database was deleted.
+
+**Safety Status.** No claim, ownership or data change. The Worker is not deployed and nothing is pushed.
+
+**Still to do.** Deploy the Worker. Count the timeouts of `GET /admin/match-reviews` in the event log after a few days; if they continue, store each lead's keys instead of working them out at every read.
+
 ## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (live)
 
 **Author.** Caro (with Claude).
