@@ -57,7 +57,8 @@ Required manual sequence:
 064_lead_shown_business.sql      (already shown follows the business, not only the NPI: other locations of a shown business are skipped; run after 059)
 065_no_medicare_billing_filter.sql (Prospect filter "No Medicare billing on record"; replaces the sql/052 wrapper; run after 052)
 066_ma_network_listings.sql (Medicare Advantage label and filter; replaces the sql/065 wrapper; run after 016 and 065)
-068_group_lookup_index.sql (index so the "Merge all eligible" count reads far less from disk; run after 001; 067 is on another branch)
+067_review_candidates_one_pass.sql (Admin duplicates list stops timing out: same rows, keys worked out in one pass; run after 010, 040 and 049)
+068_group_lookup_index.sql (index so the "Merge all eligible" count reads far less from disk; run after 001)
 ```
 
 **Outstanding: `017` and `018`.** The bundle described next always holds
@@ -141,6 +142,7 @@ in `003`); save their output with the run.
 | `064_lead_shown_business.sql` | Creates `lead_shown_business (user_id, business_key)`, RLS on, backfilled from `lead_shown` (~180k rows, ~18 MB estimated); adds `provider_business_keys` and `lead_shown_or_related`; replaces `record_leads_shown` and `search_insights_for_user` (same signatures). No lead, claim or group data touched; rerun-safe | **Run 2026-12-16 by the user; lookups checked on production** |
 | `065_no_medicare_billing_filter.sql` | Replaces `provider_filter_sql(jsonb)` with sql/052's version plus the optional key `noMedicareBilling`. Every other search gets the same text as before. No table or data touched; rerun-safe. **If sql/052 is ever run again, run this after it** | **Run; confirmed installed on production 2026-12-16** |
 | `066_ma_network_listings.sql` | Creates `ma_network_listings` and `ma_network_listing_staging` (RLS on, service role only) and `apply_ma_network_listings(run)`; replaces `provider_filter_sql(jsonb)` with sql/065's version plus the optional key `medicareAdvantage`. No existing data touched; rerun-safe. About 0.5 MB for 3,900 rows. **If sql/052 or sql/065 is ever run again, run this after it** | Run; confirmed installed 2026-12-16. Tested on a local PostgreSQL 18 first |
+| `067_review_candidates_one_pass.sql` | Replaces the view `identity_review_candidates` with one that returns the same rows without calling `identity_candidate_keys()` once per lead. No table, function or data touched; rerun-safe. **Run the read-only check at its bottom first (expect 0 and 0). If sql/010 is ever run again, run this after it** | Run 2026-12-21 (check showed 0 and 0). Tested on a local PostgreSQL 18 first |
 | `068_group_lookup_index.sql` | Creates `idx_lead_group_members_npi_group` (npi, with group_id; about 3.5 MB) so `registry_merge_preview()` and `registry_merge_next_batch()` stop reading the whole membership table. No table, function or data changed; rerun-safe; blocks claims and merges for seconds while it builds. **Also run the separate `vacuum` line in the file, or there may be no gain** | **Run 2026-12-21 by the user, with the vacuum line; the count then took 1.3 to 7.5 s on production** |
 
 ## Notes on individual files

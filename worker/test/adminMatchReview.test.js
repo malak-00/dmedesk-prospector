@@ -315,3 +315,32 @@ test("merge all: a count that times out is asked once more, and only then", asyn
   await assert.rejects(() => getRegistryMergePreview(supabase), /permission denied/);
   assert.equal(supabase.calls.length, 1);
 });
+
+// The lead duplicates list: every read of identity_review_queue is seconds of database work.
+function leadQueueSupabase(total, serverCap = 1000) {
+  const rows = Array.from({ length: total }, (_, i) => ({ ...registryRow(String(1000000000 + i), String(2000000000 + i)), source: "leads" }));
+  return fakeSupabase({
+    identity_review_queue: ({ range: [from, to] }) => ({ data: rows.slice(from, Math.min(to + 1, from + serverCap)), error: null }),
+  });
+}
+const queueReads = (supabase) => supabase.calls.filter((call) => call.table === "identity_review_queue").length;
+
+test("lead duplicates: a short list is read once, with no extra read to find its end", async () => {
+  const { getMatchReviews } = await import("../src/repos/adminRepo.js");
+  for (const total of [0, 1, 99]) {
+    const supabase = leadQueueSupabase(total);
+    const result = await getMatchReviews(supabase);
+    assert.equal(result.available, true);
+    assert.equal(result.reviews.length, total);
+    assert.equal(queueReads(supabase), 1, `${total} rows`);
+  }
+});
+
+test("lead duplicates: a list over one page still comes back whole, even if the server caps pages lower", async () => {
+  const { getMatchReviews } = await import("../src/repos/adminRepo.js");
+  for (const [total, serverCap] of [[100, 1000], [1000, 1000], [1001, 1000], [2350, 1000], [1200, 500]]) {
+    const { reviews } = await getMatchReviews(leadQueueSupabase(total, serverCap));
+    assert.equal(reviews.length, total, `${total} rows, cap ${serverCap}`);
+    assert.equal(new Set(reviews.map((r) => r.leftNpi)).size, total);
+  }
+});
