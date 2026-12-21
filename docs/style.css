@@ -4522,6 +4522,19 @@ body:has(:is(#viewSearch, #viewClaimed):not([hidden])) .buddy.is-aside { transfo
 .ins-nudges summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; list-style: none; cursor: pointer; font-size: 14px; }
 .ins-nudges summary::-webkit-details-marker { display: none; }
 .ins-nudges summary small { display: block; font-size: 13px; font-weight: 450; color: var(--muted); }
+/* Only the people who are behind, each with what to do about it */
+.behind { list-style: none; margin: 0; padding: 0; }
+.behind > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.behind > li:first-child { padding-top: 0; border-top: 0; }
+.behind > li:last-child { padding-bottom: 0; }
+.behind .rep-who { flex: 1 1 220px; }
+.behind .rep-who small { display: block; font-size: 13px; font-weight: 450; color: var(--muted); }
+.behind-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.behind-note { flex: 1 1 100%; }
+.behind-note[hidden] { display: none; }
+.behind-note textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 13.5px; padding: 10px 13px; border-radius: 12px; border: 1px solid var(--pill-line); background: var(--field-bg, var(--surface)); color: var(--ink); resize: vertical; }
+@container (max-width: 520px) { .behind-do { padding-left: 48px; } }
+@container (max-width: 380px) { .behind-do { padding-left: 0; } } /* no picture there */
 .ins-nudges details[open] { padding-bottom: 14px; }
 .ins-nudges details[open] .link-btn { visibility: hidden; }
 
