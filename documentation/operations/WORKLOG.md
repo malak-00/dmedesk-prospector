@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (not deployed)
+## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (live)
 
 **Author.** Caro (with Claude).
 
@@ -21,7 +21,9 @@
 
 **Safety Status.** No API, schema, claim or ownership change.
 
-**Still to do.** Approval to publish. The advent changes in the same folder belong to another session.
+**Deployed 2026-12-21.** Approved by Caro; pushed as `9fba29b`. The live site was confirmed serving insights v19 and style v126. No Worker change. The advent commit waiting in the same folder was not part of it.
+
+**Still to do.** A manual check with real data.
 
 ## 2026-12-21 — Insights and Admin rebuilt with far less on them (live)
 
