@@ -1,5 +1,40 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-21 — "Swamp week" meme pop-ups and stickers until the end of 23 December
+
+**Author.** Caro (with Claude).
+
+**Objective.** A Christmas prank: fake "virus" pop-ups with Shrek and Mike Wazowski memes appearing at random on agents' screens until the end of 23 December, plus meme stickers on the sides of the screen. Anyone can turn it off from Caro's panel. The question was also how it reaches agents who never reload.
+
+**Actions Completed.**
+
+- `docs/swamp.js` (new, v1), pop-ups: an old-style error window with a meme, a made-up error line and two buttons. It pops up somewhere at random, 2 to 6 minutes after the page opens and then every 10 to 25 minutes. A quarter of the time 3 to 5 windows cascade at once, and 15% of single windows come back once ("Nice try.") when closed. At most 8 are open at a time. Each window closes with its X or either button, Escape closes them all, and they can be dragged by the title bar.
+- `docs/swamp.js`, stickers: a meme sticker (white border, tilted, half off the screen) slaps onto the left or right edge 1 to 3 minutes after the page opens, then every 5 to 12 minutes. It slides fully into view on hover and peels off when clicked. At most 4 are stuck on at once; a new one replaces the oldest. The right edge stops higher up, clear of Caro in the corner. Stickers sit under dialogs and hide while call mode is open.
+- When nothing appears: while call mode is open, while the tab is hidden, before sign-in or on the temporary-password screen. Pop-ups also wait 15 s after a key press. Nothing is sent or saved except the on/off switch. Everything stops at midnight at the end of 23 December on each person's own clock, so no deploy is needed to end it.
+- `docs/buddy.js` (v26): a "Swamp memes" checkbox under Sound and Decorations in Caro's panel, shown only until the 23rd. Unticking it clears every pop-up and sticker at once and keeps them off on that device (`localStorage` `dmeSwampOff`). Ticking it again starts them a few minutes later.
+- Testing: adding `?swamp=1`, `?swamp=swarm`, `?swamp=stubborn`, `?swamp=sticker` or `?swamp=stickers` to the address shows them straight away.
+- `docs/swamp/`: six pictures. The user sent seven, but two were byte-identical.
+- `docs/index.html`: loads `swamp.js?v=1` last; `buddy.js` v25 to v26.
+
+**Reaching people who don't reload.** A tab that is already open keeps the code it loaded, and nothing on the server can change that. Adding a new `?v=` script changes the live `index.html`, so `updatecheck.js` (already in every open tab) shows "An update has been added. Click to reload" within about 5 minutes. "Later" hides it for only 30 minutes. A reload keeps people signed in, because the session is in `sessionStorage`. A new tab or browser restart means signing in again, which loads the new page anyway. A Caro "Message of the day" reaches open tabs within a minute and can ask people to reload. It is plain text only, so it can't carry the pictures.
+
+**Checks.** `node --check` OK on `docs/swamp.js` and `docs/buddy.js`. The script was run in jsdom with 35 checks, all passing:
+- pop-ups: on request, swarm count, X and Escape, the stubborn window, the cap of 8;
+- stickers: on an edge, peeling, four in four different places, the oldest making room;
+- timing: first and later timings for both, waiting during call mode, typing (pop-ups only), signed out and temporary password;
+- nothing from 24 December;
+- the switch: clears everything, is remembered, starts again when ticked.
+
+No browser check (AGENTS.md).
+
+**Database / System Result.** None. Frontend only; no Worker, schema or data change.
+
+**Safety Status.** Visual only. Every pop-up and sticker can be closed or peeled, Caro's panel turns it all off, and it turns itself off after the 23rd. After that, `docs/swamp.js`, its `<script>` line, the switch line in `docs/buddy.js` and `docs/swamp/` can be deleted.
+
+**Deployed 2026-12-21.** Caro asked for it to be committed and pushed to `main`. The two `scripts/` files changed in the same folder were not part of it.
+
+**Still to do.** A manual look on the live site with `?swamp=swarm` and `?swamp=stickers`.
+
 ## 2026-12-21 — "Merge all eligible" count times out: cause found, index added, retry deployed (sql/068 run)
 
 **Author.** Caro (with Claude).
