@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-21 — Duplicates list times out: cause found, sql/067 run, first read still slow (Worker not deployed)
+## 2026-12-21 — Duplicates list times out: cause found, sql/067 run, first read still slow (Worker deployed)
 
 **Author.** Caro (with Claude).
 
@@ -30,9 +30,11 @@ Repeated reads are now about 1 s, where 6 of 6 failed before. The first read aft
 
 **Database / System Result.** sql/067 run by Caro on 2026-12-21: one view replaced, no data changed. Otherwise read-only queries. The local database was deleted.
 
-**Safety Status.** No claim, ownership or data change. The Worker is not deployed and nothing is pushed.
+**Safety Status.** No claim, ownership or data change.
 
-**Still to do.** Deploy the Worker. Count the timeouts of `GET /admin/match-reviews` in the event log after a few days; if they continue, store each lead's keys instead of working them out at every read.
+**Deployed 2026-12-21.** Approved by Caro. Worker version `0e639b38-00f0-43b8-b566-c4fc2996d3af` (before it: `994f636c`), `/health` OK, the list still refuses a request without sign-in. Pushed to main. The list was not opened in the signed-in app.
+
+**Still to do.** Count the timeouts of `GET /admin/match-reviews` in the event log after a few days; if they continue, store each lead's keys instead of working them out at every read.
 
 ## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (live)
 
