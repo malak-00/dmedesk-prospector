@@ -287,3 +287,31 @@ test("merge all: before sql/035 and sql/036 the preview and the merge say what t
     rules: ["name+state+phone", "name+state+official", "state+official+phone", "official+phone"],
   });
 });
+
+test("merge all: a count that times out is asked once more, and only then", async () => {
+  const { getRegistryMergePreview } = await import("../src/repos/adminRepo.js");
+  const timeout = { code: "57014", message: "canceling statement due to statement timeout" };
+  const answering = (...replies) => {
+    const calls = [];
+    return { calls, rpc: async (name) => { calls.push(name); return replies[calls.length - 1]; } };
+  };
+  const good = { data: { total: 10, blocked: 3, mergeable: 7 }, error: null };
+
+  let supabase = answering({ data: null, error: timeout }, good);
+  assert.equal((await getRegistryMergePreview(supabase)).mergeable, 7);
+  assert.deepEqual(supabase.calls, ["registry_merge_preview", "registry_merge_preview"]);
+
+  supabase = answering(good);
+  await getRegistryMergePreview(supabase);
+  assert.equal(supabase.calls.length, 1);
+
+  // Two timeouts: give up, no third read.
+  supabase = answering({ data: null, error: timeout }, { data: null, error: timeout }, good);
+  await assert.rejects(() => getRegistryMergePreview(supabase), (error) => error.status === 500 && /statement timeout/.test(error.message));
+  assert.equal(supabase.calls.length, 2);
+
+  // Any other failure is not repeated.
+  supabase = answering({ data: null, error: { code: "42501", message: "permission denied" } }, good);
+  await assert.rejects(() => getRegistryMergePreview(supabase), /permission denied/);
+  assert.equal(supabase.calls.length, 1);
+});

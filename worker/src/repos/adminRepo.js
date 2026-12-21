@@ -9,6 +9,7 @@ import { createNote } from "./buddyRepo.js";
 import { buildStaleList, pickHandBack, cleanDays, HAND_BACK_CAP } from "../lib/staleLeads.js";
 import { cleanStatus, isJunkStatus, normalizeStatus, statusCleanupRows, CANONICAL_STATUSES } from "../lib/statuses.js";
 import { toLeadDTO } from "./leadsRepo.js";
+import { isTimeout } from "../services/searchInsights.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -738,8 +739,12 @@ function isMissingRpc(error) {
   return error && (error.code === "PGRST202" || error.code === "42883" || /Could not find the function/i.test(error.message || ""));
 }
 
+// The count is slow the first time its rows are read from disk (up to the database's 8 s limit) and takes about
+// 1 s right after, so one that ran out of time is asked once more. It only reads, so asking twice is safe.
 export async function getRegistryMergePreview(supabase) {
-  const { data, error } = await supabase.rpc("registry_merge_preview", { p_keys: AUTO_MERGE_KEYS });
+  const count = () => supabase.rpc("registry_merge_preview", { p_keys: AUTO_MERGE_KEYS });
+  let { data, error } = await count();
+  if (isTimeout(error)) ({ data, error } = await count());
   if (error) {
     if (isMissingRpc(error)) throw httpError(503, "Merge all isn't installed yet. Run sql/035_registry_merge_all.sql in Supabase, then try again.");
     throw httpError(500, "Failed to count the matches: " + error.message);

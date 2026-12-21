@@ -32,7 +32,9 @@ On a throwaway PostgreSQL 18 with invented data at production size, one call rea
 
 **Update, same day: sql/068 run by the user, with the vacuum line.** Timed read-only on production afterwards, 0 pairs waiting. The count answered 5 of 5 times: 7.5 s on the first call, 1.3 s when repeated at once, then 4.8, 4.5 and 5.2 s after gaps of about 2.5 minutes. The merge batch took 0.9 s with the data in memory. Before the index the batch, which reads the same tables, took 7.0 to 7.5 s after a gap. So it is better, but 7.5 s is close to the 8 s limit and a timeout can still happen. That the index is in use was not checked directly.
 
-**Still to do.** Have the Worker ask once more after a timeout, as the search count does since 2026-12-17: a repeat took 1.3 s. Needs a Worker deploy.
+**Retry added, same day (Worker, not deployed).** `getRegistryMergePreview` in `worker/src/repos/adminRepo.js` asks once more when the count times out, and only then; two timeouts still give the error. The page waits up to 120 s, so there is room for it. Worker tests 501 OK (1 new).
+
+**Still to do.** Deploy the Worker, with approval.
 
 ## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (live)
 
