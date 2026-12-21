@@ -31,7 +31,7 @@ No browser check (AGENTS.md).
 
 **Safety Status.** Visual only. Every pop-up and sticker can be closed or peeled, Caro's panel turns it all off, and it turns itself off after the 23rd. After that, `docs/swamp.js`, its `<script>` line, the switch line in `docs/buddy.js` and `docs/swamp/` can be deleted.
 
-**Deployed 2026-12-21.** Caro asked for it to be committed and pushed to `main`. The two `scripts/` files changed in the same folder were not part of it.
+**Deployed 2026-12-21.** Caro asked for it to be committed and pushed to `main`; pushed as `a84fb2e`. About a minute later the live site was confirmed serving `swamp.js` v1, `buddy.js` v26 (with the switch) and all six pictures. The two `scripts/` files changed in the same folder were not part of it.
 
 **Still to do.** A manual look on the live site with `?swamp=swarm` and `?swamp=stickers`.
 
