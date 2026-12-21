@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-21 — Insights and Admin rebuilt with far less on them (not deployed)
+## 2026-12-21 — Insights and Admin rebuilt with far less on them (live)
 
 **Author.** Caro (with Claude).
 
@@ -22,7 +22,9 @@
 
 **Safety Status.** No API, database, claim or ownership change. The same confirmations stand before a merge, a hand-over or a change of status.
 
-**Still to do.** Approval to publish; then a manual check with real data. A "signed this week" number needs a server change (signings are not counted by week).
+**Deployed 2026-12-21.** Approved by Caro; pushed as `48466f6`. The live site was confirmed serving the same files (style v125, app v92, admin v1, insights v18, controls v16). No Worker change.
+
+**Still to do.** A manual check with real data. A "signed this week" number needs a server change (signings are not counted by week).
 
 ## 2026-12-17 — The count of leads left times out less (deployed)
 
