@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-21 — "Merge all eligible" count times out: cause found, index added (sql/068, run)
+## 2026-12-21 — "Merge all eligible" count times out: cause found, index added, retry deployed (sql/068 run)
 
 **Author.** Caro (with Claude).
 
@@ -24,17 +24,17 @@ On a throwaway PostgreSQL 18 with invented data at production size, one call rea
 
 **Limits.** The gain on production is not measured. Less than half the reading should bring a slow call under 8 s, but the disk speed there varies a lot. The separate `vacuum` line is needed: without it the local test still read the whole table. Moving 5,000 members to another group took roughly twice as long with the index (0.5 s to 1.0 s); single claims and merges move only a few.
 
-**Checks.** Worker tests 500 OK (no Worker change).
+**Checks.** Worker tests 500 OK before the retry.
 
 **Database / System Result.** One index added on production by the user (sql/068). Otherwise read-only requests. The local database was deleted.
 
-**Safety Status.** No data, claim or ownership change. Nothing deployed or pushed.
+**Safety Status.** No data, claim or ownership change.
 
 **Update, same day: sql/068 run by the user, with the vacuum line.** Timed read-only on production afterwards, 0 pairs waiting. The count answered 5 of 5 times: 7.5 s on the first call, 1.3 s when repeated at once, then 4.8, 4.5 and 5.2 s after gaps of about 2.5 minutes. The merge batch took 0.9 s with the data in memory. Before the index the batch, which reads the same tables, took 7.0 to 7.5 s after a gap. So it is better, but 7.5 s is close to the 8 s limit and a timeout can still happen. That the index is in use was not checked directly.
 
-**Retry added, same day (Worker, not deployed).** `getRegistryMergePreview` in `worker/src/repos/adminRepo.js` asks once more when the count times out, and only then; two timeouts still give the error. The page waits up to 120 s, so there is room for it. Worker tests 503 OK with the deployed duplicates fix (sql/067) merged in.
+**Retry added, same day.** `getRegistryMergePreview` in `worker/src/repos/adminRepo.js` asks once more when the count times out, and only then; two timeouts still give the error. The page waits up to 120 s, so there is room for it. Worker tests 503 OK with the deployed duplicates fix (sql/067) merged in.
 
-**Still to do.** Deploy the Worker, with approval.
+**Deployed 2026-12-21.** Approved by Caro. Worker version `d284f843-accc-4a76-a9bd-4f5e7a6e8d05` (before it: `0e639b38`), `/health` OK, the count still refuses a request without a sign-in. The retry has not been seen working on a real timeout.
 
 ## 2026-12-21 — Duplicates list times out: cause found, sql/067 run, first read still slow (Worker deployed)
 
