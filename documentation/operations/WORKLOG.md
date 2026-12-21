@@ -31,6 +31,19 @@
 
 **Safety Status.** Old pages keep working for everything except starting a search and signing in. The two refused requests are refused before any search or password check runs. No claim, ownership or audit change. To bring everyone onto a later release, raise `APP_BUILD` in `docs/app.js`, push and confirm it is live, then raise `MIN_APP_BUILD` and deploy the Worker.
 
+**Deployed 2026-12-21.** Approved by Caro.
+- Frontend pushed as `2f86065`; about 45 s later the live site was confirmed serving `app.js` v93 with `APP_BUILD = 1` on searches and sign-in.
+- Then `wrangler deploy` from `2f86065`: version `c26b741c-a3c2-4b6c-a0df-8cc1a2cfde20`.
+- Checked on production with empty credentials only:
+  - `/health` 200;
+  - sign-in from the live site with no version: 409 `APP_UPDATED`, "Press F5 to reload the page, then sign in.";
+  - the same with `appBuild: 1`, and with no Origin: the usual 400 "Username and password are required";
+  - search without a session: 401 as before.
+
+The search refusal itself was not tried on production, which would need a real sign-in; it is covered by the tests and uses the same check.
+
+**Still to do.** Watch App health's failed requests for `APP_UPDATED` over the next day to see old pages coming over.
+
 ## 2026-12-21 — "Swamp week" meme pop-ups and stickers until the end of 23 December
 
 **Author.** Caro (with Claude).
