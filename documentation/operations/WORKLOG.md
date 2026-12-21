@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-21 — Duplicates list times out: cause found, fix written (sql/067 not run, Worker not deployed)
+## 2026-12-21 — Duplicates list times out: cause found, sql/067 run, first read still slow (Worker not deployed)
 
 **Author.** Caro (with Claude).
 
