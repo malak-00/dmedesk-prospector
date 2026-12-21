@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-21 — "Merge all eligible" count times out: cause found, fix written (sql/068, not run)
+## 2026-12-21 — "Merge all eligible" count times out: cause found, index added (sql/068, run)
 
 **Author.** Caro (with Claude).
 
@@ -26,11 +26,13 @@ On a throwaway PostgreSQL 18 with invented data at production size, one call rea
 
 **Checks.** Worker tests 500 OK (no Worker change).
 
-**Database / System Result.** None. Read-only requests only. The local database was deleted.
+**Database / System Result.** One index added on production by the user (sql/068). Otherwise read-only requests. The local database was deleted.
 
-**Safety Status.** No production, claim, ownership or schema change. Nothing deployed or pushed.
+**Safety Status.** No data, claim or ownership change. Nothing deployed or pushed.
 
-**Still to do.** Run sql/068 (steps 1 to 3 in the file) when nobody is claiming or merging, then press "Merge all eligible" once, check the count appears, and cancel. If it still times out, have the Worker ask once more after a timeout, as the search count does since 2026-12-17: the second read finds most of the data in memory.
+**Update, same day: sql/068 run by the user, with the vacuum line.** Timed read-only on production afterwards, 0 pairs waiting. The count answered 5 of 5 times: 7.5 s on the first call, 1.3 s when repeated at once, then 4.8, 4.5 and 5.2 s after gaps of about 2.5 minutes. The merge batch took 0.9 s with the data in memory. Before the index the batch, which reads the same tables, took 7.0 to 7.5 s after a gap. So it is better, but 7.5 s is close to the 8 s limit and a timeout can still happen. That the index is in use was not checked directly.
+
+**Still to do.** Have the Worker ask once more after a timeout, as the search count does since 2026-12-17: a repeat took 1.3 s. Needs a Worker deploy.
 
 ## 2026-12-21 — "Do next" opens the people who are behind; count timeouts checked (live)
 
