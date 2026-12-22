@@ -1,6 +1,6 @@
 # Medicare Advantage plan data
 
-**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phase B live 2026-12-17 (`sql/066` run, Worker and frontend deployed), Great Plains loaded (245 suppliers). UnitedHealthcare waits for someone to read its terms. Phase C not started.
+**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phase B live 2026-12-17 (`sql/066` run, Worker and frontend deployed), loaded: Great Plains (245 suppliers), Johns Hopkins (121) and Community Health Plan of Washington (409). UnitedHealthcare: terms read by Caro 2026-12-17, lookup running since then. Phase C not started.
 
 ## Goal
 
@@ -52,9 +52,12 @@ As built:
 - **Which state a UnitedHealthcare plan covers:** from its name ("TX-26"); a plan covering 2,000 or more counties counts everywhere; otherwise its counties are looked up, one request each (several ids in one request return nothing).
 - **Batches are checked first.** Suppliers are looked up one by one until two are found. Only if a batch of 25 holding both returns both are batches used, so a batch that quietly drops matches can't pass as "not listed".
 - The run can be stopped and carried on for 14 days. A trial (`--limit`) can never be loaded. A full run needs `--terms-checked`, which is stored on the run.
+- **Batches turned out not to work** for UnitedHealthcare: one missed a known supplier, so all 62,972 were looked up one by one.
+- **Insurers that post FHIR bundles** (source `fhir`): Johns Hopkins and Community Health Plan of Washington. The practitioner files are not needed.
+- **Others, checked 2026-12-22:** Curana's file lists are empty for now. UPMC (H5533, H3907, also H4279; about 1.9 GB) fits the `file` source, but search excerpts of its terms bar commercial use, so a person has to read them. ElderServe: no terms found, and its address is not linked from its own site.
 - **Great Plains, dry run on the real file:** 1,100 facilities, 246 of ours, 245 in their own state. That is every kind of provider in the app, not only the 105 equipment suppliers.
 
-**Blocked until the terms are read.** UnitedHealthcare's API terms page refused automated reading, so it is not known whether looking up our whole list and storing the result is allowed. A person has to open <https://www.uhc.com/legal/interoperability-apis> in a browser and check use, bulk lookup and storage. Same check for each other insurer.
+**Terms.** Read by Caro: UnitedHealthcare 2026-12-17, Johns Hopkins and Community Health Plan of Washington 2026-12-22. Before that: UnitedHealthcare's API terms page refused automated reading, so it is not known whether looking up our whole list and storing the result is allowed. A person has to open <https://www.uhc.com/legal/interoperability-apis> in a browser and check use, bulk lookup and storage. Same check for each other insurer.
 
 ## Phase C: biggest MA insurers per county
 

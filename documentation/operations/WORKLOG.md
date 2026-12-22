@@ -1,5 +1,32 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22 — Medicare Advantage: Johns Hopkins and Community Health Plan of Washington loaded; UnitedHealthcare lookup running
+
+**Author.** Caro (with Claude).
+
+**Objective.** More insurers behind the "Medicare Advantage" label and filter. Phase B of [`MEDICARE_ADVANTAGE_DATA_PLAN.md`](../plans/MEDICARE_ADVANTAGE_DATA_PLAN.md).
+
+**Actions Completed.**
+
+- `scripts/nppes_ingest/ma_networks.py`, new source `fhir`: reads insurers that post FHIR bundles (plans, organizations, affiliations, locations). A supplier counts when an active listing puts it in a network of an active MA plan, at an address in its own state. Needs `--terms-checked`.
+- UnitedHealthcare lookup: the states of plan counties are saved, so a restart doesn't ask for them again. A network record their server can't send (HTTP 500 on every page holding it) is skipped and counted; the run still stops if the whole service is down or refuses.
+- Downloaded with Caro's OK: 16 Johns Hopkins files (24 MB, contracts H1225, H1339, H3890) and 5 from Community Health Plan of Washington (68 MB, H5826). Practitioner files were not needed. Caro read both insurers' terms on 2026-12-22.
+
+**Checks.** Ingest tests 128 OK (6 added). Dry run of both before loading. Not checked in a browser.
+
+**Database / System Result.** Loaded with Caro's OK, plan year 2027, staging emptied, Great Plains unchanged at 245:
+
+| Insurer | Run | Listings | Equipment suppliers (`332B...`) | Main states |
+|---|---|---|---|---|
+| Johns Hopkins | `c2f1a68b-dfa4-4861-a617-058d9a64f821` | 121 | 55 | MD 56, PA 13, VA 9, CA 8 |
+| Community Health Plan of Washington | `a1f17385-fd2e-4937-9d09-1304dd352cfd` | 409 | 122 | WA 330, OR 22, CA 14, ID 7 |
+
+Production searches with the filter: WA 320, MD 56, CA 21, FL 9 (0.8 to 2.5 s; one Florida search took 45 s and did not repeat). No Worker or frontend change, nothing to deploy.
+
+**Safety Status.** Only `ma_network_listings` and its run records were written. Leads are never changed. Loading an insurer replaces only that insurer's listings.
+
+**Still to do.** UnitedHealthcare: all 62,972 equipment suppliers are looked up and 3,184 are listed; which plans they are in is still being read. Then check, load and record it. A manual browser check of the label.
+
 ## 2026-12-22 — Old leads: numbers that add up, four groups with a next step, and safe big batches
 
 **Author.** Caro (with Claude).
@@ -422,7 +449,7 @@ Great Plains Medicare Advantage loaded 2026-12-17 with Caro's OK: run `f2ddc4d1-
 
 **Safety Status.** Two new tables, one new function, one replaced read-only function. Leads are never changed. Rollback is in the SQL file.
 
-**Still to do.** A manual browser check, and a person reading UnitedHealthcare's API terms before its full lookup.
+**Still to do.** A manual browser check. (Caro read UnitedHealthcare's API terms on 2026-12-17; its lookup is in the 2026-12-22 entry.)
 
 ## 2026-12-16 — Prospect filter "No Medicare billing on record" (sql/065 run, deployed)
 
