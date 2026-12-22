@@ -37,6 +37,8 @@
 
 **Database / System Result.** No SQL and no data change. The Worker change is one number.
 
+**Deployed 2026-12-22.** Pushed as `c243e14`. The live site was confirmed serving `swamp.js` v3, `app.js` v100 with `APP_BUILD` 2, and the five new pictures. Then the Worker was deployed from a clean copy of that commit: version `bbb8dd93-035c-4658-949f-d4c0cca38c3a` (before it `0675cde7-a9a2-4e83-a9fe-8cb676971f88`). Checked with empty sign-ins only: `/health` answers; a sign-in from a build-1 page gets the "press F5" answer; a build-2 page and a request with no Origin go on to the normal sign-in; search without sign-in is refused. Not checked in a browser.
+
 **Safety Status.** Visual only, as before. Everything closes or peels off, Caro's panel switches it off, and it ends itself after the 23rd.
 
 Another session had unfinished product-filter work open in this folder (`docs/app.js`, `docs/index.html`, `docs/style.css`, `docs/whycall.js`, five Worker files and this worklog). None of it is in this commit. The Worker is deployed from a clean copy of `main`, so none of that work is deployed either. In the working copy, that work's pending `app.js` number moved from v100 to v101, so it still loads fresh when it ships.
