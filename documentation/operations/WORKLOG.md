@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-22 — Faster searches, and empty searches that say why (NOT DEPLOYED)
+## 2026-12-22 — Faster searches, and empty searches that say why
 
 **Objective.** In the last 21 days 165 of 727 searches came back empty, and in 95 of those the next search was the same one again. The page said "No leads matched" even when the rep had already seen every lead, or a teammate had the business they looked up. From December 15 to 22 the middle search of each day took 3.5 to 5.6 seconds.
 
@@ -15,11 +15,11 @@
 
 **Checks.** The old and new code ran the same searches on production data with every write refused, and gave identical leads: 1 state 4.3 s to 1.9 s, 6 pairs 4.0 s to 2.2 s, 12 pairs 7.7 s to 3.4 s, and one with no gain (3.1 s to 3.2 s). These were single runs from this computer, not from Cloudflare. Worker tests 558 pass (6 new). Screens were checked in a local preview with invented records, 320 to 1920 px, light and dark. Not checked in the signed-in app.
 
-**Database / System Result.** No SQL to run. No production data changed.
+**Database / System Result.** Deployed 2026-12-22 with the owner's OK: commit `c2b3932`, Worker `7f99937c-3bb3-4b7a-bc0d-01b325429e66` (before it `1a99e3a6-285e-4ec9-b16a-194a0659f50d`). `/health` answers, search refuses anyone not signed in, and both site addresses serve the new files. No SQL to run. No production data changed.
 
-**Safety Status.** Not deployed. Which leads can be claimed, and by whom, is unchanged.
+**Safety Status.** Which leads can be claimed, and by whom, is unchanged.
 
-**Still to do.** Owner's OK to publish: Worker first, then the site.
+**Still to do.** A look in the signed-in app. Compare live search times after a few days of use.
 
 ## 2026-12-22 — Call results in one tap, the last call shown on every lead, and a list to try again
 
