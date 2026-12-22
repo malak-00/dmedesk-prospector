@@ -31,6 +31,8 @@
 
 **Database / System Result.** No SQL and no data change. The Worker change is one number.
 
+**Deployed 2026-12-22.** Pushed as `f996bab`. The live site was confirmed serving `swamp.js` v4 (big Shrek, 8 PM finale) and `app.js` v102 with `APP_BUILD` 3. Then the Worker was deployed from a clean copy of that commit (577 of 577 tests there): version `d3ba1af0-3e79-44ba-9019-6ab0d2384692` (before it `84d1f5ca-2264-4e05-9e9d-9b3f17628711`). Checked with empty sign-ins only: `/health` answers; a sign-in from a build-2 page gets the "press F5" answer; a build-3 page and a request with no Origin go on to the normal sign-in; search without sign-in is refused. Not checked in a browser.
+
 **Safety Status.** Visual only. Big Shrek covers the screen for about 5 s at most, rarely, and goes at a click. The scheduled removal on 24 December still covers everything.
 
 ## 2026-12-22: Swamp week extras: walking ogres, peekaboo, onion rain, a fake update, a runaway button, shiny and deep-fried memes, green Caro, and a finale
