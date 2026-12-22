@@ -23,7 +23,8 @@
   };
   const paintedAs = (who) => { const ch = A.characterOf(who); return ch && PARTY[ch] ? ch : null; };
   const HAT = `<g transform="translate(0 -156) scale(0.551) translate(-128 -254)"><g clip-path="url(#nyHat)"><image href="avatar/advent/partyhat.webp" width="257" height="296"/></g></g>`;
-  const FIZZ = `<g class="xm-ny-fizz"><circle r="34" fill="url(#nySpark)"/>${Array.from({ length: 10 }, (_, i) => { const t = (i / 10) * Math.PI * 2; const q = i % 2 ? 40 : 28; return `<path d="M${(Math.cos(t) * 13).toFixed(1)} ${(Math.sin(t) * 13).toFixed(1)}L${(Math.cos(t) * q).toFixed(1)} ${(Math.sin(t) * q).toFixed(1)}"/>`; }).join("")}</g>`;
+  // Sparks flying off the sparkler: uneven, each with a bright end, so it crackles instead of looking like a wheel.
+  const FIZZ = `<g class="xm-ny-fizz"><circle r="30" fill="url(#nySpark)" stroke="none"/>${[[10, 46], [52, 27], [95, 40], [128, 22], [170, 50], [214, 30], [251, 43], [292, 25], [328, 36]].map(([deg, q]) => { const t = (deg * Math.PI) / 180; const p = (k) => `${(Math.cos(t) * k).toFixed(1)} ${(Math.sin(t) * k).toFixed(1)}`; const [cx, cy] = p(q + 5).split(" "); return `<path d="M${p(q * 0.55)}L${p(q)}"/><circle cx="${cx}" cy="${cy}" r="2" fill="#fff6d2" stroke="none"/>`; }).join("")}</g>`;
 
   // One person, feet at x, y; h is the height of a 510-pixel painting. Without a painting: their round profile picture in a hat.
   function figure(who, x, y, h, i) {
@@ -33,7 +34,7 @@
     return `<g transform="translate(${x} ${y}) scale(${(h / 510).toFixed(4)})"><g class="xm-ny-who" style="--i:${i}">${pose("stand")}${pose("jump")}</g></g>`;
   }
   // The rest of the team, who turn up at the end: painted people first, each once. Two beside you, the others up on the windowsill, so their pets show.
-  const SPOTS = [[88, 502, 192], [454, 502, 192], [180, 385, 172], [354, 385, 172], [80, 385, 172], [490, 385, 172], [27, 506, 108], [537, 506, 108], [27, 446, 108], [537, 446, 108]];
+  const SPOTS = [[96, 502, 192], [440, 502, 192], [180, 385, 172], [320, 385, 172], [78, 385, 172], [482, 385, 172], [22, 508, 92], [540, 508, 92], [22, 456, 92], [540, 456, 92]];
   const LEFT = new Set(["norman", "jason"]); // painted before, but no longer on the team (Caro, 22 December)
   function matesSvg(who) {
     const all = ((window.dmeAvatars && window.dmeAvatars.list && window.dmeAvatars.list()) || []).filter((p) => !/\((integration|system|bot)\)/i.test(String(p.name || ""))); // people only
@@ -67,7 +68,7 @@
   function stillRoom(svg) {
     svg.querySelectorAll(".xm-ny-stand").forEach((n) => n.remove());
     svg.querySelectorAll(".xm-ny-zoom").forEach((n) => n.setAttribute("transform", PULLED));
-    svg.querySelectorAll(".xm-ny-fizz").forEach((n) => { n.setAttribute("stroke", "#fff0b8"); n.setAttribute("stroke-width", "3"); n.setAttribute("stroke-linecap", "round"); });
+    svg.querySelectorAll(".xm-ny-fizz").forEach((n) => { n.setAttribute("stroke", "#fff0b8"); n.setAttribute("stroke-width", "2.4"); n.setAttribute("stroke-linecap", "round"); });
   }
 
   const html = (who) => {
@@ -147,7 +148,7 @@
       show = true; count.textContent = ""; el.classList.add("is-lit"); cheer();
       launch(135, 120, "willow"); launch(430, 120, "round"); later(250, () => launch(280, 90, "heart"));
       later(1000, () => { letters = { age: 0 }; glows.push({ x: 280, y: 90, colour: "#ffd76a", age: 0 }); boom(); });
-      later(1900, () => { launch(125, 180, "paw"); launch(440, 180, "paw"); }); later(2500, () => barrage(14, 230));
+      later(1900, () => { launch(170, 185, "paw"); launch(400, 185, "paw"); }); later(2500, () => barrage(14, 230));
       later(6600, goodbye);
       later(11500, () => hint.classList.add("is-on"));
       nextOwn = 11;
@@ -155,7 +156,7 @@
     // The ending: the year moves up to make room, the team turns up, and the last line appears.
     function goodbye() {
       closing = true; nextCheer = 11; el.classList.add("is-closing");
-      later(2600, () => { launch(125, 110, "heart"); launch(442, 110, "heart"); cheer(); });
+      later(2600, () => { launch(250, 215, "heart"); launch(410, 200, "round"); cheer(); });
     }
     function play() {
       timers.forEach(clearTimeout); timers = []; rockets = []; sparks = []; glows = []; letters = null; show = false; closing = false; taps = 0; kindAt = 0;
@@ -224,7 +225,7 @@
 
     // One finished moment: the year lit, a few bursts open. For the downloaded picture, and for people who prefer no motion.
     function pose() {
-      rockets = []; sparks = []; glows = []; burst(125, 105, "heart", "#ff7f8e"); burst(442, 105, "paw", "#8fd3ff"); burst(205, 205, "round", "#c5b0ff"); burst(362, 200, "round", "#b9f29b");
+      rockets = []; sparks = []; glows = []; burst(125, 105, "round", "#8fd3ff"); burst(442, 105, "round", "#f7a8e0"); burst(250, 218, "heart", "#ff7f8e"); burst(405, 205, "round", "#ffd76a");
       for (let i = 0; i < 16; i++) draw(0.04, 1); letters = { age: 2 }; closing = true; draw(0.001, 1);
     }
     async function picture(roomImage) {

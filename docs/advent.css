@@ -999,7 +999,7 @@
 .xm-ny.is-cheer .xm-ny-jump { animation: xm-ny-up 0.72s calc(var(--i) * 0.09s) 6; }
 .xm-ny-zoom { transform-origin: 280px 500px; transition: transform 1s cubic-bezier(0.4, 0, 0.3, 1); }
 .xm-ny.is-closing .xm-ny-zoom { transform: scale(0.67); }
-.xm-ny-fizz { stroke: #fff0b8; stroke-width: 3; stroke-linecap: round; animation: xm-ny-fizz 0.36s steps(3) infinite; }
+.xm-ny-fizz { stroke: #fff0b8; stroke-width: 2.4; stroke-linecap: round; animation: xm-ny-fizz 0.36s steps(3) infinite; }
 .xm-ny-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 28%, var(--c, #ffd76a), transparent 72%); mix-blend-mode: screen; opacity: 0; }
 .xm-ny-flash.is-on { animation: xm-ny-flash 0.7s ease-out; }
 .xm-ny-banner { transform-box: fill-box; transform-origin: 50% 50%; transform: scale(0); }
