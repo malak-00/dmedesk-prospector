@@ -31,11 +31,12 @@
     return `<g transform="translate(${x} ${y}) scale(${k.toFixed(4)})"><circle cy="-88" r="86" fill="#e8b84a" stroke="#4a2a18" stroke-width="3"/>${A.face(A.person(who), 0, -88, 78)}${hat(0, -156, 0, 118)}</g>`;
   }
   // The rest of the team, who turn up at the end: painted people first, each once, in rows behind you.
-  const SPOTS = [[76, 484, 178], [484, 484, 178], [158, 480, 178], [402, 480, 178], [118, 372, 162], [442, 372, 162], [184, 362, 162], [378, 362, 162], [44, 503, 92], [516, 503, 92], [106, 505, 84], [454, 505, 84]];
+  const SPOTS = [[76, 484, 178], [484, 484, 178], [158, 480, 178], [402, 480, 178], [136, 368, 170], [424, 368, 170], [190, 360, 158], [370, 360, 158], [44, 503, 92], [516, 503, 92], [106, 505, 84], [454, 505, 84]];
+  const LEFT = new Set(["norman", "jason"]); // painted, but no longer on the team (Caro, 22 December)
   function matesSvg(who) {
     const all = ((window.dmeAvatars && window.dmeAvatars.list && window.dmeAvatars.list()) || []).filter((p) => !/\((integration|system|bot)\)/i.test(String(p.name || ""))); // people only
     const mine = A.characterOf(who); const myId = A.person(who).userId || (who && who.userId); const seen = new Set(mine ? [mine] : []);
-    const rest = all.map((p) => ({ p, ch: A.characterOf(p) })).filter(({ p, ch }) => { if (p.userId === myId || (ch && seen.has(ch))) return false; if (ch) seen.add(ch); return true; })
+    const rest = all.map((p) => ({ p, ch: A.characterOf(p) })).filter(({ p, ch }) => { if (p.userId === myId || LEFT.has(ch) || (ch && seen.has(ch))) return false; if (ch) seen.add(ch); return true; })
       .sort((a, b) => Boolean(b.ch) - Boolean(a.ch)).slice(0, SPOTS.length);
     return rest.map(({ p }, i) => ({ y: SPOTS[i][1], svg: `<g class="xm-ny-mate" style="--i:${i}">${figure(p, ...SPOTS[i])}</g>` })).sort((a, b) => a.y - b.y).map((m) => m.svg).join("");
   }
