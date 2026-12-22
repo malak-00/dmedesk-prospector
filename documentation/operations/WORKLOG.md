@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-22: Dead numbers crossed out, next steps planned in one go, first calls by business, a quick estimate, and View leads back in sight (NOT DEPLOYED)
+## 2026-12-22: Dead numbers crossed out, next steps planned in one go, first calls by business, a quick estimate, and View leads back in sight
 
 **Objective.** Build the four improvements the user chose, and bring back seeing each rep's claimed leads, which the user reported as gone.
 
@@ -15,9 +15,9 @@
 - Names on Today no longer get squeezed when the side menu is collapsed (around 1024 px) or on the smallest phones.
 - Page versions: app 99, today 29, callmode 23, dialtrack 4, callresult 2, remind 2, claimguard 3, badnumbers 1, insights 21, controls 18, style.css 132.
 
-**Database / System Result.** No SQL and no data changed. The Worker has three changes that must go out before the page: `GET /search/insights/rough`, `POST /leads/reminders`, and `numbers` on `/leads/bad-numbers`. Tests: 570 of 570 pass. Sizes 320 to 1920 were checked in the local preview with invented records.
+**Database / System Result.** Deployed 2026-12-22 with the owner's OK: commit `ffd7eed`, Worker `0675cde7-a9a2-4e83-a9fe-8cb676971f88` (before it `7f99937c-3bb3-4b7a-bc0d-01b325429e66`). `/health` answers, the new addresses refuse anyone not signed in, and both sites serve the committed files. No SQL and no data changed. New in the Worker: `GET /search/insights/rough`, `POST /leads/reminders`, and `numbers` on `/leads/bad-numbers`. Tests: 570 of 570 pass. Sizes 320 to 1920 were checked in the local preview with invented records.
 
-**Safety Status.** Local only: not committed, not deployed. Live data was only read. Not checked in the signed-in app.
+**Safety Status.** Who can claim or own a lead is unchanged. Live data was only read. Not checked in the signed-in app.
 
 ## 2026-12-22 — Faster searches, and empty searches that say why
 
