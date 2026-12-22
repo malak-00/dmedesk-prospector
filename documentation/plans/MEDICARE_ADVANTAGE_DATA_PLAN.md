@@ -1,6 +1,6 @@
 # Medicare Advantage plan data
 
-**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phase B live 2026-12-17 (`sql/066` run, Worker and frontend deployed), loaded: Great Plains (245 suppliers), Johns Hopkins (121), Community Health Plan of Washington (409), Devoted Health (2,154) and UPMC (368). UnitedHealthcare: terms read by Caro 2026-12-17, lookup running since then. Phase C not started.
+**Status.** Phase A live 2026-12-16 (`sql/065` run, Worker and frontend deployed). Phase B live 2026-12-17 (`sql/066` run, Worker and frontend deployed), loaded: Great Plains (245 suppliers), Johns Hopkins (121), Community Health Plan of Washington (409), Devoted Health (2,154), UPMC (368) and UnitedHealthcare (2,413, plan year 2026; look up again once its 2027 plans are published). Phase C not started.
 
 ## Goal
 

@@ -1,5 +1,19 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Medicare Advantage: UnitedHealthcare suppliers loaded
+
+**Objective.** Finish the UnitedHealthcare lookup and add its suppliers to the Medicare Advantage label and filter.
+
+**Actions Completed.**
+- The lookup finished at 11:22 PM: 62,972 equipment suppliers checked, 3,184 listed, 2,413 in a Medicare Advantage plan in their own state. Two directory records could not be read; no supplier was left out because of them.
+- Caro approved the totals by state, then the staged run `7ff2b65b-ae61-49cb-85d5-2d765fb2c7ec` was applied.
+
+**Database / System Result.** 2,413 rows written, none removed, staging empty. The other insurers are unchanged: Devoted Health 2,154, Community Health Plan of Washington 409, UPMC 368, Great Plains 245, Johns Hopkins 121. Labeled suppliers went from 3,107 to 5,041. Live filter searches in TX, PA, FL, NE, WA and CA returned only listed suppliers. The first Texas search took 8.0 s, close to the database's 8-second limit; repeats took 3.5 and 0.5 s. No code change or deploy.
+
+**Safety Status.** Safe. Only the Medicare Advantage listings changed; no lead or claim was touched.
+
+**Still to do.** These are 2026 networks (the other insurers' are 2027), and suppliers can leave on 1 January: run the lookup again once UnitedHealthcare publishes its 2027 plans. A manual browser check of the label.
+
 ## 2026-12-22: Michael Jackson day for 23 December (docs/mj.js)
 
 ### Objective
@@ -440,7 +454,7 @@ Production searches with the filter after all four: PA 344, WA 325, TX 234, FL 1
 
 **Safety Status.** Only `ma_network_listings` and its run records were written. Leads are never changed. Loading an insurer replaces only that insurer's listings.
 
-**Still to do.** UnitedHealthcare: all 62,972 equipment suppliers are looked up and 3,184 are listed; which plans they are in is still being read. Then check, load and record it. A manual browser check of the label.
+**Still to do.** A manual browser check of the label. (UnitedHealthcare is done: see "UnitedHealthcare suppliers loaded", 2026-12-22.)
 
 ## 2026-12-22 — Old leads: numbers that add up, four groups with a next step, and safe big batches
 
