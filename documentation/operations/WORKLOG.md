@@ -1,5 +1,38 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Swamp week: peekaboo more often, a rare big Shrek whose jaw drops, finale moved to 8 PM
+
+**Author.** Caro (with Claude).
+
+**Objective.** Make the peekaboo come more often. Add a rare moment where a huge Shrek opens his mouth and another ogre appears inside it. Play the finale at 8 PM.
+
+**Actions Completed.**
+
+- `docs/swamp.js` (v4):
+  - Peekaboo has its own clock: first 30 to 60 s after the page opens, then every 2 to 4 minutes. Before, it came about every 20 minutes, sharing a turn with the walker, rain and green Caro. Never two faces at once.
+  - Big Shrek:
+    - A huge Shrek face (`shrek-grin.jpg`, already in `docs/swamp/`) zooms up on a dimmed screen.
+    - His jaw drops along the gap between his teeth, showing a dark mouth and a tongue, and a little cut-out ogre pops out and waves.
+    - After about 5 s the jaw shuts and he shrinks away.
+    - He takes 8% of the walker-and-friends turns, at most once in 45 minutes, never while someone is typing and never in call mode.
+    - The dimmed screen takes clicks, so nobody clicks something they can't see. Any click, or Escape, sends him away at once.
+    - `?swamp=big` shows him.
+  - No new photos were needed. The jaw is cut out of the existing photo along an outline traced from it.
+  - Finale: from 8 PM Cairo time on 23 December instead of 11 PM.
+- Reaching open tabs: `APP_BUILD` goes from 2 to 3 in `docs/app.js` (v102), and `MIN_APP_BUILD` goes from 2 to 3 in the Worker, frontend first.
+- `docs/index.html`: `swamp.js` v4, `app.js` v102.
+
+**Checks.**
+- `node --check` passes.
+- jsdom: 114 checks, all passing. They cover each step of big Shrek, the click and Escape, the rarity rules, the peekaboo clock, and the finale at 7:50 PM (not yet), 8:05 PM, 11:40 PM and on the 22nd (no).
+- A still frame of the open mouth, drawn with the same outline and sizes, confirmed the jaw lines up with his face.
+- Worker tests on a clean copy of `main` with this change: 577 of 577 (the folder held nothing else at the time).
+- No browser check (AGENTS.md).
+
+**Database / System Result.** No SQL and no data change. The Worker change is one number.
+
+**Safety Status.** Visual only. Big Shrek covers the screen for about 5 s at most, rarely, and goes at a click. The scheduled removal on 24 December still covers everything.
+
 ## 2026-12-22: Swamp week extras: walking ogres, peekaboo, onion rain, a fake update, a runaway button, shiny and deep-fried memes, green Caro, and a finale
 
 **Author.** Caro (with Claude).

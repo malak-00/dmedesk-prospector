@@ -7,17 +7,18 @@
      "LEGENDARY OGRE".
    - Stickers: about 20 seconds after the page opens, then every few minutes, a meme sticker slaps onto the left or
      right edge of the screen, half off it. Clicking one peels it off. At most four at once.
-   - Every few minutes, one of: an ogre walking along the bottom of the screen; a face peeking up from the bottom
-     that ducks when the mouse comes near; a shower of onions and ogre heads; or Caro turning green for a few minutes
-     and saying so.
-   - Finale: on 23 December from 11 PM Cairo time (the last half hour of the shift), one last swarm, a parade and a
-     credits window, then it stops on that computer.
+   - Peekaboo, every 2 to 4 minutes: a face peeks up from the bottom and ducks when the mouse comes near.
+   - Every few minutes, one of: an ogre walking along the bottom of the screen; a shower of onions and ogre heads;
+     Caro turning green for a few minutes and saying so; or, rarely (at most once in 45 minutes), a huge Shrek face
+     that drops its jaw while a little ogre pops out of its mouth and waves. A click or Escape sends him away.
+   - Finale: on 23 December from 8 PM Cairo time, one last swarm, a parade and a credits window, then it stops on
+     that computer.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in, and pop-ups also wait while
    someone is typing. The walker, peekaboo and rain never take clicks. Nothing is sent or saved anywhere except the
    on/off switch and "finale seen", both kept on this device.
    Anyone can turn it all off with "Swamp memes" in Caro's panel (rendered by buddy.js from window.dmeSwamp).
    To see something straight away, add ?swamp= to the address with: 1, swarm, stubborn, runaway, update, shiny,
-   fried, sticker, stickers, walker, peek, rain, caro or finale.
+   fried, sticker, stickers, walker, peek, rain, caro, big or finale.
    From 24 December it does nothing. When convenient, delete this file, its <script> line in index.html, the switch
    in buddy.js and docs/swamp/.
    Loaded after app.js and buddy.js; uses getSession(), showToast() and window.dmeBuddy.say(). */
@@ -111,9 +112,20 @@
   const PEEK_NEAR_PX = 140; // the mouse this close makes it duck
   const RAIN_MS = 7 * SEC;
   const CARO_GREEN_MS = 3 * MIN;
+  const PEEK_FIRST = [30 * SEC, 60 * SEC]; // peekaboo has its own clock, so it comes often
+  const PEEK_GAP = [2 * MIN, 4 * MIN];
+  // Big Shrek: a rare turn of the walker-and-friends roll, never while someone is typing.
+  const BIG_CHANCE = 0.08;
+  const BIG_COOLDOWN = 45 * MIN;
+  const BIG_FACE = "swamp/shrek-grin.jpg";
+  // The outline of his jaw in that photo, in the part the stage shows (x 130 to 560, y 30 to 470 of 735 x 525):
+  // along the gap between his teeth, then down his cheeks and round his chin. The jaw drops along this line.
+  const JAW = "polygon(31.4% 53.64%,36.05% 57.73%,39.53% 59.09%,46.51% 59.32%,53.49% 59.09%,60.47% 58.41%,65.58% 57.05%," +
+    "72.09% 56.82%,79.07% 58.64%,80.93% 64.77%,79.07% 71.59%,73.26% 77.73%,65.12% 82.27%,53.49% 84.55%,41.86% 84.09%," +
+    "33.72% 80.68%,27.44% 75%,23.72% 69.32%,22.09% 62.5%,23.72% 57.27%,27.91% 54.55%)";
   // Finale
   const FINALE_DAY = "2026-12-23";
-  const FINALE_FROM = 23 * 60; // 11 PM Cairo time, the last half hour of the shift (shift.js)
+  const FINALE_FROM = 20 * 60; // 8 PM Cairo time, while everyone is still on shift (shift.js: 3:30 to 11:30 PM)
   const FINALE_CHECK = 30 * SEC;
   const CREDITS_AFTER = 4500; // the swarm and parade first, then the credits
 
@@ -135,6 +147,9 @@
   let finaleTimer = 0;
   let caroTimer = 0;
   let caroSpoke = 0;
+  let peekTimer = 0;
+  let lastBig = 0;
+  let bigClose = null; // sends the big Shrek away, while he is on screen
   let finished = (() => { try { return localStorage.getItem(FINALE_KEY) === "done"; } catch { return false; } })();
 
   function signedIn() {
@@ -223,7 +238,30 @@
   box-shadow:0 2px 6px rgba(0,0,0,.35)}
 html.swamp-infected .buddy-launch img,html.swamp-infected .buddy-pose,html.swamp-infected #buddyPanelImg{
   filter:hue-rotate(75deg) saturate(1.7) brightness(1.03);transition:filter .6s}
-html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp-peek,html.call-open .swamp-rain{display:none}
+.swamp-big{position:fixed;inset:0;z-index:10001;cursor:pointer;background:rgba(0,0,0,0);transition:background .3s}
+.swamp-big.is-in{background:rgba(0,0,0,.55)}
+.swamp-big.is-leaving{background:rgba(0,0,0,0)}
+.swamp-stage{position:absolute;left:50%;top:50%;height:min(78vh,760px);aspect-ratio:430/440;--drop:calc(min(78vh,760px) * .22);
+  transform:translate(-50%,-50%) scale(.15);opacity:0;transition:transform .55s cubic-bezier(.2,1.4,.4,1),opacity .25s}
+.swamp-big.is-in .swamp-stage{transform:translate(-50%,-50%) scale(1);opacity:1}
+.swamp-big.is-leaving .swamp-stage{transform:translate(-50%,-50%) scale(.15);opacity:0;transition:transform .4s ease-in,opacity .4s}
+.swamp-stage>div{position:absolute;inset:0}
+.swamp-face,.swamp-jaw{overflow:hidden}
+.swamp-face img,.swamp-jaw img{position:absolute;left:-30.23%;top:-6.82%;width:170.93%;max-width:none;height:auto;-webkit-user-drag:none}
+.swamp-face{-webkit-mask-image:radial-gradient(ellipse 70% 65% at 50% 45%,#000 72%,transparent 100%);
+  mask-image:radial-gradient(ellipse 70% 65% at 50% 45%,#000 72%,transparent 100%)}
+.swamp-cavity{clip-path:${JAW};background:radial-gradient(ellipse at 50% 12%,#7a1d12,#2a0806 55%,#0d0202);opacity:0;transition:opacity .1s}
+.swamp-stage>.swamp-tongue{inset:auto;left:36%;top:50%;width:26%;height:11%;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 30%,#e27a84,#a83848);opacity:0;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .1s}
+.swamp-jaw{clip-path:${JAW};transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.swamp-big.is-open .swamp-cavity{opacity:1}
+.swamp-big.is-open .swamp-jaw{transform:translateY(var(--drop))}
+.swamp-big.is-open .swamp-tongue{transform:translateY(var(--drop));opacity:1;transition-delay:0s,.15s}
+.swamp-stage>.swamp-inside{inset:auto;left:48.4%;bottom:17%;height:34%;transform:translateX(-50%) scale(0);transform-origin:50% 100%;
+  transition:transform .4s cubic-bezier(.2,1.6,.4,1)}
+.swamp-big.is-out .swamp-inside{transform:translateX(-50%) scale(1)}
+.swamp-inside img{display:block;height:100%;width:auto;transform-origin:50% 100%;animation:swampWave .45s ease-in-out infinite alternate;-webkit-user-drag:none}
+html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp-peek,html.call-open .swamp-rain,html.call-open .swamp-big{display:none}
 @media (max-width:600px){.swamp-sticker{width:76px;height:76px}.swamp-walker{height:96px}.swamp-peek{height:180px}}
 @keyframes swampIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 @keyframes swampShake{0%,100%{translate:0}20%{translate:-6px}40%{translate:6px}60%{translate:-4px}80%{translate:4px}}
@@ -234,6 +272,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
 @keyframes swampRoll{to{transform:translateY(calc(-100% - 180px))}}
 @keyframes swampWalk{from{transform:translateX(var(--from))}to{transform:translateX(var(--to))}}
 @keyframes swampBob{from{translate:0 0;rotate:-4deg}to{translate:0 -7px;rotate:4deg}}
+@keyframes swampWave{from{rotate:-7deg}to{rotate:7deg}}
 @keyframes swampFall{from{transform:translateY(0) rotate(0)}to{transform:translateY(calc(100vh + 120px)) rotate(var(--spin))}}
 @media (prefers-reduced-motion:reduce){.swamp-win,.swamp-win.is-shaky,.swamp-sticker,.swamp-sticker.is-peeling,
   .swamp-win.is-shiny .swamp-pic::after,.swamp-sticker.is-shiny::after,.swamp-walker img{animation:none}
@@ -536,6 +575,50 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     setTimeout(() => box.remove(), RAIN_MS);
   }
 
+  // A huge Shrek face zooms up in the middle of the screen, drops his jaw, and a little ogre pops out of his mouth and
+  // waves. Then the jaw shuts and he shrinks away, about 5 seconds in all. The dimmed screen behind him takes clicks,
+  // so nobody clicks something they can't see: any click, or Escape, sends him away at once. False if one is up.
+  function bigShrek() {
+    if (document.querySelector(".swamp-big")) return false;
+    injectStyles();
+    lastBig = Date.now();
+    const el = document.createElement("div");
+    el.className = "swamp-big";
+    el.setAttribute("aria-hidden", "true");
+    el.title = "Click to send him away";
+    el.innerHTML = '<div class="swamp-stage"><div class="swamp-face"><img alt="" draggable="false"></div><div class="swamp-cavity"></div>' +
+      '<div class="swamp-tongue"></div><div class="swamp-inside"><img alt="" draggable="false"></div>' +
+      '<div class="swamp-jaw"><img alt="" draggable="false"></div></div>';
+    const [face, small, jaw] = el.querySelectorAll("img");
+    const steps = [];
+    let gone = false;
+    const close = () => {
+      if (gone) return;
+      gone = true;
+      if (bigClose === close) bigClose = null;
+      steps.forEach(clearTimeout);
+      el.classList.remove("is-open", "is-out");
+      el.classList.add("is-leaving");
+      setTimeout(() => el.remove(), 420);
+    };
+    bigClose = close;
+    face.addEventListener("error", close);
+    face.src = BIG_FACE;
+    jaw.src = BIG_FACE;
+    small.src = pick(CUTOUTS);
+    el.addEventListener("click", close);
+    document.body.append(el);
+    const at = (ms, fn) => steps.push(setTimeout(fn, ms));
+    at(30, () => el.classList.add("is-in"));
+    at(900, () => el.classList.add("is-open"));
+    at(1250, () => el.classList.add("is-out"));
+    at(4300, () => el.classList.remove("is-out"));
+    at(4700, () => el.classList.remove("is-open"));
+    at(5200, close);
+    return true;
+  }
+  const bigAllowed = () => !reducedMotion() && !busy() && Date.now() - lastBig >= BIG_COOLDOWN;
+
   // Caro turns green for a few minutes and says something about it. False when she already is.
   // She speaks as a passing remark ("line" in buddy.js: short, skipped when she is busy or you're on a call), at most
   // twice per page and each remark once a day, so it never crowds out her real tips and notes.
@@ -576,7 +659,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     if (!preview) {
       finished = true;
       try { localStorage.setItem(FINALE_KEY, "done"); } catch { /* shown again after a reload, at worst */ }
-      [popTimer, stickerTimer, ambientTimer, finaleTimer].forEach(clearTimeout);
+      [popTimer, stickerTimer, ambientTimer, peekTimer, finaleTimer].forEach(clearTimeout);
     }
     rain(48);
     if (!reducedMotion()) { walk(CUTOUTS[0], 1); walk(CUTOUTS[1], -1); }
@@ -645,11 +728,26 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     }
     const r = Math.random();
     const moving = !reducedMotion();
-    if (r < 0.35 && moving) walk();
-    else if (r < 0.65) peek();
-    else if (r < 0.85 && moving) rain();
-    else if (!infectCaro()) peek();
+    if (r < BIG_CHANCE && bigAllowed()) bigShrek();
+    else if (r < 0.45 && moving) walk(); // also when big Shrek was rolled but isn't allowed right now
+    else if (r < 0.75 && moving) rain();
+    else if (!infectCaro() && moving) walk();
     scheduleAmbient(AMBIENT_GAP);
+  }
+
+  function schedulePeek(range) {
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(peekTick, rand(range[0], range[1]));
+  }
+
+  function peekTick() {
+    if (over() || finished) return;
+    if (away()) {
+      peekTimer = setTimeout(peekTick, RETRY);
+      return;
+    }
+    if (!document.querySelector(".swamp-peek")) peek();
+    schedulePeek(PEEK_GAP);
   }
 
   function finaleTick() {
@@ -666,6 +764,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     schedulePop(FIRST);
     scheduleSticker(STICKER_FIRST);
     scheduleAmbient(AMBIENT_FIRST);
+    schedulePeek(PEEK_FIRST);
     clearTimeout(finaleTimer);
     finaleTimer = setTimeout(finaleTick, FINALE_CHECK);
   }
@@ -674,13 +773,15 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     [...open].forEach(closeWin);
     stickers.forEach((s) => s.el.remove());
     stickers = [];
-    document.querySelectorAll(".swamp-walker, .swamp-peek, .swamp-rain").forEach((el) => el.remove());
+    if (bigClose) bigClose();
+    document.querySelectorAll(".swamp-walker, .swamp-peek, .swamp-rain, .swamp-big").forEach((el) => el.remove());
     root.classList.remove("swamp-infected");
   }
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (open.size) [...open].forEach(closeWin);
+      if (bigClose) bigClose();
     } else {
       lastKey = Date.now();
     }
@@ -717,6 +818,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
       peek: () => peek(),
       rain: () => rain(),
       caro: () => infectCaro(),
+      big: () => bigShrek(),
       finale: () => finale(true),
     };
     setTimeout(previews[ask] || (() => pop()), 1500);
