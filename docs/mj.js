@@ -1,30 +1,34 @@
 /* Michael Jackson day: a harmless prank for 23 December only, by each person's own clock (after swamp week).
-   The shift runs as a setlist: from 3:30 PM Cairo time a new song takes over every 35 minutes, oldest first, and
-   Caro says which one is "now playing". Each song brings pop-ups with pictures from that song now and then, and
-   once one gag of its own:
+   Nothing happens before 3:30 PM Cairo time. From then the shift runs as a setlist: a new song takes over every 35
+   minutes, oldest first, and Caro says which one is "now playing". A pop-up comes every 3 to 4 minutes with him
+   dancing to the song (the four poses from that song's picture, one per beat), or now and then a "hee hee" meme, and
+   each song has one gag of its own, once:
    - Don't Stop 'Til You Get Enough: a pop-up that dances harder with every click and leaves after ten.
    - Billie Jean: for a minute, the floor lights up wherever the mouse goes.
    - Wanna Be Startin' Somethin': a progress bar starts something and never says what.
    - Thriller: night falls on the app for a few seconds (purple sky, full moon, bats) and the buttons shuffle in step.
-   - Bad: a "Certified Bad" award made out to the agent by name, with the certificate to download.
+   - Bad: a "Certified Bad" award made out to the agent by name ("You know I am bad."), with the certificate to
+     download.
    - Man in the Mirror: the app flips like a mirror for three seconds.
    - Smooth Criminal: a scan for smooth criminals finds one (you); Quarantine puts a fedora by your name for the day.
    - Black or White: the app goes black and white for ten seconds and a pop-up's picture morphs from face to face.
    - Remember the Time: for a minute the app turns gold, sand trickles down the sides and the headings turn into
-     hieroglyphs; Caro wears a pharaoh's headdress for ten minutes.
+     hieroglyphs, and the pharaoh (Caro, in her pharaoh picture) says hello. Caro is the pharaoh, on her button and in
+     her speech bubbles, all through Remember the Time, and dances beside him in its act at the concert.
    Finale at 8:50 PM Cairo time: a concert in the app. Curtains open, a crowd bobs along the bottom and stage lights
-   sweep, then four acts (Thriller, Billie Jean, Black or White, Remember the Time) and an encore (Heal the World:
-   snow and a holiday thank-you), each to an original tune played by the browser (no song file, and none of his
-   recordings or melodies). Then a ticket with the agent's name to download, and the team picture. After the
-   finale it stops on that computer.
+   sweep, then four acts (Thriller, Billie Jean, Black or White, Remember the Time), each with him dancing centre
+   stage in that song's outfit, and an encore (Heal the World: the whole cast dances, snow and a holiday thank-you),
+   each to an original tune played by the browser (no song file, and none of his recordings or melodies). Then a
+   ticket with the agent's name to download, and the team picture. After the finale it stops on that computer.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in; pop-ups and gags also wait
-   while someone is typing, and an effect still running when call mode opens stops at once. Escape closes and stops
-   it all. Nothing is sent anywhere: this device keeps the on/off switch, which gags it has had, the fedora and
-   "finale seen".
+   while someone is typing and for 5 minutes after a phone number is clicked (dialing), and an effect still running
+   when call mode opens stops at once. Escape closes and stops it all. Nothing is sent anywhere: this device keeps the
+   on/off switch, which gags it has had, the fedora and "finale seen".
    The switch in Caro's panel ("MJ memes", rendered by buddy.js from window.dmeSwamp) is swamp week's switch, so
    whoever turned the swamp off stays off.
    To try something, add ?mj= to the address (works from 22 December): a song's id for its gag (dontstop,
-   billiejean, startin, thriller, bad, mirror, smooth, bw, rtt), or pop, pop-<id>, trio, heal, ticket, music, finale.
+   billiejean, startin, thriller, bad, mirror, smooth, bw, rtt), or pop, pop-<id>, trio, meme, hehe, nohehe, heal,
+   ticket, music, finale. (swamp.js stays out of the way of these previews.)
    From 24 December it does nothing. When convenient, delete this file, its <script> line in index.html and docs/mj/.
    Loaded after app.js, buddy.js and swamp.js; uses getSession(), showToast() and window.dmeBuddy.say(). */
 (function () {
@@ -37,94 +41,179 @@
   const ask = new URLSearchParams(window.location.search).get("mj");
   if (!live() && !(ask && Date.now() >= PREVIEW_FROM && Date.now() < DAY_ENDS)) return;
 
-  // Pictures from each song, in docs/mj/. Until a song has some, its pop-ups show a little drawing instead.
-  const PICS = {
-    dontstop: [],
-    billiejean: [],
-    startin: [],
-    thriller: [],
-    bad: [],
-    mirror: [],
-    smooth: [],
-    bw: [],
-    rtt: [],
-    heal: [],
+  // The four poses on each song's picture (docs/mj/<song>.webp, 1344 x 756, see-through), left to right: each pose's
+  // outline as x,y pairs in the picture's pixels, cut around a neighbour's hand or foot where they reach over.
+  const SHEET = { w: 1344, h: 756 };
+  const POSES = {
+    dontstop: [
+      [346,174,346,678,92,678,92,174],
+      [686,154,686,672,348,672,348,154],
+      [964,152,964,332,962,332,962,344,960,344,960,348,962,348,962,352,958,352,958,356,956,356,956,360,952,360,952,
+       364,950,364,950,376,952,376,952,380,954,380,954,384,956,384,956,388,960,388,960,392,964,392,964,680,700,680,
+       700,152],
+      [1316,142,1316,668,950,668,950,666,960,666,960,662,964,662,964,650,960,650,960,646,956,646,956,642,950,642,950,
+       142],
+    ],
+    billiejean: [
+      [316,178,316,678,90,678,90,178],
+      [668,160,668,672,380,672,380,160],
+      [934,158,934,678,714,678,714,158],
+      [1286,150,1286,670,1014,670,1014,150],
+    ],
+    startin: [
+      [346,178,346,678,92,678,92,178],
+      [652,162,652,674,356,674,356,162],
+      [974,154,974,158,972,158,972,170,974,170,974,174,978,174,978,178,980,178,980,182,984,182,984,186,986,186,986,
+       680,676,680,676,154],
+      [1316,88,1316,668,944,668,944,664,964,664,964,652,962,652,962,648,958,648,958,644,952,644,952,640,946,640,946,
+       632,944,632,944,512,946,512,946,488,944,488,944,336,946,336,946,332,958,332,958,328,962,328,962,316,974,316,
+       974,312,982,312,982,304,984,304,984,292,986,292,986,288,984,288,984,284,982,284,982,280,978,280,978,276,944,
+       276,944,88],
+    ],
+    thriller: [
+      [346,176,346,678,58,678,58,176],
+      [672,162,672,672,348,672,348,162],
+      [972,166,972,682,710,682,710,166],
+      [1316,144,1316,668,990,668,990,144],
+    ],
+    bad: [
+      [348,176,348,678,56,678,56,176],
+      [696,162,696,210,670,210,670,214,668,214,668,222,672,222,672,226,684,226,684,238,686,238,686,246,690,246,690,
+       254,696,254,696,672,348,672,348,162],
+      [964,154,964,338,962,338,962,342,960,342,960,350,956,350,956,358,954,358,954,362,952,362,952,366,950,366,950,
+       370,948,370,948,374,950,374,950,378,952,378,952,382,958,382,958,386,962,386,962,390,964,390,964,680,668,680,
+       668,394,672,394,672,390,678,390,678,386,684,386,684,382,696,382,696,370,694,370,694,366,692,366,692,362,690,
+       362,690,358,684,358,684,354,680,354,680,350,668,350,668,154],
+      [1316,146,1316,668,948,668,948,666,962,666,962,662,964,662,964,650,960,650,960,646,956,646,956,642,950,642,950,
+       638,948,638,948,146],
+    ],
+    mirror: [
+      [348,196,348,678,66,678,66,196],
+      [678,162,678,166,684,166,684,174,682,174,682,182,684,182,684,186,686,186,686,190,690,190,690,194,692,194,692,
+       206,694,206,694,210,696,210,696,672,348,672,348,162],
+      [964,108,964,680,654,680,654,392,682,392,682,388,684,388,684,384,696,384,696,372,694,372,694,364,692,364,692,
+       360,688,360,688,356,684,356,684,352,668,352,668,348,654,348,654,108],
+      [1264,140,1264,682,970,682,970,140],
+    ],
+    smooth: [
+      [346,168,346,678,82,678,82,168],
+      [640,156,640,680,348,680,348,156],
+      [964,146,964,334,962,334,962,338,960,338,960,342,958,342,958,350,960,350,960,354,956,354,956,358,954,358,954,
+       362,952,362,952,366,948,366,948,374,950,374,950,378,952,378,952,382,954,382,954,386,958,386,958,390,956,390,
+       956,398,954,398,954,406,964,406,964,680,666,680,666,146],
+      [1316,138,1316,668,948,668,948,666,960,666,960,662,964,662,964,650,960,650,960,646,954,646,954,642,948,642,948,
+       138],
+    ],
+    bw: [
+      [366,158,366,318,364,318,364,322,360,322,360,334,356,334,356,338,354,338,354,342,350,342,350,346,348,346,348,
+       362,350,362,350,366,354,366,354,370,360,370,360,374,366,374,366,678,72,678,72,158],
+      [700,166,700,210,642,210,642,214,640,214,640,222,642,222,642,226,644,226,644,230,608,230,608,238,604,238,604,
+       246,608,246,608,250,612,250,612,254,618,254,618,258,624,258,624,262,660,262,660,266,664,266,664,270,676,270,
+       676,274,682,274,682,278,690,278,690,282,700,282,700,672,364,672,364,670,366,670,366,662,364,662,364,654,358,
+       654,358,650,354,650,354,646,352,646,352,642,348,642,348,166],
+      [1052,156,1052,300,1030,300,1030,304,1024,304,1024,308,1020,308,1020,312,1018,312,1018,316,1016,316,1016,320,
+       1014,320,1014,324,1010,324,1010,328,1004,328,1004,332,1002,332,1002,336,1000,336,1000,340,998,340,998,344,996,
+       344,996,364,1042,364,1042,368,1040,368,1040,376,1038,376,1038,380,1036,380,1036,392,1034,392,1034,396,1032,396,
+       1032,400,1030,400,1030,404,1028,404,1028,408,1026,408,1026,416,1028,416,1028,420,1030,420,1030,424,1036,424,
+       1036,428,1042,428,1042,432,1052,432,1052,680,604,680,604,396,678,396,678,392,690,392,690,388,694,388,694,380,
+       692,380,692,376,700,376,700,368,696,368,696,364,692,364,692,360,688,360,688,356,680,356,680,352,682,352,682,
+       340,640,340,640,336,632,336,632,332,628,332,628,328,616,328,616,324,610,324,610,320,604,320,604,156],
+      [1260,142,1260,678,996,678,996,266,998,266,998,262,1000,262,1000,258,1028,258,1028,254,1040,254,1040,250,1044,
+       250,1044,246,1046,246,1046,242,1050,242,1050,238,1052,238,1052,234,1050,234,1050,230,1044,230,1044,226,1012,
+       226,1012,222,1014,222,1014,214,1012,214,1012,210,996,210,996,142],
+    ],
+    rtt: [
+      [388,178,388,678,26,678,26,178],
+      [688,162,688,290,686,290,686,310,684,310,684,338,682,338,682,346,674,346,674,350,666,350,666,354,654,354,654,
+       358,646,358,646,362,642,362,642,370,648,370,648,374,680,374,680,382,688,382,688,678,412,678,412,162],
+      [1018,154,1018,162,1016,162,1016,166,1012,166,1012,170,1008,170,1008,174,1004,174,1004,178,1000,178,1000,182,
+       996,182,996,186,994,186,994,190,992,190,992,194,988,194,988,206,992,206,992,210,994,210,994,214,1000,214,1000,
+       218,1004,218,1004,222,1008,222,1008,226,1012,226,1012,230,1018,230,1018,674,642,674,642,298,644,298,644,294,
+       646,294,646,290,642,290,642,234,646,234,646,230,652,230,652,226,662,226,662,222,678,222,678,218,686,218,686,
+       214,688,214,688,210,686,210,686,206,642,206,642,154],
+      [1310,118,1310,670,988,670,988,374,1006,374,1006,370,1018,370,1018,362,1014,362,1014,358,1008,358,1008,354,996,
+       354,996,350,988,350,988,118],
+    ],
   };
+  // Two memes that pop up now and then, whatever is playing. The first gets a speech bubble.
+  const MEMES = [
+    { id: "hehe", src: "mj/hee-hee.jpg", title: "hee_hee.exe", text: "Unexpected hee hee detected on this computer.", bubble: "Hee hee!", buttons: ["Hee hee", "OK"] },
+    { id: "nohehe", src: "mj/no-hee-hee.jpg", title: "no_hee_hee.exe", text: "He's waiting for an answer.", buttons: ["Hee hee!", "No hee hee"] },
+  ];
+  const CARO_PHARAOH = "mj/caro-pharaoh.webp"; // Caro as the pharaoh, for Remember the Time
   const TEAM_PIC = "avatar/team.webp"; // the team picture at the end of the finale, with a link to download it
 
   // The setlist, oldest first. from: when the song takes over, in minutes after midnight, Cairo time.
   const SONGS = [
     {
-      id: "dontstop", title: "Don't Stop 'Til You Get Enough", album: "Off the Wall", year: 1979, from: 15 * 60 + 30, art: "disco",
+      id: "dontstop", title: "Don't Stop 'Til You Get Enough", album: "Off the Wall", year: 1979, from: 15 * 60 + 30, art: "disco", bpm: 119,
       tease: "Expect a little disco.",
       titles: ["dont_stop.exe", "off_the_wall.sys", "disco_mode.exe"],
       lines: ["This pop-up will keep dancing until it has had enough.", "Disco mode is on. It was always on.", "Your mouse has been asked to dance. It said yes."],
       buttons: [["Keep dancing", "OK"], ["Boogie", "Fine"]],
     },
     {
-      id: "billiejean", title: "Billie Jean", album: "Thriller", year: 1982, from: 16 * 60 + 5, art: "glove",
+      id: "billiejean", title: "Billie Jean", album: "Thriller", year: 1982, from: 16 * 60 + 5, art: "glove", bpm: 117,
       tease: "Watch your step today.",
       titles: ["billie_jean.exe", "sidewalk.dll", "one_glove.sys"],
       lines: ["One sequined glove detected on this PC. Just the one.", "Every tile you step on today may light up. Watch your step.", "Spotlight driver installed. Your cursor is famous now."],
       buttons: [["Light it up", "OK"], ["Sparkle", "Fine"]],
     },
     {
-      id: "startin", title: "Wanna Be Startin' Somethin'", album: "Thriller", year: 1982, from: 16 * 60 + 40, art: "star",
+      id: "startin", title: "Wanna Be Startin' Somethin'", album: "Thriller", year: 1982, from: 16 * 60 + 40, art: "star", bpm: 122,
       tease: "Something is about to start.",
       titles: ["startin_somethin.exe", "start.bat"],
       lines: ["Something is about to start. Nobody has said what.", "Please wait while we start something.", "Something has started somewhere. Stay calm."],
       buttons: [["Start it", "OK"], ["Start something else", "Fine"]],
     },
     {
-      id: "thriller", title: "Thriller", album: "Thriller", year: 1982, from: 17 * 60 + 15, art: "moon",
+      id: "thriller", title: "Thriller", album: "Thriller", year: 1982, from: 17 * 60 + 15, art: "moon", bpm: 118,
       tease: "It might get dark in here.",
       titles: ["thriller.exe", "midnight.sys", "red_jacket.dll"],
       lines: ["A red jacket has been installed. It has a lot of zips.", "The zombies would like a word about your leads.", "Night mode has been switched on. Nobody asked."],
       buttons: [["Run", "Dance with them"], ["Hide", "OK"]],
     },
     {
-      id: "bad", title: "Bad", album: "Bad", year: 1987, from: 17 * 60 + 50, art: "fedora",
+      id: "bad", title: "Bad", album: "Bad", year: 1987, from: 17 * 60 + 50, art: "fedora", bpm: 114,
       tease: "Someone here is about to be certified.",
       titles: ["bad.exe", "buckles.sys"],
-      lines: ["Too many buckles. This PC can't handle the outfit.", "Bad level: maximum. Please stay this bad.", "Warning: this pop-up is Bad. In the good way."],
+      lines: ["You know I am bad.", "Too many buckles. This PC can't handle the outfit.", "Bad level: maximum. Please stay this bad.", "Warning: this pop-up is Bad. You know I am bad."],
       buttons: [["Very bad", "OK"], ["Badder", "Fine"]],
     },
     {
-      id: "mirror", title: "Man in the Mirror", album: "Bad", year: 1987, from: 18 * 60 + 25, art: "mirror",
+      id: "mirror", title: "Man in the Mirror", album: "Bad", year: 1987, from: 18 * 60 + 25, art: "mirror", bpm: 100,
       tease: "Someone in here is looking good. Check the screen.",
       titles: ["man_in_the_mirror.exe", "mirror.dll"],
       lines: ["Reflection error: the mirror looked back.", "Looking good. The mirror agrees.", "Mirror update installed: left is now right. Probably."],
       buttons: [["Wave at it", "OK"], ["Wink", "Fine"]],
     },
     {
-      id: "smooth", title: "Smooth Criminal", album: "Bad", year: 1987, from: 19 * 60, art: "fedora",
+      id: "smooth", title: "Smooth Criminal", album: "Bad", year: 1987, from: 19 * 60, art: "fedora", bpm: 118,
       tease: "Security is scanning for smooth criminals.",
       titles: ["smooth_criminal.exe", "white_suit.sys"],
       lines: ["Smoothness at critical levels. Leaning at 45 degrees.", "A very smooth criminal was seen near your leads.", "Your shoes are too shiny. Please calm them down."],
       buttons: [["Lean", "OK"], ["Lean further", "Fine"]],
     },
     {
-      id: "bw", title: "Black or White", album: "Dangerous", year: 1991, from: 19 * 60 + 35, art: "half",
+      id: "bw", title: "Black or White", album: "Dangerous", year: 1991, from: 19 * 60 + 35, art: "half", bpm: 115,
       tease: "Colours may vary.",
       titles: ["black_or_white.exe", "morph.exe", "colour_driver.sys"],
       lines: ["Colour driver unplugged. Back in a moment.", "Morphing in progress. Faces may vary.", "This pop-up comes in two colours."],
       buttons: [["Black", "White"], ["Morph", "OK"]],
     },
     {
-      id: "rtt", title: "Remember the Time", album: "Dangerous", year: 1991, from: 20 * 60 + 10, art: "pyramid",
-      tease: "Welcome to Egypt. Oh wait, you're already here.",
+      id: "rtt", title: "Remember the Time", album: "Dangerous", year: 1991, from: 20 * 60 + 10, art: "pyramid", bpm: 108,
+      tease: "Welcome to Egypt. Oh wait, you're already here. And I'm the pharaoh for this one.",
       titles: ["remember_the_time.exe", "pharaoh.sys", "palace.dll"],
       lines: ["Welcome to the palace. Please wipe your sandals.", "The pharaoh would like a demo. Today.", "Sand detected in your keyboard. Very Cairo."],
       buttons: [["I remember", "OK"], ["Bow to the pharaoh", "Fine"]],
     },
   ];
   const ENCORE = {
-    id: "heal", title: "Heal the World", album: "Dangerous", year: 1991, art: "globe",
+    id: "heal", title: "Heal the World", album: "Dangerous", year: 1991, art: "globe", bpm: 76,
     titles: ["heal_the_world.exe"], lines: [], buttons: [["Happy holidays!"]],
   };
-  [...SONGS, ENCORE].forEach((s) => { s.pics = PICS[s.id]; });
   const SONG = Object.fromEntries([...SONGS, ENCORE].map((s) => [s.id, s]));
-  const ALL_PICS = [...new Set([...SONGS, ENCORE].flatMap((s) => s.pics))];
 
   // Little drawings, used until a song has pictures (and for the fedora and the headdress).
   const ART = {
@@ -156,12 +245,6 @@
   // A small black fedora with a white band, for the name of whoever gets "quarantined".
   const FEDORA_SMALL = '<svg viewBox="0 0 40 24" width="100%" height="100%" aria-hidden="true"><path d="M2 18c6 4 30 4 36 0 2-1 0-3-2-2-8 3-24 3-32 0-2-1-4 1-2 2z" fill="#111"/>' +
     '<path d="M9 17c-1-6 1-12 5-14 2-1 4 1 6 0 2 1 4-1 6 0 4 2 6 8 5 14-7 2-15 2-22 0z" fill="#1d1d1d"/><path d="M9 13c7 2 15 2 22 0v4c-7 2-15 2-22 0z" fill="#f4f1ea"/></svg>';
-  // A pharaoh's striped headdress for Caro, with the cobra at the front.
-  const NEMES = '<svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><defs><pattern id="mjNemes" width="10" height="10" patternUnits="userSpaceOnUse">' +
-    '<rect width="10" height="10" fill="#1f4fa8"/><rect width="10" height="5" fill="#e8b923"/></pattern></defs>' +
-    '<path d="M60 6C32 6 16 24 14 46L8 112h24V62c0-20 12-30 28-30s28 10 28 30v50h24l-6-66C104 24 88 6 60 6z" fill="url(#mjNemes)" stroke="#7a5a00" stroke-width="2"/>' +
-    '<path d="M32 62c0-20 12-30 28-30s28 10 28 30" fill="none" stroke="#e8b923" stroke-width="6"/>' +
-    '<path d="M60 12c-4 0-6 4-6 8 0 5 3 8 6 12 3-4 6-7 6-12 0-4-2-8-6-8z" fill="#e8b923" stroke="#7a5a00" stroke-width="1.5"/></svg>';
   const BAT = '<svg viewBox="0 0 44 20" width="100%" height="100%" aria-hidden="true"><path d="M0 6q8-6 14 2q4-6 8-2q4-4 8 2q6-8 14-2q-8 0-10 8q-4-4-6 0q-3-5-6-2q-3-3-6 2q-2-4-6 0q-2-8-10-8z" fill="#1a1022"/></svg>';
   // Remember the Time: each letter becomes a hieroglyph (the uniliteral signs, roughly by sound).
   const GLYPHS = {
@@ -174,10 +257,13 @@
   const MIN = 60 * SEC;
   const TICK = 30 * SEC; // how often it checks the setlist and the finale
   const FIRST_TICK = 3 * SEC;
-  const FIRST = [90 * SEC, 4 * MIN]; // the first pop-up comes a minute or few after the page opens
-  const GAP = [6 * MIN, 12 * MIN]; // then one every 6 to 12 minutes
-  const RETRY = MIN; // busy (a call, typing, the tab hidden, switched off): try again a minute later
+  const SHOW_FROM = 15 * 60 + 30; // nothing before 3:30 PM Cairo time, when the shift starts
+  const FIRST = [MIN, 3 * MIN]; // the first pop-up comes a minute or few after the page opens (or after 3:30 PM)
+  const GAP = [3 * MIN, 4 * MIN]; // then one every 3 to 4 minutes
+  const RETRY = MIN; // busy (a call, dialing, typing, the tab hidden, switched off) or too early: try again a minute later
   const TYPING_MS = 15 * SEC; // a key pressed this recently counts as typing
+  const DIAL_QUIET = 5 * MIN; // a phone number clicked this recently counts as dialing (or on the call)
+  const MEME_CHANCE = 0.15; // sometimes a "hee hee" meme instead
   const TRIO_CHANCE = 0.25; // sometimes three at once
   const GAG_AFTER = [90 * SEC, 5 * MIN]; // a song's gag comes this long after it takes over (or the page opens)
   const MAX_OPEN = 8;
@@ -189,7 +275,7 @@
   const MIRROR_MS = 3 * SEC;
   const BW_MS = 10 * SEC;
   const GOLD_MS = MIN;
-  const PHARAOH_MS = 10 * MIN;
+  const PHARAOH_MS = 10 * MIN; // Caro as the pharaoh, when it isn't Remember the Time on the day (a preview)
   const MORPH_EVERY = 2400;
   // Finale
   const FINALE_DAY = "2026-12-23";
@@ -245,7 +331,19 @@
     if (root.classList.contains("call-open")) return true;
     return !!document.querySelector(".account-overlay");
   }
-  const busy = () => away() || Date.now() - lastKey < TYPING_MS;
+  // When a phone number was last clicked (dialing out, as Caro counts calls).
+  let phoneAt = -Infinity;
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest('a[href^="tel:"]')) phoneAt = Date.now();
+  }, true);
+  const dialing = () => Date.now() - phoneAt < DIAL_QUIET;
+  // Not now for a pop-up or a gag: away, dialing or typing.
+  const busy = () => away() || dialing() || Date.now() - lastKey < TYPING_MS;
+  // The shift has started (3:30 PM Cairo time, or a later day).
+  function started() {
+    const now = cairoNow();
+    return now.day > FINALE_DAY || (now.day === FINALE_DAY && now.minutes >= SHOW_FROM);
+  }
 
   function injectStyles() {
     if (document.getElementById("mjStyles")) return;
@@ -267,7 +365,29 @@
 .mj-body{display:flex;flex-direction:column;gap:8px;padding:10px 12px 2px}
 .mj-now{font-size:11px;color:#d4af37;letter-spacing:.03em}
 .mj-pic{position:relative;display:block;overflow:hidden;border-radius:6px;background:#1c1c20}
-.mj-pic img{display:block;width:100%;max-height:220px;object-fit:cover;object-position:50% 25%;-webkit-user-drag:none}
+.mj-pic>img{display:block;width:100%;max-height:220px;object-fit:cover;object-position:50% 25%;-webkit-user-drag:none}
+.mj-pic.is-dance{height:220px;background:radial-gradient(ellipse 46% 9% at 50% 95%,rgba(212,175,55,.5),transparent 80%),
+  radial-gradient(circle at 50% 32%,#34343f,#0b0b0d 78%)}
+.mj-dancer{position:relative;display:block;height:100%;margin:0 auto;overflow:hidden;transform-origin:50% 100%;
+  animation:mjHop var(--beat,520ms) ease-in-out infinite alternate}
+.mj-dancer.is-still{animation:none}
+.mj-win:is(.is-cert,.is-scan,.is-startin) .mj-pic.is-dance{height:170px}
+.mj-dancer img{position:absolute;max-width:none;height:auto;visibility:hidden;pointer-events:none;-webkit-user-drag:none}
+.mj-dancer img.is-on{visibility:visible}
+.mj-pic.is-meme{background:#fff}
+.mj-pic.is-meme>img{max-height:250px;object-fit:contain;object-position:50% 50%}
+.mj-bubble{position:absolute;top:10px;right:10px;padding:8px 13px;border-radius:18px;background:#fff;color:#111;border:3px solid #111;
+  box-shadow:3px 3px 0 #111;font:900 20px/1 "Comic Sans MS","Segoe UI",sans-serif;transform-origin:15% 100%;
+  animation:mjPopIn .45s .6s cubic-bezier(.2,1.6,.4,1) both,mjWiggle 1.4s 1.1s ease-in-out infinite}
+.mj-bubble::before,.mj-bubble::after{content:"";position:absolute;left:16px;border-style:solid;border-color:transparent}
+.mj-bubble::before{bottom:-17px;border-width:14px 12px 0 0;border-top-color:#111}
+.mj-bubble::after{bottom:-10px;left:19px;border-width:9px 7px 0 0;border-top-color:#fff}
+.mj-win.is-shake{animation:mjShake .45s ease}
+.mj-troupe{position:absolute;left:0;right:0;bottom:60px;height:min(52vh,460px);display:flex;justify-content:center;align-items:flex-end;
+  pointer-events:none}
+.mj-troupe.is-cast{height:min(25vh,210px)}
+.mj-troupe .mj-dancer{height:100%;margin:0;flex:none;filter:drop-shadow(0 0 14px rgba(255,240,200,.45))}
+.mj-troupe.is-cast .mj-dancer{margin:0 -10px}
 .mj-pic.is-art{display:flex;align-items:center;justify-content:center;height:150px;background:radial-gradient(circle at 50% 40%,#2c2c36,#0b0b0d)}
 .mj-pic.is-art svg{height:120px;width:auto}
 .mj-text{margin:0}
@@ -290,6 +410,7 @@
 .mj-cert strong{font:700 18px/1.25 Georgia,serif;color:#fff}
 .mj-cert span{font-size:12px}
 .mj-cert em{font-size:11px;color:#bbb}
+.mj-cert i{margin:4px 0 2px;font:italic 700 16px/1.3 Georgia,serif;color:#f5d76e}
 .mj-scan{margin:0;padding:0;list-style:none;font:11px/1.5 Consolas,"Courier New",monospace;color:#9fe39f}
 .mj-scan li.is-sus{color:#ffb4b4}
 .mj-win.is-found .mj-bar{background:linear-gradient(90deg,#3a0000,#c00000,#3a0000);animation:none}
@@ -299,9 +420,17 @@
 .mj-frame{position:absolute;inset:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;object-fit:cover;object-position:50% 25%;
   opacity:0;filter:blur(8px);transform:scale(1.08);transition:opacity 1.6s ease,filter 1.6s ease,transform 1.6s ease}
 .mj-frame svg{height:70%;width:auto}
+.mj-frame .mj-dancer{height:100%;margin:0}
 .mj-frame.is-on{opacity:1;filter:none;transform:none}
 .mj-fedora{display:inline-block;width:26px;height:16px;margin-right:4px;vertical-align:-2px}
-.mj-nemes{position:absolute;left:-16%;top:-30%;width:132%;height:132%;pointer-events:none;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+html.mj-pharaoh .buddy-launch{background:transparent;border-color:transparent;box-shadow:none;width:104px;height:104px}
+html.mj-pharaoh :is(.buddy-launch img,.buddy-pose,#buddyPanelImg){content:url("${CARO_PHARAOH}");object-fit:contain;object-position:50% 100%;border-radius:0}
+html.mj-pharaoh .buddy-launch img{filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+.mj-pic.is-caro{height:230px;background:radial-gradient(circle at 50% 40%,#6b5418,#141008 75%)}
+.mj-pic.is-caro>img{height:100%;max-height:none;object-fit:contain;object-position:50% 100%}
+.mj-troupe .mj-caro{flex:none;height:82%;width:auto;margin:0 0 -60px -1%;transform-origin:50% 100%;pointer-events:none;
+  animation:mjHop var(--beat,520ms) ease-in-out infinite alternate;filter:drop-shadow(0 0 16px rgba(255,215,120,.5))}
+.mj-win.is-bowing{transform-origin:50% 100%;transition:transform .6s ease-in,opacity .6s ease-in;transform:perspective(500px) rotateX(70deg);opacity:0}
 .mj-floor,.mj-sand,.mj-snow{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
 .mj-floor i{position:absolute;width:${TILE - 4}px;height:${TILE - 4}px;margin:2px;border-radius:6px;background:var(--c);
   box-shadow:0 0 18px 4px var(--c);opacity:0;animation:mjTile 1.1s ease-out forwards}
@@ -331,7 +460,8 @@ html.mj-gold{animation:mjGold var(--mj-ms,60s) ease both}
 .mj-stage.is-open .mj-curtain.is-right{transform:translateX(calc(100% - 5vw))}
 .mj-stage.is-gone .mj-curtain.is-left{transform:translateX(-101%)}
 .mj-stage.is-gone .mj-curtain.is-right{transform:translateX(101%)}
-.mj-stage.is-gone .mj-lights,.mj-stage.is-gone .mj-banner{opacity:0}
+.mj-stage.is-gone .mj-lights,.mj-stage.is-gone .mj-banner,.mj-stage.is-gone .mj-troupe{opacity:0}
+.mj-troupe{transition:opacity .6s}
 .mj-marquee{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:800 clamp(28px,6vw,64px)/1.1 Georgia,serif;color:#f5d76e;
   text-align:center;letter-spacing:.06em;text-shadow:0 0 18px rgba(245,215,110,.8),0 3px 0 #000;transition:opacity .6s}
 .mj-marquee small{display:block;margin-top:10px;font:600 clamp(13px,1.6vw,18px)/1.2 "Segoe UI",sans-serif;letter-spacing:.12em;color:#fff}
@@ -382,7 +512,11 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
 @keyframes mjSnow{to{transform:translate(var(--dx),calc(100vh + 24px))}}
 @keyframes mjBeam{from{rotate:-24deg}to{rotate:24deg}}
 @keyframes mjBob{to{transform:translateY(-7px)}}
-@media (prefers-reduced-motion:reduce){.mj-win,.mj-bar,.mj-win.is-dancer .mj-pic>*,.mj-lights i,.mj-crowd g,.mj-team{animation:none}
+@keyframes mjHop{from{transform:translateY(0)}to{transform:translateY(-2.5%)}}
+@keyframes mjPopIn{from{transform:scale(0);opacity:0}to{transform:none;opacity:1}}
+@keyframes mjWiggle{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) scale(1.06)}}
+@keyframes mjShake{0%,100%{translate:0}20%,60%{translate:-9px 0}40%,80%{translate:9px 0}}
+@media (prefers-reduced-motion:reduce){.mj-win,.mj-bar,.mj-win.is-dancer .mj-pic>*,.mj-lights i,.mj-crowd g,.mj-team,.mj-dancer,.mj-caro,.mj-bubble{animation:none}
   html.mj-night :is(button,.btn){animation:none}.mj-frame,.mj-win.is-dancer.is-done{transition:opacity .4s}}`;
     document.head.append(style);
   }
@@ -417,13 +551,17 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
   }
 
   const onClose = new WeakMap(); // what to do when a window closes
+  function whenClosed(win, fn) {
+    if (!onClose.has(win)) onClose.set(win, []);
+    onClose.get(win).push(fn);
+  }
   function closeWin(win) {
     win.remove();
     open.delete(win);
     const then = onClose.get(win);
     if (then) {
       onClose.delete(win);
-      then();
+      then.forEach((fn) => fn());
     }
   }
 
@@ -461,23 +599,84 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     win.querySelector(".mj-body").append(now);
     return win;
   }
-  // A picture from the song, or its drawing when it has none (or the picture fails to load).
-  function addPic(win, song, src = pick(song.pics)) {
-    const box = el("span", "mj-pic");
-    const art = () => { box.className = "mj-pic is-art"; box.innerHTML = ART[song.art]; };
-    if (src) {
+  // The box every pose of a song fits in (as wide as the widest, feet on the same line), worked out once per song.
+  const boxes = {};
+  function poseBox(id) {
+    if (boxes[id]) return boxes[id];
+    const frames = POSES[id].map((p) => {
+      const xs = p.filter((_, i) => i % 2 === 0);
+      const ys = p.filter((_, i) => i % 2 === 1);
+      return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    });
+    const top = Math.min(...frames.map((f) => f.y0));
+    const h = Math.max(...frames.map((f) => f.y1)) - top;
+    const w = Math.max(...frames.map((f) => f.x1 - f.x0));
+    boxes[id] = { frames, top, h, w };
+    return boxes[id];
+  }
+
+  // Him dancing in a song's outfit: one pose of the four at a time, the next on every beat (each pose is the song's
+  // picture, moved and clipped to that pose's outline). start: the pose to begin with; still: just that one pose.
+  // Returns { el, stop, setSpeed }, or null when the song has no poses.
+  function dancer(id, { bpm = 110, start = 0, still = false, onError = null } = {}) {
+    if (!POSES[id]) return null;
+    const box = poseBox(id);
+    const wrap = el("span", "mj-dancer" + (still ? " is-still" : ""));
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.setAttribute("style", `aspect-ratio:${box.w} / ${box.h}`);
+    const pct = (n) => Math.round(n * 1000) / 1000 + "%";
+    const imgs = POSES[id].map((poly, i) => {
+      const f = box.frames[i];
       const img = el("img");
       img.alt = "";
       img.draggable = false;
-      img.addEventListener("load", () => place(win, win.offsetLeft, win.offsetTop));
-      img.addEventListener("error", art);
-      img.src = src;
-      box.append(img);
+      const pts = [];
+      for (let k = 0; k < poly.length; k += 2) pts.push(`${pct((poly[k] / SHEET.w) * 100)} ${pct((poly[k + 1] / SHEET.h) * 100)}`);
+      img.setAttribute("style", `width:${pct((SHEET.w / box.w) * 100)};left:${pct((-((f.x0 + f.x1) / 2 - box.w / 2) / box.w) * 100)};` +
+        `top:${pct((-box.top / box.h) * 100)};clip-path:polygon(${pts.join(",")})`);
+      img.src = `mj/${id}.webp`;
+      wrap.append(img);
+      return img;
+    });
+    let at = start % imgs.length;
+    let speed = 1;
+    let timer = 0;
+    let shown = false;
+    const showPose = () => imgs.forEach((img, i) => img.classList.toggle("is-on", i === at));
+    const stop = () => { clearInterval(timer); timer = 0; };
+    const run = () => {
+      stop();
+      const beat = 60000 / bpm / speed;
+      wrap.style.setProperty("--beat", Math.round(beat) + "ms");
+      wrap.dataset.speed = String(speed);
+      if (still || reducedMotion()) return;
+      timer = setInterval(() => {
+        if (wrap.isConnected) shown = true;
+        else if (shown) { stop(); return; } // taken off the screen some other way
+        at = (at + 1) % imgs.length;
+        showPose();
+      }, beat);
+    };
+    if (onError) imgs[0].addEventListener("error", () => { stop(); onError(); }, { once: true });
+    showPose();
+    run();
+    return { el: wrap, stop, setSpeed(x) { speed = x; run(); }, pose: () => at };
+  }
+
+  // The song's dancer, or its drawing when it has no poses (or the picture fails to load).
+  function addPic(win, song, { start = 0 } = {}) {
+    const box = el("span", "mj-pic");
+    const art = () => { box.className = "mj-pic is-art"; box.innerHTML = ART[song.art]; };
+    const d = dancer(song.id, { bpm: song.bpm, start, onError: art });
+    if (d) {
+      box.classList.add("is-dance");
+      box.append(d.el);
+      whenClosed(win, d.stop);
     } else {
       art();
     }
     win.querySelector(".mj-body").append(box);
-    return box;
+    return d;
   }
   function addText(win, text) {
     const p = el("p", "mj-text");
@@ -497,11 +696,11 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     setTimeout(() => { if (win.isConnected) closeWin(win); }, 700);
   }
 
-  // A pop-up with a picture from the song.
-  function pop({ song = current || slotNow(), x, y, src, text } = {}) {
+  // A pop-up with him dancing to the song. start: the pose he starts on.
+  function pop({ song = current || slotNow(), x, y, text, start = 0 } = {}) {
     const win = songWin(song);
     if (!win) return null;
-    addPic(win, song, src || pick(song.pics));
+    addPic(win, song, { start });
     addText(win, text || pick(song.lines));
     setButtons(win, pick(song.buttons));
     win.addEventListener("click", (e) => {
@@ -512,13 +711,49 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     return win;
   }
 
-  // Three at once, each a little below and to the right of the last, with different pictures where there are some.
+  // Three at once, each a little below and to the right of the last, each a pose apart, like backing dancers.
   function trio(song = current || slotNow()) {
-    const pics = song.pics.slice().sort(() => Math.random() - 0.5);
     const step = 34;
     const x = rand(0, window.innerWidth - WIDTH - 3 * step);
     const y = rand(0, window.innerHeight - 380 - 3 * step);
-    for (let i = 0; i < 3; i++) setTimeout(() => pop({ song, x: x + i * step, y: y + i * step, src: pics[i % (pics.length || 1)] }), i * 240);
+    for (let i = 0; i < 3; i++) setTimeout(() => pop({ song, x: x + i * step, y: y + i * step, start: i }), i * 240);
+  }
+
+  // A "hee hee" meme. "No hee hee" is not an accepted answer.
+  function popMeme(meme = pick(MEMES), x, y) {
+    const win = makeWindow("is-meme");
+    if (!win) return null;
+    setTitle(win, meme.title);
+    const box = el("span", "mj-pic is-meme");
+    const img = el("img");
+    img.alt = "";
+    img.draggable = false;
+    img.addEventListener("load", () => place(win, win.offsetLeft, win.offsetTop));
+    img.src = meme.src;
+    box.append(img);
+    if (meme.bubble) {
+      const bubble = el("span", "mj-bubble");
+      bubble.textContent = meme.bubble;
+      box.append(bubble);
+    }
+    win.querySelector(".mj-body").append(box);
+    const text = addText(win, meme.text);
+    setButtons(win, meme.buttons);
+    win.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.mjButton === "No hee hee") {
+        text.textContent = "Wrong answer. Try again.";
+        setButtons(win, ["Hee hee!"]);
+        win.classList.remove("is-shake");
+        void win.offsetWidth; // so the shake plays again
+        win.classList.add("is-shake");
+        return;
+      }
+      leave(win, b.dataset.mjButton && b.dataset.mjButton !== "OK" ? "is-spinning" : null);
+    });
+    show(win, x, y);
+    return win;
   }
 
   /* ---------- the songs' gags ---------- */
@@ -528,7 +763,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     const song = SONG.dontstop;
     const win = songWin(song, "is-dancer", "dont_stop.exe");
     if (!win) return false;
-    addPic(win, song);
+    const moves = addPic(win, song);
     const text = addText(win, "");
     let clicks = 0;
     const draw = () => {
@@ -537,6 +772,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
         : `This one won't stop until it gets enough: ${DANCE_CLICKS} clicks. (Busy? Press Escape.)`;
       win.style.setProperty("--speed", (0.8 / (1 + clicks * 0.3)).toFixed(3) + "s");
       win.style.setProperty("--amp", String(1 + clicks * 0.15));
+      if (moves) moves.setSpeed(1 + clicks * 0.35); // and he steps faster too
     };
     setButtons(win, ["Dance!"]);
     draw();
@@ -604,7 +840,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     addPic(win, song);
     const cert = el("div", "mj-cert");
     cert.innerHTML = "<small>Award</small><b>CERTIFIED BAD</b><span>This certifies that</span><strong></strong>" +
-      "<span>is officially, undeniably Bad.</span><em>The good kind. 23 December 2026</em>";
+      "<span>is officially Bad.</span><i>\u201CYou know I am bad.\u201D</i><em>23 December 2026</em>";
     cert.querySelector("strong").textContent = name;
     win.querySelector(".mj-body").append(cert);
     setButtons(win, ["Download certificate", "OK"]);
@@ -686,16 +922,16 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     return true;
   }
 
-  // Black or White: a picture that morphs from one face to the next. all: every song's pictures (the concert).
-  function popMorph({ big = false, all = false } = {}) {
+  // Black or White: him in one song's outfit after another, each fading into the next. big: larger, at x, y (the
+  // concert), otherwise somewhere random.
+  function popMorph({ big = false, x, y } = {}) {
     const song = SONG.bw;
     const win = songWin(song, "is-morph" + (big ? " is-big" : ""), "morph.exe");
     if (!win) return null;
-    let srcs = all || song.pics.length < 2 ? ALL_PICS.slice() : song.pics.slice();
-    srcs = srcs.slice(0, 10);
     const box = el("span", "mj-pic mj-morph");
-    const frames = srcs.length >= 2
-      ? srcs.map((src) => { const img = el("img", "mj-frame"); img.alt = ""; img.draggable = false; img.src = src; return img; })
+    const ids = SONGS.map((s) => s.id).filter((id) => POSES[id]);
+    const frames = ids.length >= 2
+      ? ids.map((id, i) => { const f = el("span", "mj-frame"); f.append(dancer(id, { start: i, still: true }).el); return f; })
       : ["half", "glove", "fedora", "moon", "mirror", "pyramid"].map((k) => { const f = el("span", "mj-frame"); f.innerHTML = ART[k]; return f; });
     frames[0].classList.add("is-on");
     box.append(...frames);
@@ -708,18 +944,18 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       at = (at + 1) % frames.length;
       frames[at].classList.add("is-on");
     }, MORPH_EVERY);
-    onClose.set(win, () => clearInterval(timer));
+    whenClosed(win, () => clearInterval(timer));
     win.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (b) leave(win, REACT[b.dataset.mjButton]);
     });
     show(win, 0, 0);
-    if (big) center(win);
+    if (x != null) place(win, x, y);
     else place(win, rand(0, window.innerWidth - win.offsetWidth), rand(0, window.innerHeight - 420));
     return win;
   }
 
-  // The encore's thank-you.
+  // The encore's thank-you, near the top (the cast dances along the bottom).
   function popEncore() {
     const song = SONG.heal;
     const win = songWin(song, "is-encore", "heal_the_world.exe");
@@ -729,7 +965,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     setButtons(win, ["Happy holidays!"]);
     win.addEventListener("click", (e) => { if (e.target.closest("button")) closeWin(win); });
     show(win, 0, 0);
-    center(win);
+    place(win, (window.innerWidth - win.offsetWidth) / 2, 96);
     return win;
   }
 
@@ -887,17 +1123,42 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     return true;
   }
 
-  // Caro wears a pharaoh's headdress for a while.
+  // Caro as the pharaoh: her pharaoh picture in place of her usual one, on her button, in her speech bubbles and in
+  // her panel (CSS on html.mj-pharaoh, so it holds whatever pose buddy.js shows). All through Remember the Time on
+  // the day (tick), and for a while through pharaoh(): its act at the concert, or a preview.
+  function dressCaro() {
+    const slot = live() && !finished && !concert && !finaleDue() && current === SONG.rtt;
+    const on = !switchedOff() && (fx.has("pharaoh") || slot);
+    if (on) injectStyles();
+    root.classList.toggle("mj-pharaoh", on);
+  }
   function pharaoh(ms = PHARAOH_MS) {
-    const launch = document.getElementById("buddyLaunch");
-    if (!launch || fx.has("pharaoh")) return false;
-    injectStyles();
-    const hat = el("span", "mj-nemes");
-    hat.setAttribute("aria-hidden", "true");
-    hat.innerHTML = NEMES;
-    launch.append(hat);
-    timedFx("pharaoh", ms, () => hat.remove());
+    if (fx.has("pharaoh")) return false;
+    timedFx("pharaoh", ms, dressCaro);
+    dressCaro();
     return true;
+  }
+
+  // Remember the Time's pop-up from the pharaoh herself.
+  function popPharaoh() {
+    const song = SONG.rtt;
+    const win = songWin(song, "is-pharaoh", "pharaoh.sys");
+    if (!win) return null;
+    const box = el("span", "mj-pic is-caro");
+    const img = el("img");
+    img.alt = "Caro as the pharaoh";
+    img.draggable = false;
+    img.src = CARO_PHARAOH;
+    box.append(img);
+    win.querySelector(".mj-body").append(box);
+    addText(win, "Welcome to the palace. Caro is the pharaoh for this song, and everything is gold for a minute.");
+    setButtons(win, ["Bow to the pharaoh", "OK"]);
+    win.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (b) leave(win, b.dataset.mjButton === "Bow to the pharaoh" ? "is-bowing" : null);
+    });
+    show(win);
+    return win;
   }
 
   // The encore: soft snow under a winter sky.
@@ -931,7 +1192,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     mirror: () => { mirror(); setTimeout(() => pop({ song: SONG.mirror, text: "Sorry about that. It was the mirror." }), MIRROR_MS + 300); },
     smooth: () => popScan(),
     bw: () => { blackAndWhite(); popMorph(); },
-    rtt: () => { goldenAge(); pharaoh(); pop({ song: SONG.rtt, text: "Welcome to the palace. Everything is gold for a minute." }); },
+    rtt: () => { goldenAge(); pharaoh(); popPharaoh(); },
   };
 
   /* ---------- downloads ---------- */
@@ -1004,10 +1265,10 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       fitText(g, name, w - 220, 64, "bold");
       g.fillText(name, w / 2, 420);
       g.font = "32px Georgia, serif";
-      g.fillText("is officially, undeniably Bad.", w / 2, 490);
-      g.fillStyle = "#bbbbbb";
-      g.font = "italic 24px Georgia, serif";
-      g.fillText("The good kind.", w / 2, 536);
+      g.fillText("is officially Bad.", w / 2, 490);
+      g.fillStyle = "#f5d76e";
+      g.font = "italic bold 34px Georgia, serif";
+      g.fillText("\u201CYou know I am bad.\u201D", w / 2, 548);
       g.fillStyle = "#d4af37";
       g.font = "22px Georgia, serif";
       g.fillText("23 December 2026", w / 2 - 250, 680);
@@ -1056,15 +1317,11 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
 
   // Five short original pieces (not his songs, and none of their tunes), one for each act, played by the browser's
   // own synthesiser: no sound file. About 100 seconds at a modest volume. It does not start while call mode is open
-  // or within 10 minutes of clicking a phone number (as Caro does), and it stops when call mode opens, the tab is
+  // or within 10 minutes of clicking a phone number (phoneAt), and it stops when call mode opens, the tab is
   // hidden, Escape is pressed, the ticket closes or "Stop the music" is clicked.
   const MUSIC_VOLUME = 0.18;
   const PHONE_QUIET_MS = 10 * MIN;
-  let phoneUntil = 0;
-  document.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest('a[href^="tel:"]')) phoneUntil = Date.now() + PHONE_QUIET_MS;
-  }, true);
-  const onCall = () => root.classList.contains("call-open") || Date.now() < phoneUntil;
+  const onCall = () => root.classList.contains("call-open") || Date.now() - phoneAt < PHONE_QUIET_MS;
   const canPlay = () => !!(window.AudioContext || window.webkitAudioContext);
 
   function hz(name) {
@@ -1429,7 +1686,8 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     if (tune) tune.stop(); // a preview's music, say: the concert has its own
     const stage = el("div", "mj-stage");
     stage.setAttribute("aria-hidden", "true");
-    stage.innerHTML = `<div class="mj-lights">${LIGHTS}</div><div class="mj-curtain is-left"></div><div class="mj-curtain is-right"></div>` +
+    stage.innerHTML = `<div class="mj-lights">${LIGHTS}</div><div class="mj-troupe"></div>` +
+      '<div class="mj-curtain is-left"></div><div class="mj-curtain is-right"></div>' +
       '<div class="mj-marquee">THE LAST SHIFT TOUR<small>One night only, at DME Desk</small></div><div class="mj-banner"></div>';
     const crowd = el("div", "mj-crowd");
     crowd.setAttribute("aria-hidden", "true");
@@ -1438,7 +1696,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     exit.type = "button";
     exit.textContent = "Leave the concert";
     document.body.append(stage, crowd, exit);
-    const c = { timers: [], stage, crowd, exit, banner: stage.querySelector(".mj-banner"), wins: [], watch: 0 };
+    const c = { timers: [], stage, crowd, exit, banner: stage.querySelector(".mj-banner"), troupe: stage.querySelector(".mj-troupe"), dancers: [], wins: [], watch: 0 };
     concert = c;
     exit.addEventListener("click", () => { endShow(true); popTicket(); });
     c.watch = setInterval(() => { if (root.classList.contains("call-open") || switchedOff()) endShow(true); }, 500);
@@ -1463,9 +1721,24 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     const song = SONG[act.id];
     const edge = Math.round(window.innerWidth * 0.05) + 24; // clear of the curtains' edges
     const side = (i) => ({ x: i ? window.innerWidth - WIDTH - edge : edge, y: 130 + i * 30 });
+    // Centre stage: him in this song's outfit, dancing to the act's beat; for the encore, the whole cast in a row.
+    c.dancers.forEach((d) => d.stop());
+    c.troupe.textContent = "";
+    c.troupe.className = "mj-troupe" + (act.id === "heal" ? " is-cast" : "");
+    const ids = act.id === "heal" ? SONGS.map((s) => s.id) : [act.id];
+    c.dancers = ids.map((id, i) => dancer(id, { bpm: act.bpm, start: i })).filter(Boolean);
+    c.dancers.forEach((d) => c.troupe.append(d.el));
+    if (act.id === "rtt") { // and the pharaoh (Caro) beside him, on the same beat
+      const caro = el("img", "mj-caro");
+      caro.alt = "";
+      caro.draggable = false;
+      caro.src = CARO_PHARAOH;
+      caro.style.setProperty("--beat", Math.round(60000 / act.bpm) + "ms");
+      c.troupe.append(caro);
+    }
     if (act.id === "thriller") thrillerNight(len);
     else if (act.id === "billiejean") { floorShow(len, 60000 / act.bpm); lightFloor(len); }
-    else if (act.id === "bw") { blackAndWhite(Math.min(len, 6000)); keep(popMorph({ big: true, all: true })); }
+    else if (act.id === "bw") { blackAndWhite(Math.min(len, 6000)); keep(popMorph({ big: true, x: edge, y: 120 })); }
     else if (act.id === "rtt") { goldenAge(len); pharaoh(len); }
     else if (act.id === "heal") { snow(len + ENDING_S * 1000); keep(popEncore()); caroBye(); }
     if (act.id !== "bw" && act.id !== "heal") {
@@ -1491,6 +1764,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     c.timers.forEach(clearTimeout);
     clearInterval(c.watch);
     c.wins.forEach((w) => { if (w.isConnected) closeWin(w); });
+    c.dancers.forEach((d) => d.stop());
     stopFx();
     c.exit.remove();
     c.crowd.remove();
@@ -1526,7 +1800,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       else if (label === "Play the music again") { if (tune) tune.play(); else playConcert(true); buttons(); }
       else closeWin(win); // the X or "Goodnight"
     });
-    onClose.set(win, () => {
+    whenClosed(win, () => {
       if (ticketRefresh === buttons) ticketRefresh = null;
       if (tune) tune.stop();
     });
@@ -1575,16 +1849,19 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     GAGS[song.id]();
   }
 
-  // Every half minute: the finale when it's time, otherwise the song for now (announced, with its gag planned).
+  // Every half minute: the finale when it's time, otherwise (from 3:30 PM) the song for now, announced, with its gag
+  // planned, and Caro dressed for it.
   function tick() {
     if (!live() || finished) return;
     if (finaleDue()) {
+      dressCaro();
       if (!away()) {
         finale(false);
         return;
       }
-    } else {
+    } else if (started()) {
       current = slotNow();
+      dressCaro();
       if (current !== announced && !away()) {
         announced = current;
         nowPlaying(current);
@@ -1600,12 +1877,14 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
   }
   function popTick() {
     if (!live() || finished) return;
-    if (busy() || finaleDue()) {
+    if (!started() || busy() || finaleDue()) {
       popTimer = setTimeout(popTick, RETRY);
       return;
     }
     const song = current || slotNow();
-    if (Math.random() < TRIO_CHANCE) trio(song);
+    const roll = Math.random();
+    if (roll < MEME_CHANCE) popMeme();
+    else if (roll < MEME_CHANCE + TRIO_CHANCE) trio(song);
     else pop({ song });
     schedulePop(GAP);
   }
@@ -1626,6 +1905,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     stopFx();
     if (tune) tune.stop();
     fedora(false);
+    root.classList.remove("mj-pharaoh");
   }
 
   document.addEventListener("keydown", (e) => {
@@ -1664,6 +1944,9 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     const previews = {
       pop: () => pop({ song: pick(SONGS) }),
       trio: () => trio(pick(SONGS)),
+      meme: () => popMeme(),
+      hehe: () => popMeme(MEMES[0]),
+      nohehe: () => popMeme(MEMES[1]),
       heal: () => popEncore(),
       ticket: () => popTicket(),
       music: () => playConcert(),

@@ -1,5 +1,60 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Michael Jackson day: him dancing, hee hee memes, the pharaoh Caro, pop-ups every 3 to 4 minutes
+
+### Objective
+
+Caro's changes to the Michael Jackson day before it starts:
+- Use her pose pictures so he dances in the pop-ups.
+- Add two "hee hee" memes, one with a speech bubble.
+- Make the Bad award say "You know I am bad."
+- Make her pharaoh picture Caro's look for Remember the Time.
+- Bring a pop-up every 3 to 4 minutes from 3:30 PM, never while dialing.
+- Fix the swamp week finale that played in the middle of the `?mj=finale` preview.
+
+### Actions Completed
+
+- **Pictures:** added to `docs/mj/` (about 1.6 MB in all):
+  - nine pose sheets, one per song: 1344×756 WebP with transparency, four poses each, left to right;
+  - `hee-hee.jpg` and `no-hee-hee.jpg`;
+  - `caro-pharaoh.webp`.
+- **Dancing pop-ups:**
+  - `docs/mj.js` shows one pose at a time on the song's beat.
+  - Each pose is the whole sheet moved into place and clipped to that pose's outline, so neighbouring hands and feet stay out.
+  - The outlines are in `POSES`, in sheet pixels.
+  - "Three at once" pop-ups start a pose apart.
+  - Don't Stop's dancer steps faster with each click.
+  - Black or White morphs through him in each song's outfit.
+  - At the concert he dances centre stage in each act's outfit. In the Heal the World encore, the whole cast dances in a row; that song has no sheet.
+- **Memes:**
+  - About 1 pop-up in 7 is a meme. `hee_hee.exe` has a "Hee hee!" speech bubble.
+  - `no_hee_hee.exe` answers "No hee hee" with "Wrong answer. Try again." and a shake.
+- **Bad:** the award and its PNG say "is officially Bad." and "You know I am bad.", as Caro asked.
+- **Remember the Time and Caro:**
+  - Caro's button, speech bubbles and panel show her pharaoh picture all through Remember the Time (8:10 to 8:50 PM). This is CSS on `html.mj-pharaoh`, so it holds whatever pose `buddy.js` shows.
+  - The song's gag is now a `pharaoh.sys` pop-up with her picture ("Bow to the pharaoh"). The drawn headdress is gone.
+  - In Act 4 of the concert she dances beside him on the act's beat.
+- **Timing:**
+  - Nothing happens before 3:30 PM Cairo time: no "now playing", no pop-ups, no gags.
+  - From then, a pop-up every 3 to 4 minutes; the first comes 1 to 3 minutes after the page opens.
+  - Pop-ups and gags wait while call mode is open, for 5 minutes after a phone number is clicked (dialing), while typing, while the tab is hidden and before sign-in.
+- **Swamp week fix:** `docs/swamp.js` does nothing when the address has `?mj=`, so the swamp finale (due on the 22nd) no longer starts during an MJ preview.
+- **Versions:** `app.js?v=108` (`APP_BUILD` 8), `swamp.js?v=11`, `mj.js?v=2`.
+
+### Database / System Result
+
+- No database or schema change.
+- `MIN_APP_BUILD` raised to 8 in `worker/src/lib/appBuild.js` once the site was live, so pages left open overnight ask for F5 at their next search or sign-in.
+- Headless checks (jsdom), all passing:
+  - 139 for `mj.js`: dancers, memes, the pharaoh Caro, the 3:30 start, the 3 to 4 minute gap, dialing, and the whole concert;
+  - swamp week's 155.
+- Not checked in a browser.
+
+### Safety Status
+
+- Front end only, nothing sent anywhere.
+- Removal: the scheduled task on 24 December deletes `docs/mj.js` and `docs/mj/` with the rest.
+
 ## 2026-12-22: Medicare Advantage: UnitedHealthcare suppliers loaded
 
 **Objective.** Finish the UnitedHealthcare lookup and add its suppliers to the Medicare Advantage label and filter.

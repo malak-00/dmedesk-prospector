@@ -31,6 +31,8 @@
   const ENDS = new Date(2026, 11, 23).getTime(); // midnight at the end of 22 December, local time
   const over = () => Date.now() >= ENDS;
   if (over()) return;
+  // Someone trying out the Michael Jackson day (mj.js, ?mj=): keep the swamp, and its finale, out of the way.
+  if (new URLSearchParams(window.location.search).has("mj")) return;
 
   const PHOTOS = [
     "swamp/shrek-squish.webp",
