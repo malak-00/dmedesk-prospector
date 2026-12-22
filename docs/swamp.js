@@ -11,9 +11,9 @@
    - Every few minutes, one of: an ogre walking along the bottom of the screen; a shower of onions and ogre heads;
      Caro turning green for a few minutes and saying so; or, rarely (at most once in 45 minutes), a huge Shrek face
      that drops its jaw while a little ogre pops out of its mouth and waves. A click or Escape sends him away.
-   - Finale: on 22 December from 10:15 PM Cairo time (an encore: it first ran from 10 PM), every character at once
-     to an original swampy tune played by the browser (see "finale music"), then the credits, then the
-     team-as-ogres picture to download, then it stops on that computer. The music never starts during a call, and
+   - Finale: on 22 December from 10:30 PM Cairo time (the third time: it ran from 10 and 10:15 PM), every
+     character at once to an original swampy tune played by the browser (see "finale music"), then the credits,
+     then the team-as-ogres picture to download, then it stops on that computer. The music never starts during a call, and
      the credits have a button to stop it.
    - Today only, the team picture on Home and Today shows the team as ogres.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in, and pop-ups also wait while
@@ -133,16 +133,17 @@
     "33.72% 80.68%,27.44% 75%,23.72% 69.32%,22.09% 62.5%,23.72% 57.27%,27.91% 54.55%)";
   // Finale
   const FINALE_DAY = "2026-12-22";
-  // 10:15 PM Cairo time, while everyone is still on shift (shift.js: 3:30 to 11:30 PM). It first ran from 10 PM; this
-  // is the encore, so it remembers itself under a new key and computers that had the first one get it once more.
-  const FINALE_FROM = 22 * 60 + 15;
+  // 10:30 PM Cairo time, while everyone is still on shift (shift.js: 3:30 to 11:30 PM). It first ran from 10 PM, then
+  // again from 10:15; this is the third time, so it remembers itself under a new key and computers that had the
+  // earlier ones get it once more.
+  const FINALE_FROM = 22 * 60 + 30;
   const FINALE_CHECK = 30 * SEC;
   const BIG_AT = 6000; // big Shrek comes once every other character is out
   const CREDITS_AFTER = 12000; // everyone first, then the credits
   const ROLL_MS = 16000; // how long the credits take to roll (swampRoll); then the team picture
 
   const OFF_KEY = "dmeSwampOff"; // "off" when switched off in Caro's panel
-  const FINALE_KEY = "dmeSwampFinale2"; // "done" once this computer has had the encore (dmeSwampFinale: the first one)
+  const FINALE_KEY = "dmeSwampFinale3"; // "done" once this computer has had the 10:30 one (dmeSwampFinale, dmeSwampFinale2: earlier)
 
   const root = document.documentElement;
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -913,7 +914,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
       const buddy = window.dmeBuddy;
       if (buddy && typeof buddy.say === "function") {
         try {
-          buddy.say({ key: "swamp-finale-2", kind: "event", pose: "party", title: "Swamp week is over", text: "The ogres have gone home. Happy holidays, and thanks for being good sports!", confetti: true });
+          buddy.say({ key: "swamp-finale-3", kind: "event", pose: "party", title: "Swamp week is over", text: "The ogres have gone home. Happy holidays, and thanks for being good sports!", confetti: true });
         } catch { /* the credits say it too */ }
       }
     }, CREDITS_AFTER);

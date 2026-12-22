@@ -13,7 +13,7 @@
 // scripts and local testing are never refused. Raise MIN_APP_BUILD here and
 // APP_BUILD in docs/app.js together, frontend first, to bring everyone onto a
 // new release at their next search.
-export const MIN_APP_BUILD = 6;
+export const MIN_APP_BUILD = 7;
 export const LIVE_SITE_ORIGIN = "https://malak-00.github.io";
 
 export const SEARCH_MESSAGE = "The app has been updated. Save anything you're typing, then press F5 to reload. Your leads and filters will still be there.";

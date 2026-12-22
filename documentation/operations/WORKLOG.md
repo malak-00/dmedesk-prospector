@@ -1,5 +1,23 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Swamp week finale plays again at 10:30 PM
+
+**Author.** Caro (with Claude).
+
+**Objective.** Play the finale once more tonight, from 10:30 PM, with the synthesised tune.
+
+**Actions Completed.**
+- `docs/swamp.js` (v10): the finale runs from 10:30 PM Cairo time. It remembers itself under a new key, `dmeSwampFinale3`, so computers that had the 10 PM or 10:15 PM finale get it again. Caro's goodbye uses the key `swamp-finale-3`. Everything else is the same as v9: the synthesised hoedown, every character, the credits with Stop / Play the music, then the team picture.
+- Reaching open tabs: `APP_BUILD` goes from 6 to 7 (`docs/app.js` v107), and `MIN_APP_BUILD` from 6 to 7 in the Worker, frontend first. Pages loaded before 10:30 play it at 10:30; pages loaded later play it within 30 seconds.
+- `docs/index.html`: `swamp.js` v10, `app.js` v107.
+- Built and pushed from a clean copy of `origin/main`. Another session's unpushed local commit stays out.
+
+**Checks.** `node --check` passes. jsdom: 155 checks, all passing, including not yet at 10:25 PM, playing at 10:35 PM, and a computer that had both earlier finales getting it again. Worker tests: 587 of 587. Not checked in a browser.
+
+**Database / System Result.** No SQL and no data change. The Worker change is one number.
+
+**Safety Status.** It plays once per computer. A page that has not reloaded keeps whatever it had until the Worker asks for F5 at its next search or sign-in.
+
 ## 2026-12-22: Swamp week finale back to the synthesised tune
 
 **Author.** Caro (with Claude).
