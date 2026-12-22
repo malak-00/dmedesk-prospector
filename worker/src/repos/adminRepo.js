@@ -4,6 +4,7 @@
 // listClaimedLeadsForUser.
 import { buildTeamActivity, isDay } from "../lib/teamActivity.js";
 import { buildFunnel } from "../lib/funnel.js";
+import { buildOwnershipEvidence } from "../lib/ownershipEvidence.js";
 import { buildInsights } from "../lib/insights.js";
 import { createNote } from "./buddyRepo.js";
 import { buildStaleList, pickHandBack, cleanDays, HAND_BACK_CAP } from "../lib/staleLeads.js";
@@ -140,6 +141,17 @@ function describeGroupMatch(group) {
   return { matchTier: null, matchReason: "" };
 }
 
+// What was done on the leads in conflict: their status, call log, callback and meeting, and taps on their numbers.
+// Read only for these few leads, not for every claimed one.
+async function conflictWork(supabase, rows) {
+  const columns = "id, status, notes, reminder_at";
+  const read = (cols) => fetchInChunks(rows.map((r) => r.id), (chunk) => supabase.from("leads").select(cols).in("id", chunk), "leads in conflict");
+  const details = await read(`${columns}, meeting_at`).catch(() => read(columns)); // meeting_at needs sql/020
+  // Taps need sql/029; without them the call log alone is counted.
+  const taps = await fetchInChunks([...new Set(rows.map((r) => String(r.npi)))], (chunk) => supabase.from("call_taps").select("user_id, npi, tapped_at").in("npi", chunk), "phone taps").catch(() => []);
+  return { details: new Map(details.map((d) => [d.id, d])), taps };
+}
+
 // An identity group whose active claims are split across more than one
 // person. The authoritative definition lives in SQL as
 // public.ownership_conflicts (sql/005_ownership_conflict_resolution.sql);
@@ -199,8 +211,14 @@ export async function getOwnershipConflicts(supabase) {
   // and still actionable, it just shows without a friendly group name.
   const groupById = new Map((groupsRes.error ? [] : groupsRes.data || []).map((g) => [g.id, g]));
   const userNameById = new Map((usersRes.data || []).map((u) => [u.id, u.display_name]));
+  const work = await conflictWork(supabase, conflicted.flatMap(([, rows]) => rows));
 
   const conflicts = conflicted.map(([groupId, rows]) => {
+    const evidence = buildOwnershipEvidence({
+      leads: rows.map((row) => ({ ...row, ...work.details.get(row.id) })),
+      owners: [...new Set(rows.map((row) => row.claimed_by))].map((userId) => ({ userId, displayName: userNameById.get(userId) || "(unknown user)" })),
+      taps: work.taps.filter((t) => rows.some((row) => String(row.npi) === String(t.npi))),
+    });
     const ownerCounts = new Map();
     rows.forEach((row) => ownerCounts.set(row.claimed_by, (ownerCounts.get(row.claimed_by) || 0) + 1));
     const group = groupById.get(groupId);
@@ -216,6 +234,7 @@ export async function getOwnershipConflicts(supabase) {
           userId,
           displayName: userNameById.get(userId) || "(unknown user)",
           leadCount,
+          ...evidence.owners.get(userId),
         }))
         .sort((a, b) => a.displayName.localeCompare(b.displayName)),
       leads: rows
@@ -228,8 +247,10 @@ export async function getOwnershipConflicts(supabase) {
           claimedBy: row.claimed_by,
           claimedByName: userNameById.get(row.claimed_by) || "(unknown user)",
           claimedAt: row.claimed_at || "",
+          ...evidence.leads.get(row.id),
         }))
         .sort((a, b) => String(a.npi).localeCompare(String(b.npi))),
+      suggestion: evidence.suggestion,
     };
   });
 

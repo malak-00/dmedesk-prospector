@@ -4564,6 +4564,23 @@ body:has(:is(#viewSearch, #viewClaimed):not([hidden])) .buddy.is-aside { transfo
 #viewAdmin .queue-card:not(.is-list) :is(.queue-tools, .match-review-select, .match-reviews-more, #matchReviewsSummary) { display: none; }
 #viewAdmin .queue-card:not(.is-list) .conflict-title { font-size: 18px; letter-spacing: -0.015em; }
 #viewAdmin .conflict-card .btn { max-width: 100%; white-space: normal; }
+/* Ownership: each owner side by side, what they did, and the button that gives it to them */
+.own-why { margin: 0 0 14px; font-size: 14.5px; line-height: 1.45; }
+.own-why:empty { display: none; }
+.own-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-bottom: 18px; }
+.own-card { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1px solid var(--pill-line); border-radius: 14px; }
+.own-card.is-suggested { border-color: var(--accent); }
+.own-card .btn { margin-top: auto; justify-content: center; }
+.own-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14.5px; }
+.own-who strong { min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.own-card dl { display: grid; gap: 7px; margin: 0; font-size: 13.5px; }
+.own-card dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.own-card dt { color: var(--muted); }
+.own-card dd { margin: 0; font-weight: 600; text-align: right; }
+.conflict-leads .state-pill { white-space: normal; }
+.state-pill.is-quiet { color: var(--muted); background: var(--surface-2); }
+#conflictUseReason { align-self: flex-start; }
+#conflictUseReason[hidden] { display: none; }
 @container (max-width: 560px) { .queue-pager { width: 100%; flex-wrap: wrap; } .queue-pager .link-btn { margin-left: auto; } }
 
 /* Admin: the settings list. Each row opens in place. */

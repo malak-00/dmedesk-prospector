@@ -25,7 +25,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Plus+Jakarta+Sans:wght@600..800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="icons/bd-icon-light.png" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/png" href="icons/bd-icon-dark.png" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="style.css?v=126">
+<link rel="stylesheet" href="style.css?v=127">
 <link rel="stylesheet" href="advent.css?v=40">
 </head>
 <body>
@@ -609,7 +609,7 @@
 
         <section class="ins-card queue-card" id="queue-conflicts" hidden>
           <div class="results-toolbar">
-            <h3 class="queue-title">Who should own it? <button type="button" class="tip" aria-expanded="false" aria-label="About ownership" data-tip="One business, claimed by more than one person. Choose who keeps it. All of its leads move to them, and your reason is saved with the history.">?</button></h3>
+            <h3 class="queue-title">Who should own it? <button type="button" class="tip" aria-expanded="false" aria-label="About ownership" data-tip="One business, claimed by more than one person. Choose who keeps it. All of its leads move to them, and your reason is saved with the history. The suggestion looks at who got furthest, then who called last, then who claimed first.">?</button></h3>
             <div class="queue-pager" hidden></div>
           </div>
           <div class="results-sub" id="conflictsSummary"></div>
@@ -621,7 +621,7 @@
 
         <section class="ins-card queue-card" id="queue-providerChanges" hidden>
           <div class="results-toolbar">
-            <h3 class="queue-title">Their details changed <button type="button" class="tip" aria-expanded="false" aria-label="About changes" data-tip="The national provider registry changed something about a lead someone has claimed. Mark it done once you have dealt with it, or ignore it.">?</button></h3>
+            <h3 class="queue-title">Their details changed <button type="button" class="tip" aria-expanded="false" aria-label="About changes" data-tip="The national provider registry changed something about a lead someone has claimed. Was is what it said before, Now is what the lead says today.">?</button></h3>
             <div class="queue-pager" hidden></div>
           </div>
           <div class="results-sub" id="providerChangesSummary"></div>
@@ -685,24 +685,22 @@
 
   <div id="conflictResolveOverlay" class="suggestion-overlay" hidden>
     <form id="conflictResolveForm" class="suggestion-card conflict-resolve-card">
-      <h3>Assign this group to one owner</h3>
+      <h3>Give this business to one person</h3>
       <p class="suggestion-hint" id="conflictResolveGroup"></p>
       <div class="field">
-        <span>Who keeps this group?</span>
+        <span>Who keeps it?</span>
         <div class="conflict-owner-options" id="conflictOwnerOptions"></div>
       </div>
       <label class="field">
-        <span>Reason for the decision</span>
+        <span>Why? <small>Saved with the history</small></span>
         <textarea name="reason" id="conflictReason" rows="3" maxlength="500" required
           placeholder="e.g. Confirmed with both reps — Rick worked the account first."></textarea>
       </label>
-      <p class="suggestion-hint">
-        Every claim that moves is logged with who approved it and why. Statuses, notes,
-        reminders and original claim dates are left untouched.
-      </p>
+      <button type="button" class="choice-chip" id="conflictUseReason" hidden>Use the suggested reason</button>
+      <p class="suggestion-hint" id="conflictMove" aria-live="polite"></p>
       <div class="suggestion-actions">
         <button type="button" class="btn btn-ghost" id="conflictResolveCancelBtn">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="conflictResolveSubmitBtn">Assign owner</button>
+        <button type="submit" class="btn btn-primary" id="conflictResolveSubmitBtn">Move the leads</button>
       </div>
     </form>
   </div>
@@ -866,7 +864,7 @@
   <script src="remind.js?v=1"></script>
   <script src="lasttouch.js?v=1"></script>
   <script src="searchfill.js?v=1"></script>
-  <script src="app.js?v=93"></script>
+  <script src="app.js?v=94"></script>
   <script src="localtime.js?v=2"></script>
   <script src="shift.js?v=1"></script>
   <script src="callmode.js?v=21"></script>

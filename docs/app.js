@@ -802,42 +802,54 @@ function renderConflicts(payload) {
   }
 
   els.conflictsEmpty.hidden = true;
-  els.conflictsList.innerHTML = conflicts
-    .map((conflict) => {
-      const owners = conflict.owners
-        .map((owner) => `<button type="button" class="btn btn-ghost" data-resolve-conflict data-group-id="${escapeHtml(conflict.groupId)}" data-owner-id="${escapeHtml(owner.userId)}">Give to ${escapeHtml(owner.displayName)}</button>`)
-        .join("");
-      const rows = conflict.leads
-        .map((lead) => {
-          const location = rowPlace(lead.city, lead.state);
-          return `
+  els.conflictsList.innerHTML = conflicts.map(conflictCardHtml).join("");
+}
+
+const conflictStatus = (status) => `<span class="state-pill${/^new$/i.test(status) ? " is-quiet" : /^(not interested|do not call|disconnected)$/i.test(status) ? " is-warn" : ""}">${escapeHtml(status.charAt(0).toUpperCase() + status.slice(1))}</span>`;
+
+// One business and what each owner has done with it, side by side, then its leads.
+function conflictCardHtml(conflict) {
+  const pick = conflict.suggestion;
+  const fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const owners = conflict.owners.map((owner) => {
+    const suggested = Boolean(pick && pick.userId === owner.userId);
+    const overdue = Date.parse(owner.callbackAt) < Date.now();
+    return `<section class="own-card${suggested ? " is-suggested" : ""}">
+        <div class="own-who">${window.dmeAvatars ? window.dmeAvatars.html(owner.displayName, 30) : ""}<strong>${escapeHtml(owner.displayName)}</strong>${suggested ? '<span class="role-badge">Suggested</span>' : ""}</div>
+        <dl>${owner.status ? fact("Furthest status", conflictStatus(owner.status))
+          + fact("Calls", owner.calls ? `${owner.calls}, last ${escapeHtml(rowDate(owner.lastCallAt))}` : "None")
+          + (owner.meetingAt ? fact("Meeting", escapeHtml(rowDate(owner.meetingAt))) : "")
+          + (owner.callbackAt ? fact("Callback", `${escapeHtml(rowDate(owner.callbackAt))}${overdue ? " (overdue)" : ""}`) : "")
+          + fact("Claimed", escapeHtml(rowDate(owner.claimedAt))) : ""}${fact("Leads here", owner.leadCount)}</dl>
+        <button type="button" class="btn ${suggested ? "btn-primary" : "btn-ghost"}" data-resolve-conflict data-group-id="${escapeHtml(conflict.groupId)}" data-owner-id="${escapeHtml(owner.userId)}">Give to ${escapeHtml(owner.displayName)}</button>
+      </section>`;
+  }).join("");
+  const notes = conflict.leads.some((lead) => lead.note);
+  const rows = conflict.leads.map((lead) => `
           <tr>
-            <td>${escapeHtml(rowName(lead.companyName))}<div class="cell-sub">NPI ${escapeHtml(lead.npi || "")}</div></td>
-            <td data-label="Location">${escapeHtml(location || "—")}</td>
-            <td data-label="Claimed by">${escapeHtml(lead.claimedByName || "")}</td>
-            <td data-label="Claimed">${escapeHtml(rowDate(lead.claimedAt))}</td>
-          </tr>`;
-        })
-        .join("");
-      const subtitle = [conflict.groupState, conflict.owners.map((owner) => `${owner.displayName} has ${owner.leadCount}`).join(", "), conflict.matchReason].filter(Boolean).join(" · ");
-      return `
+            <td>${escapeHtml(rowName(lead.companyName))}<div class="cell-sub">${escapeHtml([rowPlace(lead.city, lead.state), `NPI ${lead.npi || ""}`].filter(Boolean).join(" · "))}</div></td>
+            <td data-label="Claimed by">${escapeHtml(lead.claimedByName || "")}<div class="cell-sub">${escapeHtml(rowDate(lead.claimedAt))}</div></td>
+            <td data-label="Status">${lead.status ? conflictStatus(lead.status) : "—"}</td>
+            <td data-label="Last call">${lead.lastCallAt ? `${escapeHtml(rowDate(lead.lastCallAt))}${lead.lastCallBy ? `<div class="cell-sub">${escapeHtml(lead.lastCallBy)}</div>` : ""}` : "None"}</td>
+            ${notes ? `<td data-label="Latest note" class="wide">${lead.note ? `${escapeHtml(lead.note.text)}<div class="cell-sub">${escapeHtml([lead.note.by, rowDate(lead.note.date)].filter(Boolean).join(", "))}</div>` : "—"}</td>` : ""}
+          </tr>`).join("");
+  return `
       <div class="conflict-card">
         <div class="conflict-card-header">
           <div>
             <div class="conflict-title">${escapeHtml(rowName(conflict.groupName))}</div>
-            <div class="conflict-subtitle">${escapeHtml(subtitle)}</div>
+            <div class="conflict-subtitle">${escapeHtml([conflict.groupState, conflict.matchReason].filter(Boolean).join(" · "))}</div>
           </div>
-          <div class="match-review-actions">${owners}</div>
         </div>
+        <p class="own-why">${pick ? escapeHtml(pick.text) : conflict.owners[0].status ? "Nothing here tells them apart. Ask both before you choose." : ""}</p>
+        <div class="own-cards">${owners}</div>
         <table class="ins-table conflict-leads">
           <thead>
-            <tr><th>Company</th><th>Location</th><th>Claimed by</th><th>Claimed</th></tr>
+            <tr><th>Lead</th><th>Claimed by</th><th>Status</th><th>Last call</th>${notes ? "<th>Latest note</th>" : ""}</tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;
-    })
-    .join("");
 }
 
 async function loadConflicts(silent = false) {
@@ -864,7 +876,7 @@ function openConflictResolve(groupId, ownerId) {
   const conflict = state.conflicts.find((c) => c.groupId === groupId);
   if (!conflict) return;
   state.conflictResolveGroupId = groupId;
-  els.conflictResolveGroup.textContent = `${rowName(conflict.groupName)}: ${conflict.leads.length} claimed leads, ${conflict.owners.length} owners.`;
+  els.conflictResolveGroup.textContent = rowName(conflict.groupName);
   // Only the owner whose button was pressed is selected: a default would
   // quietly become the answer.
   els.conflictOwnerOptions.innerHTML = conflict.owners
@@ -879,8 +891,23 @@ function openConflictResolve(groupId, ownerId) {
     .join("");
   els.conflictReason.value = "";
   els.conflictResolveSubmitBtn.disabled = false;
-  els.conflictResolveSubmitBtn.textContent = "Assign owner";
+  els.conflictResolveSubmitBtn.textContent = "Move the leads";
+  paintConflictMove();
   els.conflictResolveOverlay.hidden = false;
+}
+
+// What pressing the button will do for the person picked, and the page's own reason for them, to use or not.
+function paintConflictMove() {
+  const conflict = state.conflicts.find((c) => c.groupId === state.conflictResolveGroupId);
+  const picked = els.conflictOwnerOptions.querySelector('input[name="conflictOwner"]:checked')?.value;
+  const to = conflict && conflict.owners.find((o) => o.userId === picked);
+  const moving = to ? conflict.leads.filter((lead) => lead.claimedBy !== picked) : [];
+  const from = [...new Set(moving.map((lead) => lead.claimedByName))].join(" and ");
+  document.getElementById("conflictMove").textContent = to ? `${moving.length} lead${moving.length === 1 ? " moves" : "s move"} from ${from} to ${to.displayName}. Status, notes, callbacks and claim dates stay as they are.` : "";
+  const use = document.getElementById("conflictUseReason");
+  const why = to && conflict.suggestion && conflict.suggestion.userId === picked ? conflict.suggestion.text : "";
+  use.hidden = !why;
+  use.dataset.reason = why;
 }
 
 function closeConflictResolve() {
@@ -904,20 +931,20 @@ async function handleConflictResolve(event) {
   }
 
   els.conflictResolveSubmitBtn.disabled = true;
-  els.conflictResolveSubmitBtn.textContent = "Assigning…";
+  els.conflictResolveSubmitBtn.textContent = "Moving…";
   try {
     const result = await apiPost("admin/conflicts/resolve", { groupId, toUserId: selected.value, reason });
     const moved = result.reassigned_count || 0;
     const skipped = (result.skipped || []).length;
     closeConflictResolve();
     showToast(
-      `Reassigned ${moved} lead${moved === 1 ? "" : "s"}.` + (skipped ? ` ${skipped} skipped — see the audit log.` : "")
+      `Moved ${moved} lead${moved === 1 ? "" : "s"}.` + (skipped ? ` ${skipped} stayed, because they already have that same lead.` : "")
     );
     await Promise.all([loadConflicts(true), loadAdminOverview(true)]);
   } catch (err) {
     showToast(err.message, true);
     els.conflictResolveSubmitBtn.disabled = false;
-    els.conflictResolveSubmitBtn.textContent = "Assign owner";
+    els.conflictResolveSubmitBtn.textContent = "Move the leads";
   }
 }
 
@@ -1125,6 +1152,19 @@ function providerChangeFieldLabel(field) {
   return PROVIDER_CHANGE_FIELD_LABELS[field] || field;
 }
 
+// What the change means for the person working the lead: the one thing that matters most.
+function providerChangeMeaning(change) {
+  const now = Object.fromEntries(change.changes.map((c) => [c.field, c.newValue]));
+  if ("medicare_revoked" in now) return "Medicare took away their right to bill. Check before spending more time on them.";
+  if (now.deactivation_date || /deactivated/i.test(now.status || "")) return "Their NPI was switched off, so they may have closed. Check before anyone calls again.";
+  if (now.phone) return "The main number changed. Call the new one.";
+  if (now.name) return "They go by a new name now.";
+  if ("authorizedofficial_firstname" in now || "authorizedofficial_lastname" in now) return "Someone else may be in charge now. Ask for the new person.";
+  if (now.authorizedofficial_phone) return "The contact's number changed. Call the new one.";
+  if ("address_city" in now || "address_state" in now) return "They moved.";
+  return "A small update. Nothing to do.";
+}
+
 function renderProviderChanges() {
   const payload = state.providerChanges;
   if (!payload) return;
@@ -1151,6 +1191,7 @@ function renderProviderChanges() {
   }
 
   els.providerChangesEmpty.hidden = true;
+  els.providerChangesSummary.textContent = "The lead already has the new details. Clearing an alert changes nothing on the lead: it leaves this list, and the rep's “Data changed” tag goes.";
   const visible = all.slice(0, state.providerChangesLimit);
   els.providerChangesList.innerHTML = visible
     .map((change) => {
@@ -1172,18 +1213,15 @@ function renderProviderChanges() {
             <div class="conflict-title">${escapeHtml(rowName(change.companyName) || change.npi)}</div>
             <div class="match-key-chips">
               <span class="match-key-lead">${escapeHtml([where, change.ownerName, `NPI ${change.npi}`].filter(Boolean).join(" · "))}</span>
+              ${change.leadStatus ? conflictStatus(change.leadStatus) : ""}
               ${change.groupReview ? '<span class="match-key-chip match-request-chip">Check who it is grouped with</span>' : ""}
             </div>
           </div>
           <div class="match-review-actions">
-            <button type="button" class="btn btn-ghost" data-provider-change="dismissed" data-event-id="${escapeHtml(change.eventId)}">
-              Ignore
-            </button>
-            <button type="button" class="btn btn-primary" data-provider-change="approved" data-event-id="${escapeHtml(change.eventId)}">
-              Mark done
-            </button>
+            <button type="button" class="btn btn-primary" data-provider-change="approved" data-event-id="${escapeHtml(change.eventId)}">Clear alert</button>
           </div>
         </div>
+        <p class="own-why">${escapeHtml(providerChangeMeaning(change))}</p>
         <table class="match-review-table provider-change-table">
           <thead><tr><th scope="col">Field</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
           <tbody>${rows}</tbody>
@@ -1219,7 +1257,7 @@ async function loadProviderChanges(silent = false) {
 async function resolveProviderChange(eventId, decision) {
   try {
     const result = await apiPost("admin/provider-changes/resolve", { eventId, decision });
-    showToast(result.alreadyDecided ? "Someone else already decided that one." : "Marked as handled.");
+    showToast(result.alreadyDecided ? "Someone else already cleared that one." : "Alert cleared.");
     await loadProviderChanges();
   } catch (err) {
     showToast(err.message, true);
@@ -1308,7 +1346,7 @@ function openMatchReview(reviewKey, decision) {
     els.matchReviewTitle.textContent = "Merge into one business";
     els.matchReviewEffect.textContent =
       `Their groups (${review.left.groupSize + review.right.groupSize} NPIs in total) become one group. Nobody's claims change.` +
-      (owners.size > 1 ? " These NPIs are claimed by different people, so the merged group will appear under Ownership conflicts." : "") +
+      (owners.size > 1 ? " These NPIs are claimed by different people, so the merged group will appear under Ownership." : "") +
       (requester ? ` ${requester}'s claim request stays blocked, because the business is already owned.` : "");
     els.matchReviewSubmitBtn.textContent = "Merge";
   } else {
@@ -1356,7 +1394,7 @@ async function handleMatchReviewSubmit(event) {
     if (decision === "merged") {
       showToast(
         "Merged into one group." +
-          (result.new_conflict ? " It now has claims from more than one person — resolve it under Ownership conflicts." : "")
+          (result.new_conflict ? " It now has claims from more than one person — decide who keeps it under Ownership." : "")
       );
     } else {
       showToast("Dismissed. This pair won't be flagged again.");
@@ -5157,6 +5195,8 @@ els.conflictsList.addEventListener("click", (e) => {
   openConflictResolve(btn.dataset.groupId, btn.dataset.ownerId);
 });
 els.conflictResolveForm.addEventListener("submit", handleConflictResolve);
+els.conflictOwnerOptions.addEventListener("change", paintConflictMove);
+document.getElementById("conflictUseReason").addEventListener("click", (e) => { els.conflictReason.value = e.currentTarget.dataset.reason; els.conflictReason.focus(); });
 els.conflictResolveCancelBtn.addEventListener("click", closeConflictResolve);
 els.conflictResolveOverlay.addEventListener("click", (e) => {
   if (e.target === els.conflictResolveOverlay) closeConflictResolve();

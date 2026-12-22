@@ -1,5 +1,29 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22 — Ownership shows what each person has done, and Changes has one clear button (preview, not deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** In Admin › To review, the Ownership tab gave no status or history to decide with, and the Changes tab's "Mark done" and "Ignore" didn't say what they do.
+
+**What the two buttons did.** The same thing. `resolve_provider_change` (sql/015) adds one row to `provider_change_decisions` (`approved` or `dismissed`), the alert leaves the queue and the rep's "Data changed" tag goes. Neither changes the lead, its owner or its group.
+
+**Actions Completed.**
+
+- `worker/src/lib/ownershipEvidence.js` (new, pure): per owner, the furthest status, own calls and last call (call log plus phone taps), next meeting, callback and claim date; per lead, status, last call and latest written note. It suggests an owner by who got furthest, then who called last, then who claimed first (the last two only when at least a day apart), and suggests nobody when they are level. It never assigns anyone.
+- `worker/src/repos/adminRepo.js`: `getOwnershipConflicts` adds these fields. Notes and taps are read only for the leads in conflict. It still works without `meeting_at` (sql/020) or `call_taps` (sql/029).
+- `docs/app.js` (v94), `docs/index.html`, `docs/style.css` (v127):
+  - Ownership: owners side by side with a "Give to" button each, the suggestion with its reason, and the status of each lead. The dialog says how many leads move and from whom, and can fill in the suggested reason.
+  - Changes: one "Clear alert" button (saved as `approved`; `dismissed` is still accepted by the Worker), the lead's status, and one line on what the change means for the rep.
+  - The page also works with the current Worker: it leaves out the new facts until the Worker is deployed.
+- Tests: `worker/test/ownershipEvidence.test.js` (new, 8).
+
+**Checks.** Worker tests 520 OK. The new code was run read-only on the live data (2 conflicts, 5 leads; writes blocked, no names printed). That showed someone who had called being described as "hasn't started yet"; fixed, with a test. Clicks, light and dark, and widths 320 to 1920 checked in the local preview with invented records.
+
+**Database / System Result.** None. No schema or data change.
+
+**Safety Status.** Not committed, not deployed. Going live needs both the Worker deploy and the `docs/` push. Ownership still changes only when an admin picks a person and gives a reason, through the existing audited function.
+
 ## 2026-12-21 — Old pages are told to press F5 when they start a search or sign in
 
 **Author.** Caro (with Claude).
