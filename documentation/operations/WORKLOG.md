@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-22 — Next steps for promising leads, calling claimed leads first, leads of people who leave (NOT DEPLOYED)
+## 2026-12-22 — Next steps for promising leads, calling claimed leads first, leads of people who leave
 
 **Objective.** Six improvements the owner asked for. One rule from the owner: when someone leaves, leads already at follow up, meeting or contract sent stay under the old rep's name.
 
@@ -18,11 +18,11 @@ New admin-only routes: `GET /admin/users/leads`, `POST /admin/users/move-leads`,
 
 **Checks.** Worker tests 540 pass (13 new in `worker/test/nextStep.test.js`). The new code was run on production data with every write refused: 4,393 old leads, 376 of them stay with their rep; the two 5-state searches that had timed out were counted in 7.6 s and 9.2 s. Screens were checked in a local preview with invented records, 320 to 1920 px, light and dark. Not checked in the signed-in app.
 
-**Database / System Result.** No production change. `sql/056_win_reason.sql` (adds the empty column `win_reason` to `lead_intel`) has to be run by hand in Supabase; until then the reason for a win isn't saved.
+**Database / System Result.** Deployed 2026-12-22 with the owner's OK: commit `672c680`, Worker `2ddb13cf-ab26-4c60-afe9-d87d3ce5ca17` (before it `8d822aa7-6a5c-41e2-887d-479055be3ce6`). `/health` answers, the new admin routes refuse anyone not signed in, and both site addresses serve the new files. No production data changed. `sql/056_win_reason.sql` (adds the empty column `win_reason` to `lead_intel`) has to be run by hand in Supabase; until then the reason for a win isn't saved.
 
 **Safety Status.** Nothing is moved until an admin chooses it. Moves use the existing hand-back and reassign paths, so claim history is kept. No lead is deleted.
 
-**Still to do.** Owner's OK to publish, then Worker first, then the pages.
+**Still to do.** Run `sql/056_win_reason.sql`. A look in the signed-in app. The first real move of a removed person's leads: start with the account that has only 2 to move.
 
 ## 2026-12-22 — Medicare Advantage: Johns Hopkins and Community Health Plan of Washington loaded; UnitedHealthcare lookup running
 
