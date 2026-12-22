@@ -28,6 +28,8 @@
 
 **Database / System Result.** No SQL and no data change. The Worker change is one number.
 
+**Deployed 2026-12-22.** Pushed as `2e00fc0`. The live site was confirmed serving `swamp.js` v5 with the music and `app.js` v103 with `APP_BUILD` 4. Then the Worker was deployed from a clean copy of that commit (577 of 577 tests there): version `e6831924-d75b-42b4-9515-6e74ff3c44eb` (before it `d3ba1af0-3e79-44ba-9019-6ab0d2384692`). Checked with empty sign-ins only: `/health` answers; a sign-in from a build-3 page gets the "press F5" answer; a build-4 page and a request with no Origin go on to the normal sign-in; search without sign-in is refused. Not checked in a browser.
+
 **Safety Status.** The only sound in the prank. It plays once per computer, at the finale. It stays off during calls and stops with one click. The scheduled removal on 24 December still covers it, because it all lives in `swamp.js`.
 
 ## 2026-12-22: Swamp week: peekaboo more often, a rare big Shrek whose jaw drops, finale moved to 8 PM
