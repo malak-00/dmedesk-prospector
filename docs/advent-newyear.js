@@ -23,14 +23,28 @@
   // Only the hat itself: the loose confetti painted around it stays out.
   const hat = (x, y, tilt, w) => { const k = w / 214; return `<g transform="translate(${x} ${y}) rotate(${tilt}) scale(${k.toFixed(3)}) translate(-128 -254)"><g clip-path="url(#nyHat)"><image href="avatar/advent/partyhat.webp" width="257" height="296"/></g></g>`; };
 
+  // One person with their hat on: their painting (feet at x, y), or their round profile picture if they have none.
+  function figure(who, x, y, h) {
+    const ch = A.characterOf(who);
+    if (ch && HATS[ch]) { const k = h / 560; return `<g transform="translate(${(x - (SIZES[ch] * k) / 2).toFixed(1)} ${y - h}) scale(${k.toFixed(4)})"><image href="${A.charImg(ch, "morning-hold")}" width="${SIZES[ch]}" height="560"/>${hat(...HATS[ch])}</g>`; }
+    const k = h / 292;
+    return `<g transform="translate(${x} ${y}) scale(${k.toFixed(4)})"><circle cy="-88" r="86" fill="#e8b84a" stroke="#4a2a18" stroke-width="3"/>${A.face(A.person(who), 0, -88, 78)}${hat(0, -156, 0, 118)}</g>`;
+  }
+  // The rest of the team, who turn up at the end: painted people first, each once, in rows behind you.
+  const SPOTS = [[76, 484, 178], [484, 484, 178], [158, 480, 178], [402, 480, 178], [118, 372, 162], [442, 372, 162], [184, 362, 162], [378, 362, 162], [44, 503, 92], [516, 503, 92], [106, 505, 84], [454, 505, 84]];
+  function matesSvg(who) {
+    const all = ((window.dmeAvatars && window.dmeAvatars.list && window.dmeAvatars.list()) || []).filter((p) => !/\((integration|system|bot)\)/i.test(String(p.name || ""))); // people only
+    const mine = A.characterOf(who); const myId = A.person(who).userId || (who && who.userId); const seen = new Set(mine ? [mine] : []);
+    const rest = all.map((p) => ({ p, ch: A.characterOf(p) })).filter(({ p, ch }) => { if (p.userId === myId || (ch && seen.has(ch))) return false; if (ch) seen.add(ch); return true; })
+      .sort((a, b) => Boolean(b.ch) - Boolean(a.ch)).slice(0, SPOTS.length);
+    return rest.map(({ p }, i) => ({ y: SPOTS[i][1], svg: `<g class="xm-ny-mate" style="--i:${i}">${figure(p, ...SPOTS[i])}</g>` })).sort((a, b) => a.y - b.y).map((m) => m.svg).join("");
+  }
+
   function roomSvg(who, first) {
     const ch = A.characterOf(who);
     const painted = ch && HATS[ch];
     const h = 292; const k = h / 560; const w = painted ? SIZES[ch] * k : 0;
-    const me = painted
-      ? `<ellipse cx="280" cy="497" rx="${(w * 0.56).toFixed(0)}" ry="9" fill="#2a1210" opacity=".35"/>
-         <g class="xm-ny-me"><g transform="translate(${(280 - w / 2).toFixed(1)} ${500 - h}) scale(${k.toFixed(4)})"><image href="${A.charImg(ch, "morning-hold")}" width="${SIZES[ch]}" height="560"/>${hat(...HATS[ch])}</g></g>`
-      : `<ellipse cx="280" cy="497" rx="80" ry="9" fill="#2a1210" opacity=".35"/><g class="xm-ny-me"><circle cx="280" cy="412" r="86" fill="#e8b84a" stroke="#4a2a18" stroke-width="3"/>${A.face(A.person(who), 280, 412, 78)}${hat(280, 344, 0, 118)}</g>`;
+    const me = `<ellipse cx="280" cy="497" rx="${painted ? (w * 0.56).toFixed(0) : 80}" ry="9" fill="#2a1210" opacity=".35"/><g class="xm-ny-me">${figure(who, 280, 500, h)}</g>`;
     const curtain = (flip) => `<g ${flip ? 'transform="translate(560 0) scale(-1 1)"' : ""}>
       <path d="M0 0 H84 C88 90 82 190 62 262 C54 292 40 306 26 312 C40 350 44 400 40 446 H0 Z" fill="url(#nyCurtain)" stroke="#3a0f16" stroke-width="2.5"/>
       <path d="M20 0 C24 110 20 220 12 300 M42 0 C46 110 38 220 22 300 M64 0 C67 100 58 200 34 298 M14 322 C20 360 20 410 18 444 M28 324 C32 360 33 410 31 444" fill="none" stroke="#4d121b" stroke-width="3" opacity=".55" stroke-linecap="round"/>
@@ -50,9 +64,10 @@
       <path d="M0 0 H560 V22 H0 Z" fill="url(#nyWood)" stroke="#35200f" stroke-width="2.5"/>
       <path d="M78 24 ${[0, 1, 2].map((i) => `Q ${148 + i * 141} 58 ${219 + i * 141} 26`).join(" ")}" fill="none" stroke="#1f3b2a" stroke-width="2.5"/>${bulbs}
       <ellipse cx="280" cy="500" rx="214" ry="40" fill="#8d2533" stroke="#3a0f16" stroke-width="2.5"/><ellipse cx="280" cy="500" rx="194" ry="33" fill="none" stroke="#f0d9a8" stroke-width="3" stroke-dasharray="9 6"/><ellipse cx="280" cy="500" rx="168" ry="26" fill="#b23a47"/>
-      <rect width="560" height="560" fill="url(#nyLamp)"/>${me}
+      <rect width="560" height="560" fill="url(#nyLamp)"/>${matesSvg(who)}${me}
       <g class="xm-ny-banner"><path d="M84 514 L62 526 L84 544 H476 L498 526 L476 514 Z" fill="#8f1f2d" stroke="#3a0f16" stroke-width="2"/><rect x="100" y="507" width="360" height="40" rx="8" fill="#c23344" stroke="#3a0f16" stroke-width="2.5"/>
-        <text x="280" y="534" text-anchor="middle" font-size="${label.length > 26 ? 18 : 22}" font-weight="800" fill="#fff3d6" font-family="Inter, system-ui, 'Segoe UI', sans-serif">${esc(label)}</text></g></svg>`;
+        <text x="280" y="534" text-anchor="middle" font-size="${label.length > 26 ? 18 : 22}" font-weight="800" fill="#fff3d6" font-family="Inter, system-ui, 'Segoe UI', sans-serif">${esc(label)}</text></g>
+      <g class="xm-ny-bye"><text x="280" y="147" text-anchor="middle" font-size="25" font-weight="700" fill="#fff1c9" stroke="#1a1440" stroke-width="5" stroke-linejoin="round" paint-order="stroke" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive">See you next year, love you <tspan fill="#ff7f8e">&#9829;</tspan></text></g></svg>`;
   }
 
   const html = (who) => {
@@ -112,7 +127,7 @@
     const g = cv.getContext("2d");
     const back = document.createElement("canvas"); back.width = back.height = S * dpr;
     const bg = back.getContext("2d"); bg.scale(dpr, dpr); paintSky(bg);
-    let rockets = []; let sparks = []; let glows = []; let letters = null; let timers = []; let taps = 0; let last = 0; let nextOwn = 0; let show = false; let raf = 0;
+    let rockets = []; let sparks = []; let glows = []; let letters = null; let timers = []; let taps = 0; let last = 0; let nextOwn = 0; let show = false; let closing = false; let raf = 0;
 
     // The new year as points of light, read off a drawing of the digits.
     const digits = (() => {
@@ -149,12 +164,18 @@
       launch(140, 120, "willow"); launch(420, 120, "round"); later(250, () => launch(280, 90, "heart"));
       later(1000, () => { letters = { age: 0 }; glows.push({ x: 280, y: 110, colour: "#ffd76a", age: 0 }); boom(); });
       later(1900, () => { launch(110, 215, "paw"); launch(450, 215, "paw"); }); later(2500, () => barrage(14, 230));
-      later(6800, () => hint.classList.add("is-on"));
-      nextOwn = 8;
+      later(6600, goodbye);
+      later(11500, () => hint.classList.add("is-on"));
+      nextOwn = 11;
+    }
+    // The ending: the year moves up to make room, the team turns up, and the last line appears.
+    function goodbye() {
+      closing = true; el.classList.add("is-closing"); cheer();
+      later(2600, () => { launch(150, 210, "heart"); launch(410, 210, "heart"); });
     }
     function play() {
-      timers.forEach(clearTimeout); timers = []; rockets = []; sparks = []; glows = []; letters = null; show = false; taps = 0; kindAt = 0;
-      el.classList.remove("is-lit"); hint.classList.remove("is-on");
+      timers.forEach(clearTimeout); timers = []; rockets = []; sparks = []; glows = []; letters = null; show = false; closing = false; taps = 0; kindAt = 0;
+      el.classList.remove("is-lit", "is-closing"); hint.classList.remove("is-on");
       [5, 4, 3, 2, 1].forEach((n, i) => later(700 + i * 900, () => { count.textContent = n; count.classList.remove("is-in"); void count.offsetWidth; count.classList.add("is-in"); tick(); }));
       later(5200, midnight);
     }
@@ -185,8 +206,9 @@
       }
       sparks = sparks.filter((s) => s.age < s.life);
       if (letters) { // the year flies out from the middle, holds and glitters, then stays as a soft glow
-        letters.age += dt; const a = letters.age; const e = 1 - (1 - Math.min(1, a / 0.8)) ** 3; const hold = a < 7 ? 1 : Math.max(0.5, 1 - (a - 7) * 0.25);
-        digits.forEach(([x, y], i) => { const px = 280 + (x - 280) * e; const py = 110 + (y - 110) * e; const tw = 0.8 + 0.2 * Math.sin(t * 5 + i * 1.7); g.globalAlpha = hold * 0.16; g.fillStyle = "#ffb43c"; g.beginPath(); g.arc(px, py, 6.5, 0, 7); g.fill(); g.globalAlpha = hold * tw; g.fillStyle = (i + Math.floor(t * 4)) % 9 ? "#ffd15a" : "#fffbe8"; g.beginPath(); g.arc(px, py, 1.6 + tw * 1.1, 0, 7); g.fill(); });
+        letters.age += dt; const a = letters.age; const e = 1 - (1 - Math.min(1, a / 0.8)) ** 3; const hold = 1;
+        letters.k = (letters.k || 1) + ((closing ? 0.62 : 1) - (letters.k || 1)) * Math.min(1, dt * 3); const k = letters.k; const mid = 110 - (1 - k) * 52;
+        digits.forEach(([x, y], i) => { const px = 280 + (x - 280) * e * k; const py = mid + (y - 110) * e * k; const tw = 0.8 + 0.2 * Math.sin(t * 5 + i * 1.7); g.globalAlpha = hold * 0.16; g.fillStyle = "#ffb43c"; g.beginPath(); g.arc(px, py, 6.5 * k, 0, 7); g.fill(); g.globalAlpha = hold * tw; g.fillStyle = (i + Math.floor(t * 4)) % 9 ? "#ffd15a" : "#fffbe8"; g.beginPath(); g.arc(px, py, (1.6 + tw * 1.1) * (0.3 + 0.7 * k), 0, 7); g.fill(); });
       }
       g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
     }
@@ -218,14 +240,14 @@
     // One finished moment: the year lit, a few bursts open. For the downloaded picture, and for people who prefer no motion.
     function pose() {
       rockets = []; sparks = []; glows = []; burst(120, 235, "heart", "#ff7f8e"); burst(440, 235, "paw", "#8fd3ff"); burst(280, 236, "round", "#c5b0ff");
-      for (let i = 0; i < 16; i++) draw(0.04, 1); letters = { age: 2 }; draw(0.001, 1);
+      for (let i = 0; i < 16; i++) draw(0.04, 1); letters = { age: 2, k: 0.62 }; closing = true; draw(0.001, 1);
     }
     async function picture(roomImage) {
-      const keep = [rockets, sparks, glows, letters]; const was = on; on = false;
+      const keep = [rockets, sparks, glows, letters, closing]; const was = on; on = false;
       pose();
       const out = document.createElement("canvas"); out.width = out.height = S * 2; const o = out.getContext("2d");
       o.drawImage(cv, 0, 0, S * 2, S * 2); o.drawImage(roomImage, 0, 0, S * 2, S * 2);
-      [rockets, sparks, glows, letters] = keep; on = was;
+      [rockets, sparks, glows, letters, closing] = keep; on = was;
       return out;
     }
 
@@ -235,10 +257,10 @@
       const b = el.getBoundingClientRect(); const byKey = e.detail === 0; // Enter or Space has no place on the picture
       const x = byKey ? rnd(110, 450) : ((e.clientX - b.left) / b.width) * S; const y = byKey ? rnd(80, 200) : ((e.clientY - b.top) / b.height) * S;
       launch(Math.max(70, Math.min(490, x)), Math.max(50, Math.min(300, y))); hint.classList.remove("is-on"); taps += 1;
-      if (taps % 10 === 0) { cheer(); letters = { age: 0 }; barrage(12, 170); }
+      if (taps % 10 === 0) { cheer(); letters = { age: 0, k: closing ? 0.62 : 1 }; barrage(12, 170); }
     });
-    if (quiet) { el.classList.add("is-lit"); count.remove(); hint.remove(); el.querySelector(".xm-ny-tap").remove(); pose(); } else {
-      const pics = [...el.querySelectorAll("svg image")].map((i) => new Promise((r) => { const im = new Image(); im.onload = im.onerror = r; im.src = i.getAttribute("href"); }));
+    if (quiet) { el.classList.add("is-lit", "is-closing"); count.remove(); hint.remove(); el.querySelector(".xm-ny-tap").remove(); pose(); } else {
+      const pics = [...el.querySelectorAll("svg image")].filter((i) => !i.closest(".xm-ny-mate")).map((i) => new Promise((r) => { const im = new Image(); im.onload = im.onerror = r; im.src = i.getAttribute("href"); }));
       Promise.race([Promise.all(pics), new Promise((r) => setTimeout(r, 6000))]).then(() => { if (el.isConnected) play(); });
       raf = requestAnimationFrame(frame);
     }
