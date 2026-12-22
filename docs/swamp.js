@@ -12,7 +12,7 @@
      Caro turning green for a few minutes and saying so; or, rarely (at most once in 45 minutes), a huge Shrek face
      that drops its jaw while a little ogre pops out of its mouth and waves. A click or Escape sends him away.
    - Finale: on 22 December from 10 PM Cairo time, every character at once to "All Star" (the official video in a
-     YouTube player, see "finale music"), with the team-as-ogres picture to download, then the credits, then it stops
+     YouTube player, see "finale music"), then the credits, then the team-as-ogres picture to download, then it stops
      on that computer. The music never starts during a call, and its window has a button to stop it.
    - Today only, the team picture on Home and Today shows the team as ogres.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in, and pop-ups also wait while
@@ -123,7 +123,7 @@
   const BIG_COOLDOWN = 45 * MIN;
   const BIG_FACE = "swamp/shrek-grin.jpg";
   // The team as ogres: for today only it stands in for the team picture on Home and Today (avatar/team.webp), and
-  // the finale shows it, with a link to download it.
+  // the finale ends with it, with a link to download it.
   const TEAM_PIC = "swamp/ogre-team.webp";
   // The outline of his jaw in that photo, in the part the stage shows (x 130 to 560, y 30 to 470 of 735 x 525):
   // along the gap between his teeth, then down his cheeks and round his chin. The jaw drops along this line.
@@ -136,6 +136,7 @@
   const FINALE_CHECK = 30 * SEC;
   const BIG_AT = 6000; // big Shrek comes once every other character is out
   const CREDITS_AFTER = 12000; // everyone first, then the credits
+  const ROLL_MS = 16000; // how long the credits take to roll (swampRoll); then the team picture
 
   const OFF_KEY = "dmeSwampOff"; // "off" when switched off in Caro's panel
   const FINALE_KEY = "dmeSwampFinale"; // "done" once this computer has had the finale
@@ -216,18 +217,15 @@
   background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 45%,transparent 60%);background-size:250% 100%;
   animation:swampShine 1.6s linear infinite}
 .swamp-win.is-credits{width:min(360px,calc(100vw - 16px))}
-.swamp-win.is-radio{z-index:10001;width:min(640px,calc(100vw - 16px));max-height:calc(100vh - 8px);overflow:auto}
-.swamp-stagebox{display:flex;gap:8px;align-items:flex-start}
-.swamp-team{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.swamp-win.is-radio{z-index:10001;width:min(400px,calc(100vw - 16px));max-height:calc(100vh - 8px);overflow:auto}
+.swamp-team{margin:0;display:flex;flex-direction:column;gap:6px;animation:swampIn .4s ease-out}
 .swamp-team img{display:block;width:100%;height:auto;background:#fff;border:2px solid;border-color:#404040 #fff #fff #404040;-webkit-user-drag:none}
-.swamp-dl{align-self:center;color:#000080;font-weight:700;user-select:none}
-.swamp-side{flex:none;width:204px;display:flex;flex-direction:column;gap:6px}
+.swamp-dl{align-self:center;color:#000080;font-weight:700}
+.swamp-side{display:flex;flex-direction:column;align-items:center;gap:6px}
 .swamp-tube{position:relative;box-sizing:border-box;width:204px;height:204px;padding:8px;display:flex;align-items:center;justify-content:center;
   text-align:center;background:#000;color:#f5c518;border:2px solid;border-color:#404040 #fff #fff #404040}
 .swamp-tube iframe{position:absolute;inset:0;width:200px;height:200px;border:0}
 .swamp-now{font-size:11px;text-align:center}
-.swamp-win.is-radio .swamp-credits{height:150px}
-@media (max-width:600px){.swamp-stagebox{flex-direction:column;align-items:center}.swamp-team{width:100%}}
 .swamp-credits{position:relative;height:180px;overflow:hidden;background:#000;color:#f5c518;text-align:center;
   border:2px solid;border-color:#404040 #fff #fff #404040}
 .swamp-roll{position:absolute;left:0;right:0;top:100%;font:13px/1.6 Tahoma,sans-serif;animation:swampRoll 16s linear forwards}
@@ -654,7 +652,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
   // It does not start while call mode is open or within 10 minutes of clicking a phone number (as Caro does): the
   // window offers "Play the music" instead. It stops when call mode opens, the tab is hidden, "Stop the music" is
   // clicked, or the window closes (its X, "Bye, ogres", Escape, or the switch in Caro's panel).
-  // The player is kept at YouTube's smallest allowed size (200 x 200); the team picture is the main thing to look at.
+  // The player is kept at YouTube's smallest allowed size (200 x 200).
   const VIDEO = "L_jWHffIx5E";
   const PLAYER = `https://www.youtube-nocookie.com/embed/${VIDEO}?autoplay=1&playsinline=1&rel=0`;
   const PHONE_QUIET_MS = 10 * MIN;
@@ -673,11 +671,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     if (!win) return null;
     setTitle(win, "swamp_radio.exe");
     const body = win.querySelector(".swamp-body");
-    body.innerHTML = '<div class="swamp-stagebox"><figure class="swamp-team"><img alt="The team as ogres" draggable="false">' +
-      '<a class="swamp-dl" download="swamp-week-team.webp">Download the picture</a></figure>' +
-      '<div class="swamp-side"><div class="swamp-tube"></div><div class="swamp-now">Now playing: All Star, by Smash Mouth</div></div></div>';
-    body.querySelector(".swamp-team img").src = TEAM_PIC;
-    body.querySelector(".swamp-dl").href = TEAM_PIC;
+    body.innerHTML = '<div class="swamp-side"><div class="swamp-tube"></div><div class="swamp-now">Now playing: All Star, by Smash Mouth</div></div>';
     const tube = body.querySelector(".swamp-tube");
     let watch = 0;
     let rolled = false;
@@ -716,6 +710,18 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
       });
       body.append(box);
       buttons();
+      place(win, (window.innerWidth - win.offsetWidth) / 2, (window.innerHeight - win.offsetHeight) / 2);
+      setTimeout(() => team(box), ROLL_MS);
+    };
+    // Once the credits have rolled, the team-as-ogres picture takes their place, with a link to download it.
+    const team = (box) => {
+      if (!win.isConnected || !box.isConnected) return;
+      const fig = document.createElement("figure");
+      fig.className = "swamp-team";
+      fig.innerHTML = '<img alt="The team as ogres" draggable="false"><a class="swamp-dl" download="swamp-week-team.webp">Download the picture</a>';
+      fig.querySelector("img").src = TEAM_PIC;
+      fig.querySelector(".swamp-dl").href = TEAM_PIC;
+      box.replaceWith(fig);
       place(win, (window.innerWidth - win.offsetWidth) / 2, (window.innerHeight - win.offsetHeight) / 2);
     };
     win.addEventListener("click", (e) => {

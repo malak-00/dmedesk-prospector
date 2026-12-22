@@ -1,5 +1,25 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Swamp week finale: the ogre team picture comes at the end of the credits
+
+**Author.** Caro (with Claude).
+
+**Objective.** Show the team-as-ogres picture at the end of the credits instead of beside the player all through the finale.
+
+**Actions Completed.**
+- `docs/swamp.js` (v7):
+  - During the song, the finale window shows only the YouTube player (still 200 × 200) and "Now playing".
+  - 16 seconds after the credits start, when they have finished rolling, the picture replaces them, with its "Download the picture" link. The music and buttons carry on unchanged.
+  - The window is 400 px wide.
+- `docs/index.html`: `swamp.js` v7 only. `APP_BUILD`/`MIN_APP_BUILD` stay at 5, so there is no extra F5. Pages already on v6 keep the picture beside the player until they reload.
+- Caro asked again for the MP3 copy of "All Star". It was again not used: it would be a public download of a copyrighted recording. The finale keeps the YouTube player.
+
+**Checks.** `node --check` passes. jsdom: 152 checks, all passing. New checks confirm there is no picture during the song or while the credits roll, then the picture and its download link replace the credits after 16 s, with the music going on. Not checked in a browser.
+
+**Database / System Result.** No SQL, no data change, no Worker change.
+
+**Safety Status.** Frontend only. The scheduled removal on 24 December still covers it.
+
 ## 2026-12-22: Swamp week finale tonight at 10 PM, with every character, the team as ogres and All Star
 
 **Author.** Caro (with Claude).
