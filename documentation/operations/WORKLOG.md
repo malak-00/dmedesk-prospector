@@ -1,5 +1,35 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Swamp week finale gets music
+
+**Author.** Caro (with Claude).
+
+**Objective.** Play Shrek-style music during the finale on 23 December.
+
+**Actions Completed.**
+
+- `docs/swamp.js` (v5): the finale plays an original, made-up swampy hoedown. It has a kazoo-like tune, an oom-pah tuba, banjo chords and a washboard, synthesised by the browser (Web Audio), with no sound file. It is not a real Shrek song: those recordings are copyrighted, and the site is public.
+  - About 30 seconds long, faded in to a modest volume (0.18). It starts with the last swarm and plays on under the credits.
+  - It never starts while call mode is open, or within 10 minutes of clicking a phone number (the same rule Caro uses). It stops if call mode opens or the tab is hidden.
+  - The credits window has a "Stop the music" button. Escape, closing the credits, or switching the memes off in Caro's panel also stops it.
+  - Browsers play sound only after someone has clicked on the page. If one holds the tune back anyway, the credits offer "Play the music" instead.
+  - `?swamp=music` plays the tune alone. `?swamp=finale` previews the whole finale with it.
+- Reaching open tabs: `APP_BUILD` goes from 3 to 4 in `docs/app.js` (v103), and `MIN_APP_BUILD` goes from 3 to 4 in the Worker, frontend first.
+- `docs/index.html`: `swamp.js` v5, `app.js` v103.
+
+**Checks.**
+- `node --check` passes.
+- jsdom: 132 checks, all passing. 18 are new for the music, using a stand-in audio engine that records what is scheduled:
+  - the tune's length and volume, and the washboard;
+  - the Stop and Play buttons, Escape, closing the credits, and the Caro switch;
+  - no music during a call or after a phone click, and stopping when call mode opens mid-tune.
+- Worker tests: 577 of 577 (the folder held nothing else at the time).
+- The tune itself was not listened to here, and nothing was checked in a browser (AGENTS.md).
+
+**Database / System Result.** No SQL and no data change. The Worker change is one number.
+
+**Safety Status.** The only sound in the prank. It plays once per computer, at the finale. It stays off during calls and stops with one click. The scheduled removal on 24 December still covers it, because it all lives in `swamp.js`.
+
 ## 2026-12-22: Swamp week: peekaboo more often, a rare big Shrek whose jaw drops, finale moved to 8 PM
 
 **Author.** Caro (with Claude).

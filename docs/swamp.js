@@ -11,14 +11,15 @@
    - Every few minutes, one of: an ogre walking along the bottom of the screen; a shower of onions and ogre heads;
      Caro turning green for a few minutes and saying so; or, rarely (at most once in 45 minutes), a huge Shrek face
      that drops its jaw while a little ogre pops out of its mouth and waves. A click or Escape sends him away.
-   - Finale: on 23 December from 8 PM Cairo time, one last swarm, a parade and a credits window, then it stops on
-     that computer.
+   - Finale: on 23 December from 8 PM Cairo time, one last swarm, a parade and a credits window, to an original
+     swampy tune played by the browser (see "finale music"), then it stops on that computer. The tune never starts
+     during a call, and the credits have a button to stop it.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in, and pop-ups also wait while
    someone is typing. The walker, peekaboo and rain never take clicks. Nothing is sent or saved anywhere except the
    on/off switch and "finale seen", both kept on this device.
    Anyone can turn it all off with "Swamp memes" in Caro's panel (rendered by buddy.js from window.dmeSwamp).
    To see something straight away, add ?swamp= to the address with: 1, swarm, stubborn, runaway, update, shiny,
-   fried, sticker, stickers, walker, peek, rain, caro, big or finale.
+   fried, sticker, stickers, walker, peek, rain, caro, big, music or finale.
    From 24 December it does nothing. When convenient, delete this file, its <script> line in index.html, the switch
    in buddy.js and docs/swamp/.
    Loaded after app.js and buddy.js; uses getSession(), showToast() and window.dmeBuddy.say(). */
@@ -310,9 +311,15 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     });
   }
 
+  const onClose = new WeakMap(); // what to do when a window closes (closing the credits stops the music)
   function closeWin(win) {
     win.remove();
     open.delete(win);
+    const then = onClose.get(win);
+    if (then) {
+      onClose.delete(win);
+      then();
+    }
   }
 
   // An empty window: title bar with an X, a body and a row of buttons. Null when too many are open already.
@@ -451,8 +458,22 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
       el.textContent = line;
       roll.append(el);
     });
-    setButtons(win, ["Bye, ogres"]);
-    win.addEventListener("click", (e) => { if (e.target.closest("button")) closeWin(win); });
+    // With the finale music playing: a button to stop it, or to start it if the browser held it back until a click.
+    setButtons(win, music ? [music.blocked() ? "Play the music" : "Stop the music", "Bye, ogres"] : ["Bye, ogres"]);
+    onClose.set(win, () => { if (music) music.stop(); });
+    win.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.swampButton === "Stop the music") {
+        if (music) music.stop();
+        setButtons(win, ["Bye, ogres"]);
+      } else if (b.dataset.swampButton === "Play the music") {
+        if (music) music.play();
+        setButtons(win, ["Stop the music", "Bye, ogres"]);
+      } else {
+        closeWin(win);
+      }
+    });
     show(win, 0, 0);
     place(win, (window.innerWidth - win.offsetWidth) / 2, (window.innerHeight - win.offsetHeight) / 2);
   }
@@ -639,6 +660,168 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     return true;
   }
 
+  /* ---------- finale music ---------- */
+
+  // An original, made-up swampy hoedown (not a real song), played by the browser's own synthesiser: a kazoo-like
+  // tune, an oom-pah tuba, banjo chords and a washboard. No sound file. About 30 seconds at a modest volume.
+  // It does not start while call mode is open or within 10 minutes of clicking a phone number (as Caro does), and it
+  // stops when call mode opens, the tab is hidden, Escape is pressed, the credits close or "Stop the music" is clicked.
+  const MUSIC_VOLUME = 0.18;
+  const TEMPO = 132;
+  const PASSES = 2;
+  const PHONE_QUIET_MS = 10 * MIN;
+  const TUNE = [ // [note, beats], "-" a rest: 8 bars of 4 beats
+    ["D4", 0.5], ["G4", 0.5], ["B4", 0.5], ["G4", 0.5], ["D5", 1], ["B4", 1],
+    ["C5", 0.5], ["B4", 0.5], ["A4", 0.5], ["G4", 0.5], ["A4", 1.5], ["-", 0.5],
+    ["E5", 0.5], ["E5", 0.5], ["D5", 0.5], ["C5", 0.5], ["E5", 1], ["G5", 1],
+    ["D5", 0.5], ["B4", 0.5], ["G4", 0.5], ["B4", 0.5], ["D5", 1.5], ["-", 0.5],
+    ["A4", 0.5], ["A4", 0.5], ["B4", 0.5], ["C5", 0.5], ["D5", 1], ["F#5", 1],
+    ["E5", 0.5], ["D5", 0.5], ["C5", 0.5], ["E5", 0.5], ["G5", 1], ["E5", 1],
+    ["D5", 1], ["B4", 0.5], ["G4", 0.5], ["A4", 1], ["F#4", 1],
+    ["G4", 1], ["D4", 0.5], ["G4", 0.5], ["G4", 2],
+  ];
+  const BARS = ["G", "G", "C", "G", "D", "C", "GD", "G"]; // the chord of each bar; "GD" is G, then D halfway through
+  const TRIAD = { G: ["G3", "B3", "D4"], C: ["C4", "E4", "G4"], D: ["F#3", "A3", "D4"] };
+  const BASS = { G: ["G2", "D3"], C: ["C3", "G2"], D: ["D3", "A2"] };
+  let phoneUntil = 0;
+  let music = null; // the tune, while it plays
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest('a[href^="tel:"]')) phoneUntil = Date.now() + PHONE_QUIET_MS;
+  }, true);
+
+  function hz(name) {
+    const m = /^([A-G])(#?)(\d)$/.exec(name);
+    const semis = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
+    return 440 * Math.pow(2, (semis + (Number(m[3]) + 1) * 12 - 69) / 12);
+  }
+
+  // Starts the tune; returns its handle, or null when there is no sound to play (no audio support, a call).
+  function playMusic() {
+    if (music) return music;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || root.classList.contains("call-open") || Date.now() < phoneUntil) return null;
+    let ctx;
+    try { ctx = new Ctx(); } catch { return null; }
+    const beat = 60 / TEMPO;
+    const t0 = ctx.currentTime + 0.15;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(MUSIC_VOLUME, t0 + 0.3);
+    master.connect(ctx.destination);
+
+    const tone = (type, name, at, dur, level, { cutoff = 0, band = false, wobble = false, pluck = false } = {}) => {
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      const f = hz(name);
+      osc.type = type;
+      osc.frequency.setValueAtTime(f, at);
+      let last = osc;
+      if (cutoff) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = band ? "bandpass" : "lowpass";
+        filter.frequency.setValueAtTime(cutoff, at);
+        filter.Q.setValueAtTime(band ? 1.6 : 0.7, at);
+        osc.connect(filter);
+        last = filter;
+      }
+      last.connect(amp);
+      amp.connect(master);
+      amp.gain.setValueAtTime(0.0001, at);
+      if (pluck) {
+        amp.gain.exponentialRampToValueAtTime(level, at + 0.005);
+        amp.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      } else {
+        amp.gain.linearRampToValueAtTime(level, at + 0.02);
+        amp.gain.setValueAtTime(level, at + Math.max(0.03, dur - 0.06));
+        amp.gain.linearRampToValueAtTime(0.0001, at + dur);
+      }
+      if (wobble) { // the kazoo's wobble
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.frequency.setValueAtTime(5.5, at);
+        depth.gain.setValueAtTime(f * 0.006, at);
+        lfo.connect(depth);
+        depth.connect(osc.frequency);
+        lfo.start(at);
+        lfo.stop(at + dur + 0.05);
+      }
+      osc.start(at);
+      osc.stop(at + dur + 0.05);
+    };
+
+    const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.05), ctx.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const scrape = (at, level) => { // the washboard
+      const src = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const amp = ctx.createGain();
+      src.buffer = noise;
+      filter.type = "highpass";
+      filter.frequency.setValueAtTime(4500, at);
+      amp.gain.setValueAtTime(level, at);
+      amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
+      src.connect(filter);
+      filter.connect(amp);
+      amp.connect(master);
+      src.start(at);
+      src.stop(at + 0.05);
+    };
+
+    const passBeats = BARS.length * 4;
+    for (let pass = 0; pass < PASSES; pass++) {
+      const passAt = t0 + pass * passBeats * beat;
+      let at = passAt;
+      TUNE.forEach(([name, beats]) => {
+        if (name !== "-") tone("sawtooth", name, at, beats * beat * 0.9, 0.32, { cutoff: 1500, band: true, wobble: true });
+        at += beats * beat;
+      });
+      BARS.forEach((bar, i) => {
+        for (let b = 0; b < 4; b++) {
+          const chord = bar.length > 1 ? bar[b < 2 ? 0 : 1] : bar;
+          const beatAt = passAt + (i * 4 + b) * beat;
+          if (b % 2 === 0) tone("sawtooth", BASS[chord][b === 0 || chord !== bar[0] ? 0 : 1], beatAt, beat * 0.8, 0.45, { cutoff: 420 }); // oom
+          else TRIAD[chord].forEach((n) => tone("square", n, beatAt, beat * 0.6, 0.06, { cutoff: 2600, pluck: true })); // pah
+          scrape(beatAt + beat / 2, 0.12);
+          if (b % 2 === 1) scrape(beatAt, 0.07);
+        }
+      });
+    }
+    const endAt = t0 + PASSES * passBeats * beat; // a last strum and a kazoo flourish
+    ["G2", "G3", "B3", "D4", "G4"].forEach((n, i) => tone(i ? "square" : "sawtooth", n, endAt + i * 0.03, 1.6, i ? 0.07 : 0.45, { cutoff: i ? 2600 : 420, pluck: true }));
+    tone("sawtooth", "G5", endAt, 1.2, 0.28, { cutoff: 1500, band: true, wobble: true });
+    const length = endAt + 1.7 - ctx.currentTime;
+
+    let stopped = false;
+    let endTimer = 0;
+    const armEnd = () => { if (!endTimer && !stopped && ctx.state === "running") endTimer = setTimeout(() => handle.stop(), (length + 0.3) * 1000); };
+    const watch = setInterval(() => { if (root.classList.contains("call-open") || document.hidden) handle.stop(); }, 500);
+    const handle = {
+      stop() {
+        if (stopped) return;
+        stopped = true;
+        clearInterval(watch);
+        clearTimeout(endTimer);
+        if (music === handle) music = null;
+        try {
+          const now = ctx.currentTime;
+          master.gain.cancelScheduledValues(now);
+          master.gain.setValueAtTime(master.gain.value, now);
+          master.gain.linearRampToValueAtTime(0, now + 0.3);
+        } catch { /* it closes anyway */ }
+        setTimeout(() => { try { Promise.resolve(ctx.close()).catch(() => {}); } catch { /* already closed */ } }, 400);
+      },
+      blocked: () => ctx.state !== "running", // the browser plays sound only after a click on the page
+      play() { try { Promise.resolve(ctx.resume()).then(armEnd, () => {}); } catch { /* still held back */ } },
+    };
+    ctx.onstatechange = armEnd;
+    music = handle;
+    if (ctx.state !== "running") handle.play();
+    armEnd();
+    return handle;
+  }
+
   /* ---------- finale ---------- */
 
   function cairoNow() {
@@ -661,6 +844,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
       try { localStorage.setItem(FINALE_KEY, "done"); } catch { /* shown again after a reload, at worst */ }
       [popTimer, stickerTimer, ambientTimer, peekTimer, finaleTimer].forEach(clearTimeout);
     }
+    playMusic();
     rain(48);
     if (!reducedMotion()) { walk(CUTOUTS[0], 1); walk(CUTOUTS[1], -1); }
     swarm(7);
@@ -774,6 +958,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     stickers.forEach((s) => s.el.remove());
     stickers = [];
     if (bigClose) bigClose();
+    if (music) music.stop();
     document.querySelectorAll(".swamp-walker, .swamp-peek, .swamp-rain, .swamp-big").forEach((el) => el.remove());
     root.classList.remove("swamp-infected");
   }
@@ -782,6 +967,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     if (e.key === "Escape") {
       if (open.size) [...open].forEach(closeWin);
       if (bigClose) bigClose();
+      if (music) music.stop();
     } else {
       lastKey = Date.now();
     }
@@ -819,6 +1005,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
       rain: () => rain(),
       caro: () => infectCaro(),
       big: () => bigShrek(),
+      music: () => playMusic(),
       finale: () => finale(true),
     };
     setTimeout(previews[ask] || (() => pop()), 1500);
