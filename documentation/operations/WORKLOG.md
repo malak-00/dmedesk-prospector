@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-22 — Call results in one tap, the last call shown on every lead, and a list to try again (NOT DEPLOYED)
+## 2026-12-22 — Call results in one tap, the last call shown on every lead, and a list to try again
 
 **Objective.** Over 60 days, 7,709 unclaimed businesses were called and 5,243 of them have no result saved. 795 times someone called a business another rep had called in the last 7 days. 1,167 unclaimed businesses that got a voicemail, no answer or hang-up were never tried again. The owner asked for three changes to fix this.
 
@@ -15,11 +15,11 @@
 
 **Checks.** Worker tests 552 pass (12 new). The new code was run on production data with every write refused: 334 leads would be left out of Prospect; the new list has leads for 4 of 9 active accounts (30, 26, 13 and 1). Screens were checked in a local preview with invented records, 320 to 1920 px, light and dark. Not checked in the signed-in app.
 
-**Database / System Result.** No SQL to run. No production data changed. The owner has run `sql/056_win_reason.sql` and the column is there.
+**Database / System Result.** Deployed 2026-12-22 with the owner's OK: commit `9f5859b`, Worker `1a99e3a6-285e-4ec9-b16a-194a0659f50d` (before it `2ddb13cf-ab26-4c60-afe9-d87d3ce5ca17`). `/health` answers, the new route refuses anyone not signed in, and both site addresses serve the new files. No SQL to run. No production data changed. The owner has run `sql/056_win_reason.sql` and the column is there.
 
-**Safety Status.** Not deployed. Notes stay append-only and claim rules are unchanged. If the list of leads that said no can't be read, the search still works and leaves nobody out.
+**Safety Status.** Notes stay append-only and claim rules are unchanged. If the list of leads that said no can't be read, the search still works and leaves nobody out.
 
-**Still to do.** Owner's OK to publish: Worker first, then the site. The "left for you" count in Prospect does not subtract leads that said no, so it can be slightly high.
+**Still to do.** A look in the signed-in app. The "left for you" count in Prospect does not subtract leads that said no, so it can be slightly high.
 
 ## 2026-12-22 — Next steps for promising leads, calling claimed leads first, leads of people who leave
 
