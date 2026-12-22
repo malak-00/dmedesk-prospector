@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-22: Follow-up email, spoken notes and power hour (NOT DEPLOYED)
+## 2026-12-22: Follow-up email, spoken notes and power hour (DEPLOYED)
 
 **Objective.** Three new things the user chose: make it quick to follow up a good call by email, make notes quicker than typing, and give the team something to do together.
 
@@ -13,7 +13,7 @@
 
 **Database / System Result.** New file `sql/071_power_hours.sql`, NOT RUN: two small tables, nothing existing changed. Until it is run, power hour stays hidden and the rest works. Worker tests: 587 pass. Sizes 320 to 1920, light and dark, checked in a local preview with invented records. Spoken notes were checked with a pretend microphone only.
 
-**Safety Status.** Built in a separate copy (branch `email-voice-power`). Not deployed. No live data changed.
+**Safety Status.** Deployed 2026-12-22 with the user's OK: Worker `bcb1cf9c-4bbc-473b-90c0-eeb1378c0490` (before it `e6831924-d75b-42b4-9515-6e74ff3c44eb`), then the app (commit `4d4bcbd`). `/health` 200, `/power-hour` 401 when signed out, and the changed files match on both sites. Not opened in the signed-in app. No live data changed.
 
 ## 2026-12-22: Swamp week finale gets music
 
