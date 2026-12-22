@@ -543,7 +543,7 @@
           to <input type="time" data-buddy-quiet="to" value="${quietHours() ? toTime(quietHours().to) : ""}" aria-label="Quiet hours end"></label>
         <label class="buddy-sound"><input type="checkbox" data-buddy-sound ${read(SOUND_KEY, false) ? "checked" : ""}> Sound</label>
         ${window.dmeHolidays && window.dmeHolidays.active && window.dmeHolidays.active() ? `<label class="buddy-sound" title="The little ornaments in the header around a holiday"><input type="checkbox" data-holiday-toggle ${window.dmeHolidays.enabled() ? "checked" : ""}> Decorations</label>` : ""}
-        ${window.dmeSwamp && window.dmeSwamp.active() ? `<label class="buddy-sound" title="The meme pop-ups and stickers, until the end of 23 December"><input type="checkbox" data-swamp-toggle ${window.dmeSwamp.enabled() ? "checked" : ""}> Swamp memes</label>` : ""}
+        ${window.dmeSwamp && window.dmeSwamp.active() ? `<label class="buddy-sound" title="${escapeHtml(window.dmeSwamp.title || "The meme pop-ups and stickers, until the end of 23 December")}"><input type="checkbox" data-swamp-toggle ${window.dmeSwamp.enabled() ? "checked" : ""}> ${escapeHtml(window.dmeSwamp.label || "Swamp memes")}</label>` : ""}
       </div>`;
   }
 

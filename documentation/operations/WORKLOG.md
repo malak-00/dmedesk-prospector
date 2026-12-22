@@ -1,5 +1,41 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Michael Jackson day for 23 December (docs/mj.js)
+
+### Objective
+
+After swamp week, give 23 December a Michael Jackson theme built on his songs (no Beat It, ABC, Ben, Jam or Dangerous): each part of the shift is a different song with pop-ups of pictures from that song and one gag of its own, then a concert finale at 8:50 PM Cairo time.
+
+### Actions Completed
+
+- New `docs/mj.js` (loaded after `swamp.js` as `mj.js?v=1`), live only on 23 December by each person's own clock; `?mj=` previews work from 22 December.
+- Setlist (Cairo time, a new song every 35 minutes from 3:30 PM, oldest first), announced by Caro ("Now playing", key `mj-now-<song>`):
+  - Don't Stop 'Til You Get Enough (3:30): a pop-up that dances harder with each click and leaves after ten.
+  - Billie Jean (4:05): for a minute the floor lights up under the mouse.
+  - Wanna Be Startin' Somethin' (4:40): a progress bar that starts something and never says what.
+  - Thriller (5:15): night falls for 12 seconds (purple sky, full moon, bats) and the buttons shuffle.
+  - Bad (5:50): a "Certified Bad" award in the agent's name with a PNG certificate to download.
+  - Man in the Mirror (6:25): the page flips like a mirror for 3 seconds.
+  - Smooth Criminal (7:00): a scan finds one smooth criminal (the agent); Quarantine puts a fedora by their name for the day.
+  - Black or White (7:35): 10 seconds of black and white and a pop-up whose picture morphs from face to face.
+  - Remember the Time (8:10): a minute of gold, sand down the sides and hieroglyph headings; Caro wears a pharaoh's headdress for 10 minutes.
+- Song pop-ups every 6 to 12 minutes (sometimes three at once), each saying which song and album it is from. Pictures go in `PICS` (folder `docs/mj/`); until a song has some, it shows a small drawing.
+- Finale at 8:50 PM (`dmeMjFinale`), a concert: curtains, a bobbing crowd, sweeping lights, four acts (Thriller, Billie Jean, Black or White, Remember the Time) and a Heal the World encore with snow and a holiday thank-you, each to original music synthesised in the browser (about 100 seconds, volume 0.18). Then a concert ticket in the agent's name to download, and the team picture.
+- The "Bad" award reads "officially, undeniably Bad. The good kind." rather than the requested lyric line; no lyrics or melodies of his are used anywhere.
+- Nothing shows during call mode, a hidden tab, before sign-in or a password dialog; pop-ups and gags also wait while someone types. Effects stop at once when call mode opens; Escape stops everything. Music never starts within 10 minutes of clicking a phone number.
+- Caro's switch is swamp week's (`dmeSwampOff`), so whoever switched the swamp off stays off; `docs/buddy.js` now takes the switch's label and title from `window.dmeSwamp` ("MJ memes" on the 23rd). `buddy.js?v=27`.
+
+### Database / System Result
+
+- No database, Worker or schema change. `APP_BUILD` and `MIN_APP_BUILD` unchanged (7): the file is inert until 23 December.
+- Headless checks (jsdom): 109 for `mj.js` (every gag, the setlist, the switch, the fedora, the whole concert with a stand-in sound engine) and swamp week's 155, all passing. Not checked in a browser.
+
+### Safety Status
+
+- Front end only, nothing sent anywhere: this device keeps the switch, which gags it has had, the fedora and "finale seen". Names are shown as text, never as HTML.
+- Still to do before 3:30 PM on 23 December: add the song pictures when they come, then raise `APP_BUILD` to 8, push, confirm live, raise `MIN_APP_BUILD` to 8 and deploy the Worker, so pages left open overnight reload and get it.
+- Removal: the scheduled task on 24 December also deletes `docs/mj.js`, `docs/mj/`, its script line and the buddy.js label change.
+
 ## 2026-12-22: Swamp week finale plays again at 10:30 PM
 
 **Author.** Caro (with Claude).
