@@ -1,6 +1,6 @@
 # DME Desk Prospector Worklog
 
-## 2026-12-22 — Ownership shows what each person has done, and Changes has one clear button (preview, not deployed)
+## 2026-12-22 — Ownership shows what each person has done, and Changes has one clear button
 
 **Author.** Caro (with Claude).
 
@@ -22,7 +22,9 @@
 
 **Database / System Result.** None. No schema or data change.
 
-**Safety Status.** Not committed, not deployed. Going live needs both the Worker deploy and the `docs/` push. Ownership still changes only when an admin picks a person and gives a reason, through the existing audited function.
+**Deployed 2026-12-22.** Approved by Caro. Worker version `13c1ad2a-b76d-4ccc-8cd2-eedc0b618859` first (before it: `c26b741c`), `/health` OK, the ownership list still refuses a request without sign-in. Then pushed as `a3ff8c2`; both site addresses confirmed serving app v94 and style v127. The tabs were not opened in the signed-in app.
+
+**Safety Status.** Ownership still changes only when an admin picks a person and gives a reason, through the existing audited function.
 
 ## 2026-12-21 — Old pages are told to press F5 when they start a search or sign in
 
