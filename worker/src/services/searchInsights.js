@@ -145,12 +145,51 @@ async function countWithRetry(supabase, criteria, seen, userId) {
   }
 }
 
+// Several states in one count share one database time limit, and the first read of a big state can use most of it. So
+// each state is counted on its own, two at a time, and the answers are added up. It stops once the total reaches the
+// cap. If some states can't be counted in time, the total is "at least" what the others hold, which beats no answer.
+const COUNT_TOGETHER = 2;
+const COUNT_PARTS = 12; // more states than this are counted a few at a time: a Worker call may only make 50 requests
+const COUNT_BUDGET_MS = 20_000;
+export async function countByState(supabase, criteria, seen, userId, { now = Date.now } = {}) {
+  const states = [...new Set((criteria.states || []).map((s) => String(s || "").trim().toUpperCase()).filter(Boolean))];
+  const lookup = criteria.npi || criteria.lookupPhone || criteria.lookupText; // finds one business in any state
+  if (states.length < 2 || lookup) return countWithRetry(supabase, criteria, seen, userId);
+  const sum = { matched: 0, unclaimed: 0, left: 0, cap: COUNT_CAP };
+  const started = now();
+  const size = Math.ceil(states.length / COUNT_PARTS);
+  const queue = [];
+  for (let i = 0; i < states.length; i += size) queue.push({ states: states.slice(i, i + size), tries: 0 });
+  let missed = 0;
+  let counted = 0;
+  while (queue.length && sum.matched < sum.cap) {
+    if (now() - started > COUNT_BUDGET_MS) { missed += queue.reduce((n, part) => n + part.states.length, 0); break; }
+    const batch = queue.splice(0, COUNT_TOGETHER);
+    const results = await Promise.allSettled(batch.map((part) => countInsights(supabase, { ...criteria, state: undefined, states: part.states }, seen, userId)));
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") {
+        counted += batch[i].states.length;
+        for (const k of ["matched", "unclaimed", "left"]) sum[k] += r.value[k];
+        sum.cap = r.value.cap;
+        return;
+      }
+      if (!r.reason.timedOut) throw r.reason;
+      // Usually quick the second time, once its rows have been read.
+      if (batch[i].tries) missed += batch[i].states.length;
+      else queue.push({ states: batch[i].states, tries: 1 });
+    });
+  }
+  if (missed && !sum.matched) throw timeoutError(); // "none" would be a guess
+  const over = sum.matched >= sum.cap || missed > 0;
+  return { matched: Math.min(sum.matched, sum.cap), unclaimed: Math.min(sum.unclaimed, sum.cap), left: Math.min(sum.left, sum.cap), cap: sum.cap, capped: { matched: over, unclaimed: over, left: over }, ...(missed ? { missedStates: missed, countedStates: counted } : {}) };
+}
+
 async function computeInsights(supabase, criteria, seen, userId) {
-  const base = await countWithRetry(supabase, criteria, seen, userId);
+  const base = await countByState(supabase, criteria, seen, userId);
 
   // Nothing here (or nothing left for you): work out what would help.
   let suggestions = [];
-  if (base.matched === 0 || base.left === 0) {
+  if (!base.missedStates && (base.matched === 0 || base.left === 0)) {
     // One at a time, stopping once enough have something to offer: counting is
     // the expensive part, and eight at once is what pushes them past the
     // database's time limit.

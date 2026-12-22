@@ -11,6 +11,11 @@ export const CALL_RESULTS = ["called", "voicemail", "no answer", "gatekeeper", "
 export const PIPELINE_STAGES = ["new", "meeting booked", "meeting held", "contract sent", "invoice sent", "onboarded"];
 export const CANONICAL_STATUSES = ["new", ...CALL_RESULTS, ...PIPELINE_STAGES.slice(1)];
 
+// A lead that showed interest or got further, and has not signed yet. It needs a date for the next step, and it stays
+// with the rep who got it there.
+export const PROMISING_STATUSES = ["interested", "follow up", "callback", "meeting booked", "meeting held", "contract sent", "invoice sent"];
+export const isPromising = (raw) => PROMISING_STATUSES.includes(canonicalStatus(raw));
+
 export const MAX_STATUS_LENGTH = 40;
 
 // Rules, first match wins. Written against the cleaned text (lower case, words separated by single spaces).

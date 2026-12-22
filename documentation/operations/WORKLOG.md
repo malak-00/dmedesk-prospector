@@ -1,5 +1,29 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22 — Next steps for promising leads, calling claimed leads first, leads of people who leave (NOT DEPLOYED)
+
+**Objective.** Six improvements the owner asked for. One rule from the owner: when someone leaves, leads already at follow up, meeting or contract sent stay under the old rep's name.
+
+**Actions Completed.**
+
+- **Next step.** After a promising status with no date, the rep is asked when the next step is. Today has a "Needs a next step" list (promising, nothing scheduled ahead), closest to signing first. "Promising" is `PROMISING_STATUSES` in `worker/src/lib/statuses.js`: interested, follow up, callback, meeting booked, meeting held, contract sent, invoice sent.
+- **Claimed leads first.** "Start calling" on Today takes callbacks, next steps and 10 never-called leads, oldest claim first. A rep with 50 or more never-called leads gets a note once a day before claiming more; they can still claim. A lead is now in only one list on Today.
+- **People who leave.** Removing a person shows what stays under their name and asks what to do with the rest: back to Prospect, to another rep, or leave them. Accounts already turned off have "Sort out their leads" in Edit. Only never-called leads and leads called without luck can move. Promising leads, and other leads of the same business, stay.
+- **Old leads follows the same rule**, for active reps too: those leads can't be ticked, given, handed back or disconnected there. The Worker enforces it, not only the page.
+- **Search count.** Several states shared one 8-second database limit and timed out. Each state is now counted by itself (`countByState`), two at a time, with one retry. If a state still can't be counted, the total says "at least".
+- **Changes.** Three groups (may have closed, new number or person, small updates), most important first, with one button to clear the small ones.
+- **Why they sign.** The code was already there. It needs `sql/056_win_reason.sql`.
+
+New admin-only routes: `GET /admin/users/leads`, `POST /admin/users/move-leads`, `POST /admin/provider-changes/resolve-many`.
+
+**Checks.** Worker tests 540 pass (13 new in `worker/test/nextStep.test.js`). The new code was run on production data with every write refused: 4,393 old leads, 376 of them stay with their rep; the two 5-state searches that had timed out were counted in 7.6 s and 9.2 s. Screens were checked in a local preview with invented records, 320 to 1920 px, light and dark. Not checked in the signed-in app.
+
+**Database / System Result.** No production change. `sql/056_win_reason.sql` (adds the empty column `win_reason` to `lead_intel`) has to be run by hand in Supabase; until then the reason for a win isn't saved.
+
+**Safety Status.** Nothing is moved until an admin chooses it. Moves use the existing hand-back and reassign paths, so claim history is kept. No lead is deleted.
+
+**Still to do.** Owner's OK to publish, then Worker first, then the pages.
+
 ## 2026-12-22 — Medicare Advantage: Johns Hopkins and Community Health Plan of Washington loaded; UnitedHealthcare lookup running
 
 **Author.** Caro (with Claude).

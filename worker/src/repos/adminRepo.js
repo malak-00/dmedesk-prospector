@@ -7,7 +7,7 @@ import { buildFunnel } from "../lib/funnel.js";
 import { buildOwnershipEvidence } from "../lib/ownershipEvidence.js";
 import { buildInsights } from "../lib/insights.js";
 import { createNote } from "./buddyRepo.js";
-import { buildStaleList, pickHandBack, cleanDays, lastTaps, HAND_BACK_CAP } from "../lib/staleLeads.js";
+import { buildStaleList, pickHandBack, leaverPlan, cleanDays, lastTaps, HAND_BACK_CAP } from "../lib/staleLeads.js";
 import { cleanStatus, isJunkStatus, normalizeStatus, statusCleanupRows, CANONICAL_STATUSES } from "../lib/statuses.js";
 import { toLeadDTO } from "./leadsRepo.js";
 import { isTimeout } from "../services/searchInsights.js";
@@ -363,6 +363,20 @@ export async function resolveProviderChange(supabase, { eventId, decision, revie
     decision: result.decision || decision,
     alreadyDecided: result.alreadyDecided === true,
   };
+}
+
+// Clears several alerts at once: each is recorded on its own, exactly as when it is cleared by hand.
+export const CLEAR_CAP = 40;
+export async function resolveProviderChanges(supabase, { eventIds, reviewerId } = {}) {
+  const ids = [...new Set((Array.isArray(eventIds) ? eventIds : []).filter(Boolean))];
+  if (!ids.length) throw httpError(400, "Choose at least one alert.");
+  if (ids.length > CLEAR_CAP) throw httpError(400, `Clear up to ${CLEAR_CAP} alerts at a time.`);
+  let cleared = 0;
+  for (let i = 0; i < ids.length; i += 5) {
+    const done = await Promise.all(ids.slice(i, i + 5).map((eventId) => resolveProviderChange(supabase, { eventId, decision: "approved", reviewerId })));
+    cleared += done.filter((d) => !d.alreadyDecided).length;
+  }
+  return { cleared, already: ids.length - cleared };
 }
 
 function formatPhone(value) {
@@ -1217,6 +1231,18 @@ async function tapsOn(supabase, npis) {
   }
 }
 
+// The leads an admin ticked (rows), and with them the other claimed leads of the same businesses (all): one of those can
+// be the reason a ticked lead stays with its rep.
+async function tickedRows(supabase, npis) {
+  const [rows, names] = await Promise.all([staleRows(supabase, (q) => q.in("npi", npis)), userNames(supabase)]);
+  const groups = [...new Set(rows.map((r) => r.group_id).filter(Boolean))];
+  const chunks = [];
+  for (let i = 0; i < groups.length; i += ID_CHUNK) chunks.push(groups.slice(i, i + ID_CHUNK));
+  const mates = (await Promise.all(chunks.map((chunk) => staleRows(supabase, (q) => q.in("group_id", chunk))))).flat();
+  const all = [...new Map([...rows, ...mates].map((r) => [r.id, r])).values()];
+  return { rows, all, names, taps: await tapsOn(supabase, [...new Set(all.map((r) => String(r.npi)))]) };
+}
+
 // Requests to the database one action may spend on writing. A Worker call is allowed 50 in all on the free plan, and
 // each lead with a call log needs its own. What does not fit is sent back as `remaining`, and the page asks again.
 const WRITE_BUDGET = 36;
@@ -1265,8 +1291,8 @@ export async function handBackStaleLeads(supabase, session, { npis, days } = {},
   if (!list.length) throw httpError(400, "Tick at least one lead.");
   if (list.length > HAND_BACK_CAP) throw httpError(400, `Hand back up to ${HAND_BACK_CAP} leads at a time.`);
   const span = cleanDays(days);
-  const [rows, names, taps] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase), tapsOn(supabase, list)]);
-  const { byOwner, kept } = pickHandBack(rows, list, names, now, span, taps);
+  const { rows, all, names, taps } = await tickedRows(supabase, list);
+  const { byOwner, kept } = pickHandBack(all, list, names, now, span, taps);
 
   let returned = 0;
   const events = [];
@@ -1318,8 +1344,8 @@ export async function reassignStaleLeads(supabase, session, { npis, toUserId, da
   if (target.data.disabled_at) throw httpError(400, "That account is disabled. Choose someone active.");
 
   const span = cleanDays(days);
-  const [rows, names, taps] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase), tapsOn(supabase, list)]);
-  const { byOwner, kept } = pickHandBack(rows, list, names, now, span, taps);
+  const { rows, all, names, taps } = await tickedRows(supabase, list);
+  const { byOwner, kept } = pickHandBack(all, list, names, now, span, taps);
   const stale = new Set([...byOwner.values()].flat());
   const eligible = rows.filter((r) => stale.has(String(r.npi)) && r.claimed_by !== toUserId);
   const toName = target.data.display_name || target.data.username;
@@ -1366,6 +1392,79 @@ export async function reassignStaleLeads(supabase, session, { npis, toUserId, da
   return { reassigned, alsoMoved, leftAlone: kept + (stale.size - eligible.length), noGroup, skipped, to: toName, ...(remaining.length ? { remaining } : {}) };
 }
 
+// ---- someone is leaving: what happens to their leads ----
+// Interested, meetings, contracts, clients and anyone who said no stay under their name (leaverPlan). The rest can go
+// back to Prospect or to another rep, in lots: every answer says how many are left, and the page asks again.
+
+const LEAVER_LOT = 200;
+const LEAVER_GROUPS = 24;
+
+async function planFor(supabase, userId, now) {
+  if (!userId) throw httpError(400, "Choose whose leads.");
+  const [rows, { names, off }, taps] = await Promise.all([staleRows(supabase), ownersNow(supabase), claimedLastTaps(supabase)]);
+  if (!names.has(userId)) throw httpError(404, "That user does not exist.");
+  const mine = rows.filter((r) => r.claimed_by === userId).map((r) => String(r.npi));
+  return { names, off, plan: leaverPlan(rows, userId, taps || await tapsOn(supabase, mine), now) };
+}
+
+export async function getLeaverLeads(supabase, userId, now = Date.now()) {
+  const { plan } = await planFor(supabase, userId, now);
+  return { total: plan.total, stay: plan.stay, never: plan.never, tried: plan.tried, canGive: plan.move.filter((r) => r.group_id).length };
+}
+
+export async function moveLeaverLeads(supabase, session, { id, action, toUserId } = {}, now = Date.now()) {
+  if (action !== "return" && action !== "give") throw httpError(400, "Choose what should happen to the leads.");
+  if (String(id) === String(session.id)) throw httpError(400, "These are your own leads. Return them from Claimed leads instead.");
+  const { names, off, plan } = await planFor(supabase, id, now);
+  const from = names.get(id);
+  const adminName = session.displayName || session.username || "An admin";
+  if (action === "return") {
+    const lot = plan.move.slice(0, LEAVER_LOT);
+    if (!lot.length) return { moved: 0, left: 0 };
+    const res = await supabase.rpc("release_claimed_leads", { p_user_id: id, p_npis: lot.map((r) => String(r.npi)) });
+    if (res.error) throw httpError(500, "Failed to put the leads back: " + res.error.message);
+    const missed = new Set(((res.data && res.data.not_found) || []).map(String));
+    const done = lot.filter((r) => !missed.has(String(r.npi)));
+    if (done.length) {
+      const log = await supabase.from("lead_ownership_events").insert(done.map((row) => ({
+        lead_id: row.id, npi: row.npi, group_id: row.group_id || null, event_type: "released", from_user_id: id, to_user_id: null,
+        approved_by: session.id, reason: `Put back in Prospect by an admin: ${from} left the team`, source: "admin_leaver",
+        metadata: { company_name: row.company_name, admin: adminName },
+      })));
+      if (log.error) console.log("[adminRepo] leaver event not written: " + log.error.message);
+    }
+    return { moved: done.length, left: done.length ? plan.move.length - done.length : 0 };
+  }
+  if (!names.has(toUserId) || toUserId === id) throw httpError(400, "Choose who should get these leads.");
+  if (off.has(toUserId)) throw httpError(400, "That account is turned off. Choose someone active.");
+  // A lead with no business group can't be given this way (sql/005 moves whole groups), so it stays.
+  const groups = new Map();
+  for (const r of plan.move) if (r.group_id) groups.set(r.group_id, [...(groups.get(r.group_id) || []), r]);
+  const stamp = new Date(now).toISOString().slice(0, 16).replace("T", " ");
+  const entry = () => `${stamp} — ${adminName}: Reassigned by ${adminName} from ${from}, who left the team.`;
+  const lot = [];
+  for (const [groupId, rows] of groups) {
+    if (lot.length >= LEAVER_GROUPS) break;
+    if (lot.length && lot.length + 1 + noteWrites(supabase, [...lot.flatMap((g) => g.rows), ...rows], entry).length > WRITE_BUDGET) break;
+    lot.push({ groupId, rows });
+  }
+  const movedNpis = new Set();
+  let failed = "";
+  for (const { groupId } of lot) {
+    const res = await supabase.rpc("resolve_ownership_conflict", { p_group_id: groupId, p_to_user_id: toUserId, p_approved_by: session.id, p_reason: `Reassigned by an admin: ${from} left the team` });
+    if (res.error) { failed = res.error.message; break; }
+    ((res.data && res.data.moved) || []).forEach((m) => movedNpis.add(String(m.npi)));
+  }
+  // The notes are written even when a move failed partway, so every lead that did move says why.
+  for (const write of noteWrites(supabase, lot.flatMap((g) => g.rows).filter((r) => movedNpis.has(String(r.npi))), entry)) {
+    const upd = await write.run();
+    if (upd.error) console.log("[adminRepo] leaver note not written: " + upd.error.message);
+  }
+  if (failed && !movedNpis.size) throw httpError(500, "Failed to give the leads: " + failed);
+  const canGive = [...groups.values()].reduce((n, rows) => n + rows.length, 0);
+  return { moved: movedNpis.size, left: movedNpis.size ? canGive - movedNpis.size : 0, to: names.get(toUserId) };
+}
+
 // Sends the ticked stale leads to Disconnected, the same state a rep's own "Move to Disconnected" gives (is_disconnected,
 // status "disconnected"), for leads that cannot be reached or are not worth another try. Only leads still stale right now
 // are touched. A dated note line records that an admin did it and why; it is context, not a call.
@@ -1374,8 +1473,8 @@ export async function disconnectStaleLeads(supabase, session, { npis, days } = {
   if (!list.length) throw httpError(400, "Tick at least one lead.");
   if (list.length > HAND_BACK_CAP) throw httpError(400, `Send up to ${HAND_BACK_CAP} leads at a time.`);
   const span = cleanDays(days);
-  const [rows, names, taps] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase), tapsOn(supabase, list)]);
-  const { byOwner, kept } = pickHandBack(rows, list, names, now, span, taps);
+  const { rows, all, names, taps } = await tickedRows(supabase, list);
+  const { byOwner, kept } = pickHandBack(all, list, names, now, span, taps);
   const stale = new Set([...byOwner.values()].flat());
   const adminName = session.displayName || session.username || "An admin";
   const stamp = new Date(now).toISOString().slice(0, 16).replace("T", " ");

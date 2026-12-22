@@ -5,6 +5,7 @@
 //   buildTodayView    the lists, numbers and nudges of the Today screen from a rep's leads
 import { allCallEvents, noteKind, parseNoteLines, tapsToLines, HELD_STATUS } from "./teamActivity.js";
 import { classifyResult } from "./bestTimes.js";
+import { PROMISING_STATUSES, canonicalStatus, isPromising } from "./statuses.js";
 
 const DAY = 86_400_000;
 
@@ -85,7 +86,7 @@ export function chunkIntoGroupPages(keys, pageSize) {
 
 /* ---------------- the Today screen ---------------- */
 
-const TERMINAL = /not interested|do not call|disconnected|onboard|closed|lost|\bwon\b|signed|customer/i;
+export const TERMINAL = /not interested|do not call|disconnected|onboard|closed|lost|\bwon\b|signed|customer/i;
 const isNew = (l) => !l.status || String(l.status).toLowerCase() === "new";
 const t = (iso) => Date.parse(iso) || 0;
 const meetingEnd = (l) => t(l.meetingAt) + (Number(l.meetingDurationMin) || 30) * 60000;
@@ -126,7 +127,7 @@ function streakOf(days, todayIdx) {
   return n;
 }
 
-const CAPS = { review: 50, meetingsToday: 50, callbacks: 100, firstCalls: 100, stale: 50, upNext: 6, retry: 60 };
+const CAPS = { review: 50, meetingsToday: 50, callbacks: 100, next: 50, firstCalls: 100, stale: 50, upNext: 6, retry: 60 };
 
 // "Try again": the last call that said anything about being answered went to voicemail or nobody picked up.
 // Worth another dial once a few hours have passed, and for two weeks after. The browser picks the ones whose
@@ -165,16 +166,26 @@ export function buildTodayView(leads, opts) {
   const meetingsToday = leads.filter((l) => l.meetingAt && !pastMeeting(l) && t(l.meetingAt) <= endOfDayMs).sort((a, b) => t(a.meetingAt) - t(b.meetingAt));
   const callbacks = leads.filter((l) => l.reminderAt && t(l.reminderAt) <= endOfDayMs && !reviewing.has(l.npi)).sort((a, b) => t(a.reminderAt) - t(b.reminderAt));
   const queued = new Set(callbacks.map((l) => l.npi));
-  const firstCalls = leads.filter((l) => isNew(l) && !String(l.notes || "").trim() && !l.meetingAt && !queued.has(l.npi));
   const tappedAt = new Map();
   for (const tap of opts.taps || []) if (t(tap.tapped_at) > t(tappedAt.get(String(tap.npi)))) tappedAt.set(String(tap.npi), tap.tapped_at);
+  // Interested, follow up, meeting or contract, and no date for what happens next. The closest to signing first.
+  const next = leads
+    .filter((l) => isPromising(l.status) && !queued.has(l.npi) && !reviewing.has(l.npi) && !(t(l.meetingAt) && !pastMeeting(l)) && !(t(l.reminderAt) > nowMs))
+    .map((l) => ({ lead: l, stage: PROMISING_STATUSES.indexOf(canonicalStatus(l.status)), last: lastActivityMs({ ...l, lastTapAt: tappedAt.get(String(l.npi)) }) }))
+    .sort((a, b) => b.stage - a.stage || a.last - b.last);
+  const needNext = new Set(next.map((x) => x.lead.npi));
+  // Never called: a tap on the number is a call, even with no result logged. Longest waiting first.
+  const firstCalls = leads
+    .filter((l) => isNew(l) && !String(l.notes || "").trim() && !l.meetingAt && !queued.has(l.npi) && !tappedAt.has(String(l.npi)))
+    .sort((a, b) => t(a.claimedAt) - t(b.claimedAt));
+  const uncalled = new Set(firstCalls.map((l) => l.npi));
   const stale = leads
     .map((l) => (tappedAt.has(String(l.npi)) ? { ...l, lastTapAt: tappedAt.get(String(l.npi)) } : l))
-    .filter((l) => isStale(l, nowMs, staleDays) && !queued.has(l.npi) && !reviewing.has(l.npi))
+    .filter((l) => isStale(l, nowMs, staleDays) && !queued.has(l.npi) && !reviewing.has(l.npi) && !needNext.has(l.npi) && !uncalled.has(l.npi)) // each lead is in one list
     .map((l) => ({ lead: l, last: lastActivityMs(l) }))
     .sort((a, b) => a.last - b.last);
   const retry = leads
-    .filter((l) => !queued.has(l.npi) && !reviewing.has(l.npi) && !TERMINAL.test(String(l.status || "")) && !(l.meetingAt && !pastMeeting(l)))
+    .filter((l) => !queued.has(l.npi) && !reviewing.has(l.npi) && !needNext.has(l.npi) && !TERMINAL.test(String(l.status || "")) && !(l.meetingAt && !pastMeeting(l)))
     .map((l) => ({ lead: l, info: retryInfo(l, nowMs) }))
     .filter((x) => x.info)
     .sort((a, b) => Date.parse(a.info.lastAt) - Date.parse(b.info.lastAt))
@@ -218,6 +229,7 @@ export function buildTodayView(leads, opts) {
     meetingsToday: cap(meetingsToday, CAPS.meetingsToday),
     callbacks: cap(callbacks, CAPS.callbacks),
     callbacksTotal: callbacks.length,
+    next: { total: next.length, items: cap(next.map((x) => ({ ...x.lead, quietDays: x.last > 0 ? Math.max(0, Math.floor((nowMs - x.last) / DAY)) : 0 })), CAPS.next) },
     firstCalls: { total: firstCalls.length, items: cap(firstCalls, CAPS.firstCalls) },
     stale: { total: stale.length, days: staleDays, items: cap(stale.map((s) => ({ ...s.lead, quietDays: Math.floor((nowMs - s.last) / DAY) })), CAPS.stale) },
     retry: { total: retry.length, items: cap(retry, CAPS.retry) },

@@ -378,6 +378,7 @@ const els = {
   providerChangesEmpty: document.getElementById("providerChangesEmpty"),
   providerChangesList: document.getElementById("providerChangesList"),
   providerChangesMoreBtn: document.getElementById("providerChangesMoreBtn"),
+  providerChangesKinds: document.getElementById("providerChangesKinds"),
   matchReviewsSummary: document.getElementById("matchReviewsSummary"),
   matchReviewsTierFilter: document.getElementById("matchReviewsTierFilter"),
   matchReviewsScope: document.getElementById("matchReviewsScope"),
@@ -1165,6 +1166,20 @@ function providerChangeMeaning(change) {
   return "A small update. Nothing to do.";
 }
 
+// How much an alert matters. closed: they may be out of business. call: the number or the person changed, or the change
+// touches how the lead is grouped. small: a new name or address, which the lead already shows.
+const PROVIDER_CHANGE_KINDS = {
+  closed: { name: "May have closed", hint: "Check before anyone calls" },
+  call: { name: "New number or person", hint: "Call differently next time" },
+  small: { name: "Small updates", hint: "Nothing to do" },
+};
+function providerChangeKind(change) {
+  const now = Object.fromEntries(change.changes.map((c) => [c.field, c.newValue]));
+  if ("medicare_revoked" in now || now.deactivation_date || /deactivated/i.test(now.status || "")) return "closed";
+  if (change.groupReview || now.phone || now.authorizedofficial_phone || "authorizedofficial_firstname" in now || "authorizedofficial_lastname" in now) return "call";
+  return "small";
+}
+
 function renderProviderChanges() {
   const payload = state.providerChanges;
   if (!payload) return;
@@ -1178,8 +1193,16 @@ function renderProviderChanges() {
     return;
   }
 
-  const all = payload.changes || [];
-  setQueueCount("providerChangesCount", all.length);
+  const everything = payload.changes || [];
+  const kinds = Object.keys(PROVIDER_CHANGE_KINDS);
+  const byKind = Object.fromEntries(kinds.map((k) => [k, everything.filter((c) => providerChangeKind(c) === k)]));
+  if (state.providerChangesKind && !byKind[state.providerChangesKind].length) state.providerChangesKind = ""; // the last one of its kind was cleared
+  const kind = state.providerChangesKind || "";
+  const all = kind ? byKind[kind] : kinds.flatMap((k) => byKind[k]);
+  const tile = (key, name, hint, n) => `<button type="button" class="old-pile${kind === key ? " is-on" : ""}" data-change-kind="${key}" aria-pressed="${kind === key}"${n ? "" : " disabled"}><b>${n.toLocaleString()}</b><span>${name}</span><small>${hint}</small></button>`;
+  els.providerChangesKinds.hidden = !everything.length;
+  els.providerChangesKinds.innerHTML = tile("", "All", "Most important first", everything.length) + kinds.map((k) => tile(k, PROVIDER_CHANGE_KINDS[k].name, PROVIDER_CHANGE_KINDS[k].hint, byKind[k].length)).join("");
+  setQueueCount("providerChangesCount", everything.length);
   els.providerChangesSummary.textContent = "";
 
   if (all.length === 0) {
@@ -1192,6 +1215,7 @@ function renderProviderChanges() {
 
   els.providerChangesEmpty.hidden = true;
   els.providerChangesSummary.textContent = "The lead already has the new details. Clearing an alert changes nothing on the lead: it leaves this list, and the rep's “Data changed” tag goes.";
+  if (kind === "small") els.providerChangesSummary.insertAdjacentHTML("beforeend", ` <button type="button" class="btn btn-primary btn-small" data-clear-small${state.clearingChanges ? " disabled" : ""}>${state.clearingChanges || (all.length === 1 ? "Clear it" : `Clear all ${all.length}`)}</button>`);
   const visible = all.slice(0, state.providerChangesLimit);
   els.providerChangesList.innerHTML = visible
     .map((change) => {
@@ -1262,6 +1286,23 @@ async function resolveProviderChange(eventId, decision) {
   } catch (err) {
     showToast(err.message, true);
   }
+}
+
+// Clears every small update on the list, a few dozen at a time. The alerts stay on record, like the ones cleared by hand.
+async function clearSmallChanges() {
+  const ids = ((state.providerChanges && state.providerChanges.changes) || []).filter((c) => providerChangeKind(c) === "small").map((c) => c.eventId);
+  if (!ids.length || state.clearingChanges) return;
+  if (!confirm(`Clear ${ids.length === 1 ? "this small update" : `all ${ids.length} small updates`}? The leads already have the new details, so nothing on them changes.`)) return;
+  let cleared = 0;
+  let failed = "";
+  for (let i = 0; i < ids.length && !failed; i += 40) {
+    state.clearingChanges = `Clearing ${i} of ${ids.length}…`;
+    renderProviderChanges();
+    try { const out = await apiPost("admin/provider-changes/resolve-many", { eventIds: ids.slice(i, i + 40) }); cleared += out.cleared + out.already; } catch (err) { failed = err.message; }
+  }
+  state.clearingChanges = "";
+  showToast(failed ? `Cleared ${cleared} of ${ids.length}: ${failed}` : `Cleared ${cleared} small update${cleared === 1 ? "" : "s"}.`, Boolean(failed));
+  await loadProviderChanges();
 }
 
 // append=true (registry scope only) adds the next page to what is already loaded.
@@ -3058,6 +3099,7 @@ async function exportSheets() {
     if (!allowed || !allowed.length) return;
     companies = allowed;
   }
+  if (window.dmeClaimGuard?.backlog && !(await window.dmeClaimGuard.backlog())) return; // chose to call their own first
   const who = getSession()?.displayName || "you";
   // Claiming leads is a shared, team-visible action -- confirm before writing (it can be taken back for a few seconds afterwards).
   if (!confirm(`Claim ${companies.length} lead(s) under ${who}?`)) return;
@@ -3488,6 +3530,13 @@ function refreshClaimedRowReminderBadge(idx) {
   if (cell) cell.innerHTML = reminderCellHtml(state.claimedLeads[idx]);
   refreshClaimedDetailIfExpanded(idx);
 }
+
+// A callback saved somewhere other than the callback dialog: show it here too.
+window.dmeHooks.reminderSaved = (npi, reminderAt) => {
+  const idx = state.claimedLeads.findIndex((l) => String(l.npi) === String(npi));
+  if (idx >= 0) { state.claimedLeads[idx].reminderAt = reminderAt; refreshClaimedRowReminderBadge(idx); }
+  if (state.view === "today") window.dmeToday?.refresh();
+};
 
 async function saveReminder(idx, reminderAt) {
   const lead = state.claimedLeads[idx];
@@ -5235,6 +5284,15 @@ els.providerChangesList.addEventListener("click", (e) => {
   if (!btn) return;
   resolveProviderChange(btn.dataset.eventId, btn.dataset.providerChange);
 });
+els.providerChangesKinds.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-change-kind]");
+  if (!btn) return;
+  state.providerChangesKind = btn.dataset.changeKind;
+  state.providerChangesLimit = PROVIDER_CHANGES_PAGE;
+  renderProviderChanges();
+  els.providerChangesKinds.querySelector(`[data-change-kind="${state.providerChangesKind}"]`)?.focus();
+});
+els.providerChangesSummary.addEventListener("click", (e) => { if (e.target.closest("[data-clear-small]")) clearSmallChanges(); });
 els.providerChangesMoreBtn.addEventListener("click", () => {
   state.providerChangesLimit += PROVIDER_CHANGES_PAGE;
   renderProviderChanges();

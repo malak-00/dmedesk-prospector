@@ -2,8 +2,8 @@
 // Old means what it means on a rep's Today screen (leadView.isStale): quiet for N days, no meeting or callback coming up,
 // and not already won, lost or refused. A tap on the lead's phone number counts as activity, like a call-log line.
 import { leadStages } from "./funnel.js";
-import { isStale, lastActivityMs } from "./leadView.js";
-import { canonicalStatus, cleanStatus } from "./statuses.js";
+import { TERMINAL, isStale, lastActivityMs } from "./leadView.js";
+import { cleanStatus, isPromising } from "./statuses.js";
 import { callEvents, noteKind, parseNoteLines } from "./teamActivity.js";
 
 export const MIN_DAYS = 14;
@@ -48,16 +48,38 @@ export function lastTaps(taps) {
 }
 
 // What to do with an old lead depends on how far it got. Every old lead is in exactly one of these.
-const WARM = new Set(["interested", "follow up", "callback", "meeting booked", "meeting held", "contract sent", "invoice sent"]);
 const WARM_WORDS = /\b(no show|call ?back|meeting|demo|trial|proposal|pending|hold|not ready)\b/;
 const DEAD_WORDS = /\b(wr|wrong|bad) (number|no|num|line)\b|\b(not|in) ?eligible\b|\bineligible\b|\b(inactive|not active|out of business|closed)\b/;
 export function pileOf(row, lines, tapped, nowMs) {
   const text = cleanStatus(row.status);
   if (DEAD_WORDS.test(text)) return "dead";
   if (neverCalled(row, lines, tapped)) return "never";
-  if (WARM.has(canonicalStatus(row.status)) || WARM_WORDS.test(text) || leadStages(row).booked) return "warm";
+  if (isPromising(row.status) || WARM_WORDS.test(text) || leadStages(row).booked) return "warm";
   if (Date.parse(row.reminder_at) <= nowMs) return "warm"; // somebody promised to call back
   return "tried";
+}
+
+// A lead that showed interest or got further stays under the name of the rep who got it there, and so does the rest of
+// that business, so it is never split. Nothing on the Old leads page moves these. Returns the NPIs that stay.
+export function staysWithRep(rows, taps = new Map(), nowMs = Date.now()) {
+  const claimed = (rows || []).filter((r) => r.claimed_by && !r.is_disconnected);
+  const warm = claimed.filter((r) => pileOf(r, parseNoteLines(r.notes), taps.has(String(r.npi)), nowMs) === "warm");
+  const businesses = new Set(warm.map((r) => r.group_id).filter(Boolean));
+  return new Set([...warm, ...claimed.filter((r) => businesses.has(r.group_id))].map((r) => String(r.npi)));
+}
+
+// Someone is leaving: which of their leads can go to somebody else. Only a business where every lead was never called or
+// called without luck, nothing is scheduled, and no other rep holds a part. Everything else (interested, meetings,
+// contracts, clients, and anyone who said no) stays under their name. rows: every claimed lead.
+export function leaverPlan(rows, userId, taps = new Map(), nowMs = Date.now()) {
+  const claimed = (rows || []).filter((r) => r.claimed_by && !r.is_disconnected);
+  const pile = (r) => pileOf(r, parseNoteLines(r.notes), taps.has(String(r.npi)), nowMs);
+  const free = (r) => r.claimed_by === userId && !TERMINAL.test(String(r.status || "")) && !(Date.parse(r.reminder_at) > nowMs) && !(Date.parse(r.meeting_at) > nowMs) && ["never", "tried"].includes(pile(r));
+  const fixed = new Set(claimed.filter((r) => r.group_id && !free(r)).map((r) => r.group_id));
+  const mine = claimed.filter((r) => r.claimed_by === userId);
+  const move = mine.filter((r) => free(r) && !fixed.has(r.group_id));
+  const never = move.filter((r) => pile(r) === "never").length;
+  return { total: mine.length, stay: mine.length - move.length, never, tried: move.length - never, move };
 }
 
 // rows: leads rows (claimed, not disconnected); names: Map user id -> display name.
@@ -66,6 +88,7 @@ export function buildStaleList(rows, names = new Map(), nowMs = Date.now(), days
   const bizSize = new Map();
   for (const row of rows || []) if (row.group_id && row.claimed_by && !row.is_disconnected) bizSize.set(row.group_id, (bizSize.get(row.group_id) || 0) + 1);
   const bizNo = new Map(); // a short number instead of the group's id: the page only needs to know which leads go together
+  const stays = staysWithRep(rows, taps, nowMs);
   const items = [];
   for (const row of rows || []) {
     if (!row.claimed_by || row.is_disconnected) continue;
@@ -87,6 +110,7 @@ export function buildStaleList(rows, names = new Map(), nowMs = Date.now(), days
       lastActivity: new Date(last).toISOString(),
       quietDays: Math.floor((nowMs - last) / DAY),
       pile: pileOf(row, lines, Boolean(tappedAt), nowMs),
+      stays: stays.has(String(row.npi)),
       last: lastContact(lines, tappedAt),
       callbackAt: row.reminder_at || "",
       biz: bizNo.get(row.group_id) || 0,
@@ -117,10 +141,11 @@ function lastContact(lines, tappedAt) {
 }
 
 // Of the NPIs an admin ticked, the ones that are still old right now, grouped by owner (a lead that someone
-// worked since the list was loaded is left alone).
+// worked since the list was loaded is left alone), without the ones that stay with their rep. rows also holds the other
+// leads of the same businesses, because one of those can be the reason a lead stays.
 export function pickHandBack(rows, npis, names, nowMs, days, taps = new Map()) {
   const wanted = new Set((npis || []).map(String));
-  const stale = buildStaleList(rows.filter((r) => wanted.has(String(r.npi))), names, nowMs, days, { taps }).items;
+  const stale = buildStaleList(rows, names, nowMs, days, { taps, cap: Infinity }).items.filter((i) => wanted.has(i.npi) && !i.stays);
   const byOwner = new Map();
   for (const item of stale) {
     if (!byOwner.has(item.repId)) byOwner.set(item.repId, []);

@@ -3,6 +3,8 @@
    name are compared with the leads already claimed. If one looks like the same business as a lead a teammate holds,
    a dialog names it and lets you claim anyway, skip those, or cancel. The server still enforces ownership as before;
    this only warns. If the check can't run, the claim carries on.
+   dmeClaimGuard.backlog() is asked first, once a day at most: a rep holding many leads they never called is told how many,
+   and can call some of those instead. It resolves to false when they choose that (or cancel), true to carry on claiming.
    dmeClaimGuard.check(companies) resolves to the companies to claim (maybe fewer), or null when cancelled. */
 (function () {
   "use strict";
@@ -77,5 +79,46 @@
     return list;
   }
 
-  window.dmeClaimGuard = { check };
+  const BACKLOG = 50;
+  const ASKED_KEY = "dmeBacklogAsked";
+  async function backlog() {
+    const today = new Date().toDateString();
+    try { if (localStorage.getItem(ASKED_KEY) === today) return true; } catch { /* asked again */ }
+    let n = 0;
+    try { n = await window.dmeToday.uncalled(); } catch { return true; } // can't tell: don't get in the way
+    if (!(n >= BACKLOG)) return true;
+    try { localStorage.setItem(ASKED_KEY, today); } catch { /* asked again */ }
+    return new Promise((resolve) => {
+      const overlay = document.createElement("div");
+      overlay.className = "suggestion-overlay cg-overlay";
+      overlay.innerHTML = `
+        <div class="suggestion-card cg-card" role="dialog" aria-modal="true" aria-labelledby="cgBacklog">
+          <h3 id="cgBacklog">You have ${n.toLocaleString()} leads you haven't called yet</h3>
+          <p class="suggestion-hint">Nobody else can call them while they're yours. Want to call a few before claiming more?</p>
+          <div class="suggestion-actions cg-actions">
+            <button type="button" class="btn btn-ghost" data-cg="cancel">Cancel</button>
+            <div>
+              <button type="button" class="btn btn-ghost" data-cg="claim">Claim anyway</button>
+              <button type="button" class="btn btn-primary" data-cg="call">Call ${window.dmeToday.callsADay} of mine</button>
+            </div>
+          </div>
+        </div>`;
+      document.body.append(overlay);
+      const done = (answer) => {
+        document.removeEventListener("keydown", onKey, true);
+        overlay.remove();
+        if (answer === "call") window.dmeToday.callUncalled();
+        resolve(answer === "claim");
+      };
+      const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done("cancel"); } };
+      document.addEventListener("keydown", onKey, true);
+      overlay.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-cg]");
+        if (btn || e.target === overlay) done(btn ? btn.dataset.cg : "cancel");
+      });
+      overlay.querySelector('[data-cg="call"]').focus();
+    });
+  }
+
+  window.dmeClaimGuard = { check, backlog };
 })();

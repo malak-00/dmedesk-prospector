@@ -11,6 +11,7 @@
   const panel = document.getElementById("todayPanel");
   const badge = document.getElementById("todayTabBadge");
   const FIRST_CALLS_SHOWN = 6;
+  const FIRST_CALLS_A_DAY = 10; // of the leads never called, how many go into one day's calls
   const OUTCOME_CALLBACKS = [
     { days: 1, label: "Tomorrow" },
     { days: 3, label: "3 days" },
@@ -55,16 +56,18 @@
     return { start: start.toISOString(), end: end.toISOString(), week: monday.toISOString(), tz: now.getTimezoneOffset(), staleDays: staleDays() };
   }
 
-  const allLeads = () => (view ? [...view.review, ...view.meetingsToday, ...view.callbacks, ...view.firstCalls.items, ...view.stale.items, ...((view.retry && view.retry.items) || [])] : []);
+  const allLeads = () => (view ? [...view.review, ...view.meetingsToday, ...view.callbacks, ...((view.next && view.next.items) || []), ...view.firstCalls.items, ...view.stale.items, ...((view.retry && view.retry.items) || [])] : []);
   const byNpi = (npi) => allLeads().find((l) => l.npi === npi);
 
   function buckets() {
-    if (!view) return { review: [], meetingsToday: [], callbacks: [], callbacksTotal: 0, firstCalls: [], firstTotal: 0, stale: [], staleTotal: 0, retry: [], staleDays: staleDays(), nextMeeting: null, total: 0 };
+    if (!view) return { review: [], meetingsToday: [], callbacks: [], callbacksTotal: 0, next: [], nextTotal: 0, firstCalls: [], firstTotal: 0, stale: [], staleTotal: 0, retry: [], staleDays: staleDays(), nextMeeting: null, total: 0 };
     return {
       review: view.review,
       meetingsToday: view.meetingsToday,
       callbacks: view.callbacks,
       callbacksTotal: view.callbacksTotal,
+      next: (view.next && view.next.items) || [],
+      nextTotal: (view.next && view.next.total) || 0,
       firstCalls: view.firstCalls.items,
       firstTotal: view.firstCalls.total,
       stale: view.stale.items,
@@ -90,6 +93,10 @@
     return `${l.retryResult || "No answer"}${l.retryTries > 1 ? ` \u00d7${l.retryTries}` : ""}, ${when}`;
   }
   const unique = (list) => list.filter((l, i, all) => all.findIndex((x) => x.npi === l.npi) === i);
+
+  // A day's calls: what is due, the leads closest to signing that have no date, then a few they claimed and never called.
+  const firstFew = (b) => openFirst(b.firstCalls).slice(0, FIRST_CALLS_A_DAY);
+  const todaysCalls = (b) => unique([...openFirst(b.callbacks), ...openFirst(b.next), ...firstFew(b)]);
 
   /* ---------- rendering ---------- */
 
@@ -170,7 +177,7 @@
       return;
     }
     const b = buckets();
-    const calling = openFirst(unique([...b.callbacks, ...b.firstCalls]));
+    const calling = todaysCalls(b);
     const retry = retryNow(b);
     const dateLine = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
@@ -181,6 +188,7 @@
       [b.review.length, `meeting${s(b.review.length)} to wrap up`, "review", true],
       [b.meetingsToday.length, `meeting${s(b.meetingsToday.length)} today`, "meetings"],
       [b.callbacksTotal, `callback${s(b.callbacksTotal)} due`, "callbacks", true],
+      [b.nextTotal, b.nextTotal === 1 ? "needs a next step" : "need a next step", "next", true],
       [followUps.length, `follow-up${s(followUps.length)} due`, "followups"],
       [retry.length, "worth another try now", "retry"],
       [b.staleTotal, "going cold", "cold"],
@@ -239,6 +247,22 @@
         </div>`).join(""), { hint: "Overdue first." });
     }
 
+    if (b.next.length) {
+      const shown = b.next.slice(0, FIRST_CALLS_SHOWN);
+      const more = b.nextTotal - shown.length;
+      html += section("next", "Needs a next step", b.nextTotal, shown.map((l) => `
+        <div class="today-row">
+          ${whoHtml(l)}
+          <span class="today-when"><span class="status-tag">${escapeHtml(l.status)}</span>${l.quietDays ? `<small>${l.quietDays} day${l.quietDays === 1 ? "" : "s"} quiet</small>` : ""}</span>
+          <div class="today-actions">
+            ${phoneOf(l) ? phonePillHtml(phoneOf(l), "Call") : '<span class="muted-note">No number</span>'}
+            <button type="button" class="btn btn-ghost btn-small" data-today="set-date" data-npi="${escapeHtml(l.npi)}">Set a date</button>
+            ${openHtml(l)}
+          </div>
+        </div>`).join("") + (more > 0 ? `<div class="today-more">+ ${more} more. Setting a date takes a lead off this list.</div>` : ""),
+      { hint: "Interested, meeting or contract, with nothing scheduled.", tone: "is-attention", action: `<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="start-next">Call these ${b.next.length}</button>` });
+    }
+
     if (retry.length) {
       const shown = retry.slice(0, FIRST_CALLS_SHOWN);
       const more = retry.length - shown.length;
@@ -267,6 +291,18 @@
       }).join(""), { hint: "Days you set on leads, claimed or not. Mark one done to clear it.", tone: "is-attention" });
     }
 
+    if (b.firstCalls.length) {
+      const shown = firstFew(b).slice(0, FIRST_CALLS_SHOWN);
+      const more = b.firstTotal - shown.length;
+      html += section("first", "Ready for a first call", b.firstTotal, shown.map((l) => `
+        <div class="today-row">
+          ${whoHtml(l)}
+          <span class="today-when"><span class="muted-note">Claimed ${escapeHtml(rowDate(l.claimedAt || l.lastUpdated))}</span></span>
+          ${actionsHtml(l)}
+        </div>`).join("") + (more > 0 ? `<div class="today-more">+ ${more} more. They stay yours until you call them or put them back.</div>` : ""),
+      { hint: "You claimed these and nobody has called them yet.", action: `<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="start-first">Call ${b.firstCalls.length > 1 ? `${Math.min(FIRST_CALLS_A_DAY, b.firstCalls.length)} now` : "now"}</button>` });
+    }
+
     if (b.stale.length) {
       const shown = b.stale.slice(0, FIRST_CALLS_SHOWN);
       const more = b.staleTotal - shown.length;
@@ -279,18 +315,7 @@
       { hint: `Nothing for ${b.staleDays}+ days and nothing scheduled.`, tone: "is-cold", action: `<button type="button" class="link-btn today-card-link" data-today="stale-days" title="How many quiet days count as cold">Change</button>` });
     }
 
-    if (b.firstCalls.length) {
-      const shown = b.firstCalls.slice(0, FIRST_CALLS_SHOWN);
-      const more = b.firstTotal - shown.length;
-      html += section("first", "Ready for a first call", b.firstTotal, shown.map((l) => `
-        <div class="today-row">
-          ${whoHtml(l)}
-          <span class="today-when"><span class="muted-note">Claimed ${escapeHtml(rowDate(l.claimedAt || l.lastUpdated))}</span></span>
-          ${actionsHtml(l)}
-        </div>`).join("") + (more > 0 ? `<div class="today-more">+ ${more} more. <button type="button" class="link-btn" data-today="start-first">Call ${b.firstTotal > b.firstCalls.length ? "the first" : "all"} ${b.firstCalls.length}</button></div>` : ""));
-    }
-
-    if (!b.review.length && !b.meetingsToday.length && !b.callbacks.length && !followUps.length && !retry.length && !b.stale.length && !b.firstCalls.length) {
+    if (!b.review.length && !b.meetingsToday.length && !b.callbacks.length && !followUps.length && !b.next.length && !retry.length && !b.stale.length && !b.firstCalls.length) {
       html += `<div class="today-empty">
         <div class="empty-icon today-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${b.total ? '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' : '<path d="M6 3h12v18l-6-4.5L6 21Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'}</svg></div>
         <div class="today-empty-title">${b.total ? "You're all caught up" : "No claimed leads yet"}</div>
@@ -507,6 +532,7 @@
       }
     }
     else if (act === "open" && lead) openInClaimed(lead);
+    else if (act === "set-date" && lead) window.dmeNextStep?.ask(lead.npi, rowName(lead.name));
     else if (act === "log" && lead) window.dmeCall.start([lead], "claimed");
     else if (act === "review" && lead) openOutcome(lead);
     else if (act === "fu-start") {
@@ -523,10 +549,10 @@
       const list = retryNow(buckets());
       if (list.length) window.dmeCall.start(list, "claimed");
     }
-    else if (act === "start-all" || act === "start-first" || act === "start-stale") {
+    else if (act === "start-all" || act === "start-first" || act === "start-next" || act === "start-stale") {
       const b = buckets();
-      const list = act === "start-first" ? b.firstCalls : act === "start-stale" ? b.stale : [...b.callbacks, ...b.firstCalls];
-      window.dmeCall.start(openFirst(unique(list)), "claimed");
+      const list = act === "start-first" ? firstFew(b) : act === "start-next" ? openFirst(b.next) : act === "start-stale" ? openFirst(b.stale) : todaysCalls(b);
+      window.dmeCall.start(unique(list), "claimed");
     }
   }
 
@@ -713,6 +739,9 @@
 
   // The page may have been reloaded while already signed in; app.js ran its
   // sign-in step before this file existed.
-  window.dmeToday = { refresh, rerender: () => { if (state.view === "today") render(); } };
+  // How many of their own leads this rep has never called, and a way to start on them (the note before claiming more).
+  const uncalled = async () => { if (!view) await refresh(); return view ? view.firstCalls.total : 0; };
+  const callUncalled = () => window.dmeCall.start(firstFew(buckets()), "claimed");
+  window.dmeToday = { uncalled, callUncalled, callsADay: FIRST_CALLS_A_DAY, refresh, rerender: () => { if (state.view === "today") render(); } };
   if (getSession()) hooks.onSignedIn();
 })();

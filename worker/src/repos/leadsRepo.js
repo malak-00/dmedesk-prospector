@@ -865,7 +865,7 @@ export async function returnClaimedLeadsToProspect(supabase, npis, session) {
 }
 
 async function requireOwnLead(supabase, npi, session) {
-  const { data, error } = await supabase.from("leads").select("npi, notes").eq("claimed_by", session.id).eq("npi", String(npi)).maybeSingle();
+  const { data, error } = await supabase.from("leads").select("npi, notes, reminder_at, meeting_at").eq("claimed_by", session.id).eq("npi", String(npi)).maybeSingle();
   if (error) throw httpError(500, "Failed to look up lead: " + error.message);
   if (!data) throw httpError(404, "No lead with NPI " + npi + " found in your claimed leads");
   return data;
@@ -894,7 +894,7 @@ export async function updateLeadStatus(supabase, npi, status, session) {
   if (cleanStatus(trimmedStatus) === "disconnected") throw httpError(400, "To disconnect a lead use Send to Disconnected, not a status");
   if (isJunkStatus(trimmedStatus)) throw httpError(400, "That status doesn't say anything. Pick one from the list, or type a short descriptive one");
 
-  await requireOwnLead(supabase, npi, session);
+  const own = await requireOwnLead(supabase, npi, session);
   // Before the change, so a lead that was already onboarded isn't announced twice.
   const before = cleanStatus(trimmedStatus) === "onboarded"
     ? (await supabase.from("leads").select("status, company_name").eq("claimed_by", session.id).eq("npi", String(npi)).maybeSingle()).data
@@ -909,7 +909,9 @@ export async function updateLeadStatus(supabase, npi, status, session) {
 
   if (before && cleanStatus(before.status) !== "onboarded") await announceWin(supabase, session, before.company_name);
 
-  return { npi: String(npi), status: trimmedStatus, rowsUpdated: 1 };
+  // When the next step is, if one is set, so the page only asks for a date when there is none.
+  const nextAt = [own.meeting_at, own.reminder_at].filter((at) => Date.parse(at) > Date.now()).sort()[0] || "";
+  return { npi: String(npi), status: trimmedStatus, nextAt, rowsUpdated: 1 };
 }
 
 export async function addLeadNote(supabase, npi, noteText, session) {

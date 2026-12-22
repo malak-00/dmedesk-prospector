@@ -656,6 +656,18 @@ app.post("/admin/users", async (c) => {
   return c.json(ok(await userAdminRepo.createUser(supabaseFor(c), body)));
 });
 
+// What would happen to someone's leads when they leave, and moving the ones that can go to somebody else.
+app.get("/admin/users/leads", async (c) => {
+  requireAdmin(c.get("session"));
+  return c.json(ok(await adminRepo.getLeaverLeads(supabaseFor(c), c.req.query("id"))));
+});
+app.post("/admin/users/move-leads", async (c) => {
+  const session = c.get("session");
+  requireAdmin(session);
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await adminRepo.moveLeaverLeads(supabaseFor(c), session, body)));
+});
+
 app.post("/admin/users/update", async (c) => {
   const session = c.get("session");
   requireAdmin(session);
@@ -1025,6 +1037,13 @@ app.post("/admin/provider-changes/resolve", async (c) => {
     note: body.note,
   });
   return c.json(ok(data));
+});
+
+app.post("/admin/provider-changes/resolve-many", async (c) => {
+  const session = c.get("session");
+  requireAdmin(session);
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await adminRepo.resolveProviderChanges(supabaseFor(c), { eventIds: body.eventIds, reviewerId: session.id })));
 });
 
 app.get("/admin/match-reviews", async (c) => {

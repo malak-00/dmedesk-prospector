@@ -2,7 +2,8 @@
    rep, or send them to Disconnected.
    Old means what it means on a rep's Today screen: quiet for N days, no meeting or callback coming up, not won, lost or refused.
    GET admin/stale-leads?days=14&all=1 sends every one of them, so every number here is counted from the leads you can see: each filter,
-   group and age says how many leads you get by choosing it. The actions check each lead again on the server before touching it.
+   group and age says how many leads you get by choosing it. A lead that showed interest or got further stays under its rep's name, with
+   the rest of that business: it is listed, and cannot be ticked. The actions check each lead again on the server before touching it.
    Loaded after admin.js, which shows this panel when "Old leads" is chosen. */
 (function () {
   "use strict";
@@ -24,7 +25,7 @@
   let progress = "";
   // How far a lead got decides what to do with it. The server puts each lead in exactly one.
   const PILES = {
-    warm: { name: "Worth saving", title: (n) => `${n} worth saving`, hint: "Interested, follow-up or meeting", why: "They showed interest, asked for a call or had a meeting. Give them to someone who will call.", act: "reassign" },
+    warm: { name: "Worth saving", title: (n) => `${n} worth saving`, hint: "Interested, follow-up or meeting", why: "They showed interest, asked for a call or had a meeting. They stay under their rep's name, and come up in that rep's Today until they have a next step.", act: "" },
     never: { name: "Never called", title: (n) => `${n} never called`, hint: "Claimed, then nothing", why: "Someone claimed these and nobody called. Put them back so anyone can claim them.", act: "hand-back" },
     tried: { name: "No luck yet", title: (n) => `${n} called without luck`, hint: "Voicemail, no answer", why: "Someone tried and got nowhere. Put them back, or give them to another rep for a fresh try.", act: "hand-back" },
     dead: { name: "Not worth calling", title: (n) => `${n} not worth calling`, hint: "Wrong number, not a fit", why: "The number is wrong or they are not a fit. Send them to Disconnected so nobody calls again.", act: "disconnect" },
@@ -124,8 +125,10 @@
       body = `<div class="team-state">Every claimed lead has been worked in the last ${num(RANGES[0])} days.</div>`;
     } else {
       const list = visible();
-      const chosen = list.filter((i) => picked.has(i.npi));
-      const allOn = list.length > 0 && chosen.length === list.length;
+      const free = list.filter((i) => !i.stays);
+      const chosen = free.filter((i) => picked.has(i.npi));
+      const allOn = free.length > 0 && chosen.length === free.length;
+      const stay = list.length - free.length;
       const filtered = Object.entries(filters).some(([k, v]) => v && k !== "pile");
       const pile = PILES[filters.pile];
       const n = list.length;
@@ -145,19 +148,20 @@
           ${repSelect()}${filterSelect("status", "Status", "status")}${filterSelect("state", "State", "state")}${filterSelect("specialty", "Specialty", "specialty")}
           ${filtered ? `<button type="button" class="btn btn-ghost btn-small" data-stale="clear-filters">Clear filters</button>` : ""}
         </div>
-        <div class="stale-bar stale-acts${chosen.length ? " is-on" : ""}">
+        ${free.length || busy ? `<div class="stale-bar stale-acts${chosen.length ? " is-on" : ""}">
           <span class="stale-picked" aria-live="polite">${busy ? esc(progress) : `<b>${num(chosen.length)}</b> ticked`}</span>
-          ${allOn || !n || busy ? "" : `<button type="button" class="btn btn-ghost btn-small" data-stale="tick-all">Tick all ${num(n)}</button>`}
+          ${allOn || busy ? "" : `<button type="button" class="btn btn-ghost btn-small" data-stale="tick-all">Tick all ${num(free.length)}</button>`}
           <label class="inline-field"><span>Give to</span><select data-stale="target"><option value="">Choose a rep…</option>${users.map((u) => `<option value="${esc(u.id)}"${u.id === targetId ? " selected" : ""}>${esc(u.displayName || u.username)}${old.get(u.id) ? ` (has ${num(old.get(u.id))} old)` : ""}</option>`).join("")}</select></label>
           ${btn("reassign", "Give", chosen.length && targetId, "Moves the business to that rep. Notes and history stay, and a note records who moved it.")}
           <span class="stale-end">${btn("disconnect", "Send to Disconnected", chosen.length, "For leads that can't be reached or aren't worth calling. They leave the rep's Claimed list.")}${btn("hand-back", "Put back in Prospect", chosen.length, "They leave the rep's Claimed list, and anyone can claim them again.")}</span>
-        </div>
+          ${stay && !busy ? `<span class="stale-note">The other ${num(stay)} ${stay === 1 ? "stays" : "stay"} with their rep.</span>` : ""}
+        </div>` : ""}
         <div class="ins-table-wrap"><table class="ins-table stale-table"><thead><tr>
-          <th class="cell-check"><input type="checkbox" data-stale="all" aria-label="Tick all ${num(n)}"${allOn ? " checked" : ""}></th>
+          <th class="cell-check"><input type="checkbox" data-stale="all" aria-label="Tick all ${num(free.length)}"${allOn ? " checked" : ""}${free.length ? "" : " disabled"}></th>
           ${sortTh("name", "Company")}${sortTh("rep", "Rep")}${sortTh("status", "Status")}${sortTh("last", "Last contact")}${sortTh("state", "State")}${sortTh("specialty", "Specialty")}${sortTh("quiet", "Quiet", "num")}</tr></thead><tbody>${n ? list.slice(0, shown).map((i) => `
-          <tr${picked.has(i.npi) ? ' class="is-picked"' : ""}><td class="cell-check"><input type="checkbox" data-stale-npi="${esc(i.npi)}" aria-label="Tick ${esc(i.name)}"${picked.has(i.npi) ? " checked" : ""}></td>
+          <tr${picked.has(i.npi) ? ' class="is-picked"' : ""}><td class="cell-check"><input type="checkbox" data-stale-npi="${esc(i.npi)}" aria-label="Tick ${esc(i.name)}"${i.stays ? ' disabled title="Stays with its rep"' : picked.has(i.npi) ? " checked" : ""}></td>
             <td class="cell-name" title="NPI ${esc(i.npi)}">${esc(rowName(i.name))}</td>
-            <td data-label="Rep">${esc(i.rep)}${isOff(i) ? '<div class="cell-sub">Account off</div>' : ""}</td><td data-label="Status"><span class="cap">${esc(i.status)}</span></td><td data-label="Last contact" class="cell-last">${lastCell(i)}</td><td data-label="State">${esc(i.state)}</td><td data-label="Specialty">${esc(i.specialty)}</td>
+            <td data-label="Rep">${esc(i.rep)}${isOff(i) || i.stays ? `<div class="cell-sub">${[isOff(i) ? "Account off" : "", i.stays && i.pile !== "warm" ? "Same business as a promising lead" : ""].filter(Boolean).join(" · ")}</div>` : ""}</td><td data-label="Status"><span class="cap">${esc(i.status)}</span></td><td data-label="Last contact" class="cell-last">${lastCell(i)}</td><td data-label="State">${esc(i.state)}</td><td data-label="Specialty">${esc(i.specialty)}</td>
             <td data-label="Quiet" class="num">${num(i.quietDays)} days</td></tr>`).join("") : `<tr class="empty-row"><td colspan="8">No leads match these choices.</td></tr>`}</tbody></table></div>
         ${n > shown ? `<div class="old-more"><span>Showing ${num(shown)} of ${num(n)}</span><button type="button" class="btn btn-ghost btn-small" data-stale="more">Show ${num(Math.min(PAGE, n - shown))} more</button></div>` : ""}</div>`;
     }
@@ -217,14 +221,12 @@
 
   function handBack(chosen) {
     const reps = new Set(chosen.map((i) => i.repId)).size;
-    const warm = chosen.filter((i) => i.pile === "warm").length;
-    if (!confirm(`Put ${leads(chosen.length)} from ${reps} rep${reps === 1 ? "" : "s"} back in Prospect?${warm ? `\n\n${num(warm)} of them ${warm === 1 ? "is" : "are"} worth saving: they showed interest, asked for a call or had a meeting.` : ""}\n\nThey leave the rep's Claimed list. Notes and history stay with the lead, and anyone can claim it again.`)) return;
+    if (!confirm(`Put ${leads(chosen.length)} from ${reps} rep${reps === 1 ? "" : "s"} back in Prospect?\n\nThey leave the rep's Claimed list. Notes and history stay with the lead, and anyone can claim it again.`)) return;
     run("admin/stale-leads/hand-back", chosen, { doing: "Putting back" }, (s) => `Put back ${leads(s.returned)}.${worked(s.leftAlone)}`);
   }
 
   function disconnect(chosen) {
-    const warm = chosen.filter((i) => i.pile === "warm").length;
-    if (!confirm(`Send ${leads(chosen.length)} to Disconnected?${warm ? `\n\n${num(warm)} of them ${warm === 1 ? "is" : "are"} worth saving: they showed interest, asked for a call or had a meeting.` : ""}\n\nThey leave the rep's Claimed list and are marked disconnected, so nobody is asked to call them. Notes and history stay with the lead.`)) return;
+    if (!confirm(`Send ${leads(chosen.length)} to Disconnected?\n\nThey leave the rep's Claimed list and are marked disconnected, so nobody is asked to call them. Notes and history stay with the lead.`)) return;
     run("admin/stale-leads/disconnect", chosen, { doing: "Sending" }, (s) => `Sent ${leads(s.disconnected)} to Disconnected.${worked(s.leftAlone)}`);
   }
 
@@ -245,10 +247,10 @@
     const act = e.target.closest("[data-stale]")?.dataset.stale;
     const go = { "hand-back": handBack, reassign, disconnect }[act];
     if (act === "reload") load();
-    else if (go) { const chosen = visible().filter((i) => picked.has(i.npi)); if (chosen.length && !busy) go(chosen); }
+    else if (go) { const chosen = visible().filter((i) => picked.has(i.npi) && !i.stays); if (chosen.length && !busy) go(chosen); }
     else if (act === "clear-filters") { Object.keys(filters).forEach((k) => { if (k !== "pile") filters[k] = ""; }); shown = PAGE; render(); }
     else if (act === "off") { filters.rep = OFF; shown = PAGE; render(); }
-    else if (act === "tick-all") { visible().forEach((i) => picked.add(i.npi)); render(); }
+    else if (act === "tick-all") { visible().filter((i) => !i.stays).forEach((i) => picked.add(i.npi)); render(); }
     else if (act === "more") { shown += PAGE; render(); }
     const pile = e.target.closest("[data-stale-pile]");
     if (pile) {
@@ -281,7 +283,7 @@
       shown = PAGE;
       render();
     } else if (t.matches('[data-stale="all"]')) {
-      visible().forEach((i) => (t.checked ? picked.add(i.npi) : picked.delete(i.npi)));
+      visible().filter((i) => !i.stays).forEach((i) => (t.checked ? picked.add(i.npi) : picked.delete(i.npi)));
       render();
     } else if (t.matches("[data-stale-npi]")) {
       if (t.checked) picked.add(t.dataset.staleNpi); else picked.delete(t.dataset.staleNpi);

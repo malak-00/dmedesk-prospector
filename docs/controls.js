@@ -1,7 +1,7 @@
 /* Admin > People: add, edit and remove users. Admin > Settings: a list of what can be set up, each row opening in place
    (notes to the team, birthdays, call scripts, mood and kudos, search defaults, statuses, import and export, App health).
-   Removing a user is reversible (they can no longer sign in; their leads and history
-   stay as they are), because claimed leads and the ownership history point at them.
+   Removing a user is reversible (they can no longer sign in; their history stays), because leads and the ownership
+   history point at them. Their promising leads stay under their name; the admin chooses what happens to the others.
    App health and the phone call log are drawn by insights.js into the [data-ins-host] elements here.
    Loaded after app.js; admin.js shows and hides both panels. */
 (function () {
@@ -260,7 +260,7 @@
       <div class="suggestion-actions ctl-edit-actions">
         ${mine ? "<span></span>" : (u.disabled
           ? '<button type="button" class="btn btn-ghost" data-ctl="restore">Restore access</button>'
-          : '<button type="button" class="btn btn-ghost btn-danger" data-ctl="remove">Remove user</button>')}
+          : '<button type="button" class="btn btn-ghost btn-danger" data-ctl="remove">Remove user</button>')}${!mine && u.disabled && u.claimedCount ? ` <button type="button" class="btn btn-ghost" data-ctl="leads">Sort out their ${u.claimedCount.toLocaleString()} leads</button>` : ""}
         <div><button type="button" class="btn btn-ghost" data-ctl="close">Cancel</button>
           <button type="button" class="btn btn-primary" data-ctl="save">Save</button></div>
       </div>`);
@@ -339,10 +339,87 @@
   function remove() {
     const card = dialog.querySelector(".ctl-card");
     const u = users.find((x) => x.id === card.dataset.id);
-    const leads = u.claimedCount ? ` Their ${u.claimedCount} claimed lead${u.claimedCount === 1 ? "" : "s"} stay assigned to them until you move them.` : "";
     if (!features.remove) { showToast("Removing users needs sql/026_user_controls.sql run in Supabase first", true); return; }
-    if (!confirm(`Remove ${u.displayName}? They won't be able to sign in, and any open session ends within about 30 seconds.${leads} You can restore them later.`)) return;
+    if (u.claimedCount) { openLeaver(u.id); return; }
+    if (!confirm(`Remove ${u.displayName}? They won't be able to sign in, and any open session ends within about 30 seconds. You can restore them later.`)) return;
     update({ disabled: true }, `${u.displayName} was removed`);
+  }
+
+  /* ---------- someone leaves: what happens to their leads ---------- */
+  // Interested, meetings, contracts, clients and anyone who said no stay under their name; the server decides which.
+  // The rest can go back to Prospect or to another rep. Used while removing someone, and later for someone already removed.
+
+  const many = (n, one, more = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : more}`;
+
+  async function openLeaver(id) {
+    const u = users.find((x) => x.id === id);
+    const removing = !u.disabled;
+    const card = openDialog(`<h3>${removing ? `Remove ${escapeHtml(u.displayName)}?` : `${escapeHtml(u.displayName)}'s leads`}</h3>
+      <div class="team-state"><span class="spinner"></span> Looking at their leads…</div>`);
+    card.dataset.id = id;
+    let plan;
+    try {
+      plan = await apiGet("admin/users/leads", { id });
+    } catch (err) {
+      card.querySelector(".team-state").textContent = `Couldn't look at their leads: ${err.message}`;
+      return;
+    }
+    if (!dialog || !dialog.contains(card)) return; // closed meanwhile
+    const free = plan.never + plan.tried;
+    const others = users.filter((x) => !x.disabled && x.id !== id);
+    const split = [plan.never && `${plan.never.toLocaleString()} never called`, plan.tried && `${plan.tried.toLocaleString()} called without luck`].filter(Boolean).join(", ");
+    card.innerHTML = `
+      <h3>${removing ? `Remove ${escapeHtml(u.displayName)}?` : `${escapeHtml(u.displayName)}'s leads`}</h3>
+      ${removing ? '<p class="suggestion-hint">They can\'t sign in any more. You can restore them later.</p>' : ""}
+      <div class="leave-box"><b>${many(plan.stay, "lead")}</b><span>${plan.stay === 1 ? "stays" : "stay"} under ${escapeHtml(u.displayName)}'s name: interested, follow-ups, meetings, contracts, clients, and anyone who said no.</span></div>
+      ${free ? `<fieldset class="leave-box is-choice"><legend class="sr-only">What happens to the rest</legend><b>${many(free, "lead")}</b><span>can go to someone else (${split}). What should happen to ${free === 1 ? "it" : "them"}?</span>
+        <label class="checkbox"><input type="radio" name="leave" value="return" checked><span>Put ${free === 1 ? "it" : "them"} back in Prospect, so anyone can claim ${free === 1 ? "it" : "them"}</span></label>
+        ${plan.canGive && others.length ? `<label class="checkbox"><input type="radio" name="leave" value="give"><span>Give ${plan.canGive === free ? (free === 1 ? "it" : "them") : `${plan.canGive.toLocaleString()} of them`} to</span> <select id="leaveTo" aria-label="Who gets them"><option value="">Choose a rep…</option>${others.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.displayName)}</option>`).join("")}</select></label>` : ""}
+        <label class="checkbox"><input type="radio" name="leave" value="keep"><span>Leave ${free === 1 ? "it" : "them"} where ${free === 1 ? "it is" : "they are"} for now</span></label></fieldset>` : ""}
+      <div class="login-error" id="ctlError" hidden></div>
+      <div class="suggestion-actions"><button type="button" class="btn btn-ghost" data-ctl="close">${removing || free ? "Cancel" : "Close"}</button>
+        ${removing || free ? `<button type="button" class="btn btn-primary${removing ? " btn-danger" : ""}" data-ctl="leave">${removing ? `Remove ${escapeHtml(u.displayName)}` : "Save"}</button>` : ""}</div>`;
+    card.querySelector("#leaveTo")?.addEventListener("change", () => { card.querySelector('[value="give"]').checked = true; });
+    card.dataset.free = free;
+    card.dataset.give = plan.canGive;
+  }
+
+  async function leave() {
+    const card = dialog.querySelector(".ctl-card");
+    const u = users.find((x) => x.id === card.dataset.id);
+    const choice = card.querySelector('[name="leave"]:checked')?.value || "keep";
+    const toUserId = card.querySelector("#leaveTo")?.value || "";
+    const err = card.querySelector("#ctlError");
+    const fail = (text) => { err.textContent = text; err.hidden = false; };
+    err.hidden = true;
+    if (choice === "give" && !toUserId) { fail("Choose who should get them."); return; }
+    const btn = card.querySelector('[data-ctl="leave"]');
+    const label = btn.textContent;
+    const controls = card.querySelectorAll("button, input, select");
+    controls.forEach((x) => { x.disabled = true; });
+    let removed = false;
+    let moved = 0;
+    try {
+      if (!u.disabled) { await apiPost("admin/users/update", { id: u.id, disabled: true }); removed = true; } // first, so nothing is worked while it moves
+      const total = Number(choice === "give" ? card.dataset.give : card.dataset.free);
+      while (choice !== "keep") {
+        btn.textContent = `Moving ${moved.toLocaleString()} of ${total.toLocaleString()}…`;
+        const out = await apiPost("admin/users/move-leads", { id: u.id, action: choice, toUserId });
+        moved += out.moved;
+        if (!out.left || !out.moved) break;
+      }
+      closeDialog();
+      const to = users.find((x) => x.id === toUserId);
+      showToast([removed ? `${u.displayName} was removed.` : "", moved ? (choice === "give" ? `${to.displayName} got ${many(moved, "lead")}.` : `${many(moved, "lead")} ${moved === 1 ? "is" : "are"} back in Prospect.`) : ""].filter(Boolean).join(" ") || "Nothing was moved.");
+      state.claimedLoaded = false;
+      load();
+    } catch (e) {
+      controls.forEach((x) => { x.disabled = false; });
+      btn.textContent = removed ? "Try the rest again" : label;
+      if (removed) u.disabled = true;
+      fail(`${removed ? `${u.displayName} was removed, but the leads aren't finished. ` : ""}${moved ? `${many(moved, "lead")} moved. ` : ""}${e.message}`);
+      if (removed) load();
+    }
   }
 
   /* ---------- search defaults and status cleanup ---------- */
@@ -1018,6 +1095,8 @@
     else if (act === "create") create();
     else if (act === "save") save();
     else if (act === "remove") remove();
+    else if (act === "leads") openLeaver(dialog.querySelector(".ctl-card").dataset.id);
+    else if (act === "leave") leave();
     else if (act === "restore") update({ disabled: false }, "Access restored");
     else if (act === "avatar-remove") removeAvatar();
     else if (act === "unlock") update({ unlock: true }, "Account unlocked");
