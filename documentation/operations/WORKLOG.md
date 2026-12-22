@@ -1,5 +1,48 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Swamp week extras: walking ogres, peekaboo, onion rain, a fake update, a runaway button, shiny and deep-fried memes, green Caro, and a finale
+
+**Author.** Caro (with Claude).
+
+**Objective.** Add the prank pieces Caro picked and the five photos she sent, and get tabs that are already open to load them.
+
+**Actions Completed.**
+
+- `docs/swamp/`: five new pictures, eleven in all. Two are cut-outs with the white background removed (`shrek-stand.png`, `shrekowski-wave.png`) for walking and peeking. Three are photos (`will-ogre.jpg`, `side-eye.jpg`, `angry-ogre.jpg`).
+- `docs/swamp.js` (v3), new pop-ups:
+  - A fake "Swamp Update" creeps to 99%, sits there for 5 s, then says "Update failed: too many onions. Nothing on your computer was changed." Retry fails again. This is 15% of pop-up turns.
+  - A runaway window: on 20% of single pop-ups, the window jumps away when the mouse reaches a button, twice, then stays put.
+  - Looks: one picture in five is deep-fried (cranked colours), and about one in twenty is a shiny golden "LEGENDARY OGRE".
+- `docs/swamp.js`, between pop-ups: 45 to 90 s after the page opens, then every 4 to 9 minutes, one of these happens:
+  - an ogre walks along the bottom of the screen;
+  - a face peeks up from the bottom, ducks when the mouse comes near, and comes up once more somewhere else;
+  - onions and ogre heads rain down for 7 seconds;
+  - Caro turns green for 3 minutes. She says so as a passing remark, at most twice per page and each line once a day, so her own tips and notes keep their place.
+  None of these take clicks.
+- `docs/swamp.js`, finale: on 23 December from 11 PM Cairo time, there is a last swarm of seven, two ogres walking and onion rain. Then comes a credits window and a goodbye from Caro. The finale is remembered on that computer (`localStorage` `dmeSwampFinale`), and the prank stops there.
+- Unchanged rules:
+  - Nothing appears during call mode, in a hidden tab, before sign-in or on the temporary-password screen.
+  - Pop-ups also wait while someone types.
+  - The switch in Caro's panel clears everything.
+  - It all ends at midnight after the 23rd.
+- Testing: add `?swamp=` with `runaway`, `update`, `shiny`, `fried`, `walker`, `peek`, `rain`, `caro` or `finale` to the address. The earlier ones still work. `?swamp=finale` is only a preview and ends nothing.
+- Reaching open tabs: `APP_BUILD` goes from 1 to 2 in `docs/app.js` (v100), and `MIN_APP_BUILD` goes from 1 to 2 in `worker/src/lib/appBuild.js`, frontend first. Pages loaded since 21 December are asked to press F5 at their next search or sign-in. Their leads and filters come back.
+- `docs/index.html`: `swamp.js` v3, `app.js` v100.
+
+**Checks.**
+- `node --check` passes on `docs/swamp.js`.
+- jsdom: 87 checks, all passing, for every piece above plus the earlier ones. They caught two bugs before release: the message text replaced the picture in a pop-up, and Caro's green was missing when she was the first thing to happen.
+- Worker tests on a clean copy of `main` with this change: 570 of 570.
+- No browser check (AGENTS.md).
+
+**Database / System Result.** No SQL and no data change. The Worker change is one number.
+
+**Safety Status.** Visual only, as before. Everything closes or peels off, Caro's panel switches it off, and it ends itself after the 23rd.
+
+Another session had unfinished product-filter work open in this folder (`docs/app.js`, `docs/index.html`, `docs/style.css`, `docs/whycall.js`, five Worker files and this worklog). None of it is in this commit. The Worker is deployed from a clean copy of `main`, so none of that work is deployed either. In the working copy, that work's pending `app.js` number moved from v100 to v101, so it still loads fresh when it ships.
+
+The scheduled removal on 24 December still covers everything, because all the new files are in `docs/swamp/` or `swamp.js`.
+
 ## 2026-12-22: Dead numbers crossed out, next steps planned in one go, first calls by business, a quick estimate, and View leads back in sight
 
 **Objective.** Build the four improvements the user chose, and bring back seeing each rep's claimed leads, which the user reported as gone.

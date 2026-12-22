@@ -1,19 +1,26 @@
 /* Swamp week: a harmless fake-virus prank that runs until the end of 23 December, by each person's own clock.
-   Two kinds of meme:
    - Pop-ups: every so often an old-style error window appears somewhere on the screen with a meme in it. Half the
-     time a swarm of 4 to 7 appears at once, the way old viruses did. Every window closes with its X or either button,
-     Escape closes them all, and they can be dragged out of the way by the title bar.
+     time a swarm of 4 to 7 appears at once. Some are a fake "Swamp Update" that creeps to 99% and fails. Some have a
+     close button that runs away twice, some come back once when closed ("Nice try."). Every window closes with its X
+     or a button, Escape closes them all, and they can be dragged by the title bar.
+   - Looks: one picture in five is "deep-fried" (cranked colours); about one in twenty is a shiny golden
+     "LEGENDARY OGRE".
    - Stickers: about 20 seconds after the page opens, then every few minutes, a meme sticker slaps onto the left or
-     right edge of the screen, half off it. Clicking one peels it off. At most four are stuck on at once; a new one
-     replaces the oldest.
+     right edge of the screen, half off it. Clicking one peels it off. At most four at once.
+   - Every few minutes, one of: an ogre walking along the bottom of the screen; a face peeking up from the bottom
+     that ducks when the mouse comes near; a shower of onions and ogre heads; or Caro turning green for a few minutes
+     and saying so.
+   - Finale: on 23 December from 11 PM Cairo time (the last half hour of the shift), one last swarm, a parade and a
+     credits window, then it stops on that computer.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in, and pop-ups also wait while
-   someone is typing. Nothing is sent or saved anywhere except the on/off switch, which is kept on this device.
+   someone is typing. The walker, peekaboo and rain never take clicks. Nothing is sent or saved anywhere except the
+   on/off switch and "finale seen", both kept on this device.
    Anyone can turn it all off with "Swamp memes" in Caro's panel (rendered by buddy.js from window.dmeSwamp).
-   To see it straight away, add ?swamp=1 (one window), ?swamp=swarm (several), ?swamp=stubborn (one that comes back
-   once), ?swamp=sticker (one sticker) or ?swamp=stickers (a full set) to the address.
+   To see something straight away, add ?swamp= to the address with: 1, swarm, stubborn, runaway, update, shiny,
+   fried, sticker, stickers, walker, peek, rain, caro or finale.
    From 24 December it does nothing. When convenient, delete this file, its <script> line in index.html, the switch
    in buddy.js and docs/swamp/.
-   Loaded after app.js and uses its getSession() and showToast(). */
+   Loaded after app.js and buddy.js; uses getSession(), showToast() and window.dmeBuddy.say(). */
 (function () {
   "use strict";
 
@@ -21,14 +28,19 @@
   const over = () => Date.now() >= ENDS;
   if (over()) return;
 
-  const PICS = [
+  const PHOTOS = [
     "swamp/shrek-squish.webp",
     "swamp/shrek-grin.jpg",
     "swamp/shrek-bliss.jpg",
     "swamp/wazowski.jpg",
     "swamp/shrekowski.jpg",
     "swamp/mustache.jpg",
+    "swamp/will-ogre.jpg",
+    "swamp/side-eye.jpg",
+    "swamp/angry-ogre.jpg",
   ];
+  const CUTOUTS = ["swamp/shrek-stand.png", "swamp/shrekowski-wave.png"]; // transparent background
+  const POP_PICS = PHOTOS.concat(CUTOUTS);
   const TITLES = ["SHREK.EXE", "swamp_update.exe", "WAZOWSKI.DLL", "ogre32.sys", "Onion Defender", "System Swamp", "green_virus.bat"];
   const LINES = [
     "Critical error: too much green detected on this PC.",
@@ -42,30 +54,73 @@
     "An ogre has joined your call queue.",
     "Error 0x0GRE: something smells. It's fine.",
   ];
+  const SHINY_LINES = [
+    "You found a legendary golden ogre. Only about 1 in 20 are this shiny.",
+    "LEGENDARY OGRE spotted. Make a wish. It will be about onions.",
+  ];
   const BUTTONS = [["OK", "Also OK"], ["Remove ogre", "Keep ogre"], ["Fine", "Whatever"], ["Close", "Close harder"]];
   const NOPE = ["Nice try.", "The ogre has multiplied.", "You can't close a swamp."];
+  const CARO_LINES = [
+    "I don't feel so good. I feel... green.",
+    "Who put an onion in my coffee?",
+    "Is it just me, or is everything a bit swampy today?",
+    "I've been ogre-taken. Send help. Or onions.",
+  ];
+  const CREDITS = [
+    ["b", "Swamp week is over"], ["", "Thanks for surviving."], ["", "The ogres have left the building."],
+    ["b", "Starring"], ["", "Shrek"], ["", "Shrekowski"], ["", "Wazowski (against his will)"], ["", "The legendary golden ogre"], ["", "Several onions"],
+    ["b", "Special thanks"], ["", "Everyone who pressed F5"], ["", "Everyone who clicked Keep ogre"],
+    ["b", "Happy holidays from the swamp"],
+  ];
+  // A red onion, drawn here (no picture to load).
+  const ONION = '<svg viewBox="0 0 40 48" width="100%" height="100%" aria-hidden="true">' +
+    '<path d="M20 4c1.5 5 .5 7 3 9.5C31 17 36 23 36 31c0 9.5-7.2 15-16 15S4 40.5 4 31c0-8 5-14 13-17.5C19.5 11 18.5 9 20 4z" fill="#a8549a" stroke="#6b2a63" stroke-width="1.5"/>' +
+    '<path d="M20 14c-6 4-9 10-9 17s3 12 9 14M20 14c6 4 9 10 9 17s-3 12-9 14M20 14v31" fill="none" stroke="#e7b7df" stroke-width="1.2" opacity=".8"/>' +
+    '<path d="M17 45l-2 2.5M20 46v2M23 45l2 2.5" stroke="#d9c7a0" stroke-width="1.4" stroke-linecap="round"/>' +
+    '<path d="M20 4c-1-2 0-3.5 2.5-3.5" stroke="#7fae3a" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
 
-  const MIN = 60 * 1000;
+  const SEC = 1000;
+  const MIN = 60 * SEC;
   // Pop-ups
   const FIRST = [2 * MIN, 6 * MIN]; // the first one comes a few minutes after the page opens
   const GAP = [10 * MIN, 25 * MIN]; // after that, one every 10 to 25 minutes
   const RETRY = MIN; // if the person is busy (a call, typing, the tab hidden, switched off), try again a minute later
-  const TYPING_MS = 15 * 1000; // a key pressed this recently counts as typing
+  const TYPING_MS = 15 * SEC; // a key pressed this recently counts as typing
   const SWARM_CHANCE = 0.5; // half the time, 4 to 7 windows at once
+  const UPDATE_CHANCE = 0.15; // the fake Swamp Update
   const STUBBORN_CHANCE = 0.15; // closing one of these brings it back once, somewhere else
+  const RUNAWAY_CHANCE = 0.2; // its buttons run away from the mouse twice
+  const SHINY_CHANCE = 0.05;
+  const FRIED_CHANCE = 0.2;
   const MAX_OPEN = 12;
   const WIDTH = 300;
+  const STALL_MS = 5 * SEC; // the update sits at 99% this long before failing
   // Stickers
-  const STICKER_FIRST = [15 * 1000, 25 * 1000]; // about 20 seconds in, so a reload shows something straight away
+  const STICKER_FIRST = [15 * SEC, 25 * SEC]; // about 20 seconds in, so a reload shows something straight away
   const STICKER_GAP = [5 * MIN, 12 * MIN];
   const MAX_STICKERS = 4;
   // Where a sticker can sit on each edge, as a share of the screen's height. The right edge stops higher up,
   // clear of Caro in the bottom-right corner.
   const SLOTS = { left: [0.2, 0.45, 0.7], right: [0.16, 0.38, 0.6] };
   const BOTTOM_GAP = { left: 110, right: 240 };
+  // Walker, peekaboo, onion rain, green Caro
+  const AMBIENT_FIRST = [45 * SEC, 90 * SEC];
+  const AMBIENT_GAP = [4 * MIN, 9 * MIN];
+  const WALK_PX_PER_SEC = 120;
+  const PEEK_MS = 8 * SEC; // how long a face stays up if nobody comes near
+  const PEEK_NEAR_PX = 140; // the mouse this close makes it duck
+  const RAIN_MS = 7 * SEC;
+  const CARO_GREEN_MS = 3 * MIN;
+  // Finale
+  const FINALE_DAY = "2026-12-23";
+  const FINALE_FROM = 23 * 60; // 11 PM Cairo time, the last half hour of the shift (shift.js)
+  const FINALE_CHECK = 30 * SEC;
+  const CREDITS_AFTER = 4500; // the swarm and parade first, then the credits
 
   const OFF_KEY = "dmeSwampOff"; // "off" when switched off in Caro's panel
+  const FINALE_KEY = "dmeSwampFinale"; // "done" once this computer has had the finale
 
+  const root = document.documentElement;
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const reducedMotion = () => !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -76,6 +131,11 @@
   let lastKey = 0;
   let popTimer = 0;
   let stickerTimer = 0;
+  let ambientTimer = 0;
+  let finaleTimer = 0;
+  let caroTimer = 0;
+  let caroSpoke = 0;
+  let finished = (() => { try { return localStorage.getItem(FINALE_KEY) === "done"; } catch { return false; } })();
 
   function signedIn() {
     try {
@@ -89,7 +149,7 @@
   // Not now: the tab is hidden, nobody is signed in, call mode is open, a password dialog is up, or it is switched off.
   function away() {
     if (switchedOff() || document.hidden || !signedIn()) return true;
-    if (document.documentElement.classList.contains("call-open")) return true;
+    if (root.classList.contains("call-open")) return true;
     return !!document.querySelector(".account-overlay");
   }
   const busy = () => away() || Date.now() - lastKey < TYPING_MS;
@@ -104,6 +164,7 @@
   border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:1px 1px 0 #000,6px 8px 22px rgba(0,0,0,.35);
   user-select:none;animation:swampIn .18s ease-out}
 .swamp-win.is-shaky{animation:swampIn .18s ease-out,swampShake .45s .18s}
+.swamp-win.is-hopping{transition:left .18s ease-out,top .18s ease-out}
 .swamp-bar{display:flex;align-items:center;gap:6px;padding:3px 3px 3px 6px;cursor:move;touch-action:none;
   background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:700}
 .swamp-bar span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -112,11 +173,30 @@
 .swamp-win button:active{border-color:#404040 #fff #fff #404040}
 .swamp-win .swamp-x{min-width:0;width:18px;height:16px;padding:0;line-height:10px;font-weight:700}
 .swamp-body{display:flex;flex-direction:column;gap:8px;padding:10px 10px 2px}
-.swamp-body img{display:block;width:100%;max-height:200px;object-fit:cover;background:#fff;
-  border:2px solid;border-color:#404040 #fff #fff #404040;-webkit-user-drag:none}
+.swamp-pic{position:relative;display:block;overflow:hidden;background:#fff;border:2px solid;border-color:#404040 #fff #fff #404040}
+.swamp-pic img{display:block;width:100%;max-height:200px;object-fit:cover;-webkit-user-drag:none}
+.swamp-pic img.is-cutout{object-fit:contain;height:200px}
 .swamp-body p{display:flex;gap:8px;align-items:flex-start;margin:0}
-.swamp-body p b{font-size:22px;line-height:1;color:#c00000}
+.swamp-body p b{flex:none;font-size:22px;line-height:1;color:#c00000}
+.swamp-body .swamp-icon{width:26px;height:30px}
 .swamp-actions{display:flex;justify-content:center;gap:8px;padding:10px 8px}
+.swamp-actions:empty{padding:4px}
+.swamp-progress{height:18px;box-sizing:border-box;padding:2px;background:#fff;border:2px solid;border-color:#404040 #fff #fff #404040}
+.swamp-progress i{display:block;height:100%;width:0;transition:width .35s;
+  background:repeating-linear-gradient(90deg,#1a8a1a 0 10px,transparent 10px 12px)}
+.swamp-win.is-failed .swamp-progress i{background:repeating-linear-gradient(90deg,#c00000 0 10px,transparent 10px 12px)}
+.swamp-pct{text-align:right;font-size:11px}
+.swamp-win.is-fried .swamp-pic img,.swamp-sticker.is-fried img,.swamp-drop.is-fried img{filter:saturate(4) contrast(1.9) brightness(1.08) hue-rotate(-10deg)}
+.swamp-win.is-shiny .swamp-pic img,.swamp-sticker.is-shiny img{filter:sepia(1) saturate(4.5) hue-rotate(-12deg) brightness(1.12) contrast(1.05)}
+.swamp-win.is-shiny .swamp-bar{background:linear-gradient(90deg,#7a5a00,#f5c518,#7a5a00);text-shadow:0 1px 0 #5a4300}
+.swamp-win.is-shiny .swamp-pic::after,.swamp-sticker.is-shiny::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 45%,transparent 60%);background-size:250% 100%;
+  animation:swampShine 1.6s linear infinite}
+.swamp-win.is-credits{width:min(360px,calc(100vw - 16px))}
+.swamp-credits{position:relative;height:180px;overflow:hidden;background:#000;color:#f5c518;text-align:center;
+  border:2px solid;border-color:#404040 #fff #fff #404040}
+.swamp-roll{position:absolute;left:0;right:0;top:100%;font:13px/1.6 Tahoma,sans-serif;animation:swampRoll 16s linear forwards}
+.swamp-roll b{display:block;margin-top:12px;color:#fff;font-size:15px}
 .swamp-sticker{position:fixed;z-index:44;width:104px;height:104px;margin:0;padding:0;border:0;background:none;cursor:pointer;
   --tilt:0deg;transform:translateX(var(--peek)) rotate(var(--tilt));filter:drop-shadow(0 4px 7px rgba(0,0,0,.4));
   transition:transform .15s ease;animation:swampSlap .4s cubic-bezier(.2,1.5,.4,1)}
@@ -124,17 +204,41 @@
 .swamp-sticker.is-right{right:0;--peek:26%}
 .swamp-sticker img{display:block;width:100%;height:100%;box-sizing:border-box;object-fit:cover;object-position:50% 30%;
   background:#fff;border:6px solid #fff;border-radius:22px;-webkit-user-drag:none}
-.swamp-sticker.is-round img{border-radius:50%}
+.swamp-sticker.is-shiny::after{border-radius:22px}
+.swamp-sticker.is-round img,.swamp-sticker.is-round::after{border-radius:50%}
 .swamp-sticker:hover{--peek:0%}
 .swamp-sticker.is-peeling{pointer-events:none;animation:swampPeel .3s ease-in forwards}
-html.call-open .swamp-sticker{display:none}
-@media (max-width:600px){.swamp-sticker{width:76px;height:76px}}
+.swamp-walker{position:fixed;left:0;bottom:-6px;z-index:43;height:130px;pointer-events:none;
+  transform:translateX(var(--from));animation:swampWalk linear forwards}
+.swamp-walker img{display:block;height:100%;width:auto;transform-origin:50% 100%;animation:swampBob .42s ease-in-out infinite alternate}
+.swamp-walker.is-leftward img{scale:-1 1}
+.swamp-peek{position:fixed;bottom:0;z-index:43;height:240px;pointer-events:none;transform:translateY(100%);
+  transition:transform .7s cubic-bezier(.2,1.3,.4,1)}
+.swamp-peek.is-up{transform:translateY(52%)}
+.swamp-peek.is-ducking{transform:translateY(100%);transition:transform .25s ease-in}
+.swamp-peek img{display:block;height:100%;width:auto}
+.swamp-rain{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
+.swamp-drop{position:absolute;top:-60px;display:block;animation-name:swampFall;animation-timing-function:linear;animation-fill-mode:both}
+.swamp-drop img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;border:2px solid #fff;box-sizing:border-box;
+  box-shadow:0 2px 6px rgba(0,0,0,.35)}
+html.swamp-infected .buddy-launch img,html.swamp-infected .buddy-pose,html.swamp-infected #buddyPanelImg{
+  filter:hue-rotate(75deg) saturate(1.7) brightness(1.03);transition:filter .6s}
+html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp-peek,html.call-open .swamp-rain{display:none}
+@media (max-width:600px){.swamp-sticker{width:76px;height:76px}.swamp-walker{height:96px}.swamp-peek{height:180px}}
 @keyframes swampIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 @keyframes swampShake{0%,100%{translate:0}20%{translate:-6px}40%{translate:6px}60%{translate:-4px}80%{translate:4px}}
 @keyframes swampSlap{from{transform:translateX(var(--peek)) rotate(var(--tilt)) scale(2.4);opacity:0}
   to{transform:translateX(var(--peek)) rotate(var(--tilt)) scale(1);opacity:1}}
 @keyframes swampPeel{to{transform:translateX(var(--peek)) rotate(calc(var(--tilt) + 30deg)) scale(.3);opacity:0}}
-@media (prefers-reduced-motion:reduce){.swamp-win,.swamp-win.is-shaky,.swamp-sticker,.swamp-sticker.is-peeling{animation:none}}`;
+@keyframes swampShine{from{background-position:150% 0}to{background-position:-100% 0}}
+@keyframes swampRoll{to{transform:translateY(calc(-100% - 180px))}}
+@keyframes swampWalk{from{transform:translateX(var(--from))}to{transform:translateX(var(--to))}}
+@keyframes swampBob{from{translate:0 0;rotate:-4deg}to{translate:0 -7px;rotate:4deg}}
+@keyframes swampFall{from{transform:translateY(0) rotate(0)}to{transform:translateY(calc(100vh + 120px)) rotate(var(--spin))}}
+@media (prefers-reduced-motion:reduce){.swamp-win,.swamp-win.is-shaky,.swamp-sticker,.swamp-sticker.is-peeling,
+  .swamp-win.is-shiny .swamp-pic::after,.swamp-sticker.is-shiny::after,.swamp-walker img{animation:none}
+  .swamp-peek,.swamp-peek.is-ducking,.swamp-win.is-hopping{transition:none}
+  .swamp-credits{height:auto;max-height:240px;overflow:auto}.swamp-roll{position:static;animation:none}}`;
     document.head.append(style);
   }
 
@@ -154,6 +258,7 @@ html.call-open .swamp-sticker{display:none}
       const dx = e.clientX - win.offsetLeft;
       const dy = e.clientY - win.offsetTop;
       bar.setPointerCapture(e.pointerId);
+      win.classList.remove("is-hopping");
       const move = (ev) => place(win, ev.clientX - dx, ev.clientY - dy);
       const stop = () => {
         bar.removeEventListener("pointermove", move);
@@ -171,51 +276,146 @@ html.call-open .swamp-sticker{display:none}
     open.delete(win);
   }
 
-  function pop({ x, y, stubborn = false, nope = "" } = {}) {
-    if (open.size >= MAX_OPEN) return;
+  // An empty window: title bar with an X, a body and a row of buttons. Null when too many are open already.
+  function makeWindow(extraClass = "") {
+    if (open.size >= MAX_OPEN) return null;
     injectStyles();
-    const [yes, no] = pick(BUTTONS);
     const win = document.createElement("div");
-    win.className = "swamp-win" + (reducedMotion() ? "" : " is-shaky");
+    win.className = ["swamp-win", reducedMotion() ? "" : "is-shaky", extraClass].filter(Boolean).join(" ");
     win.setAttribute("role", "alertdialog");
     win.setAttribute("aria-label", "Swamp week pop-up");
     win.innerHTML =
       '<div class="swamp-bar"><span></span><button type="button" class="swamp-x" aria-label="Close">&times;</button></div>' +
-      '<div class="swamp-body"><img alt="" draggable="false"><p><b aria-hidden="true">&#9888;</b><span></span></p></div>' +
-      '<div class="swamp-actions"><button type="button"></button><button type="button"></button></div>';
-    win.querySelector(".swamp-bar span").textContent = nope ? "Error" : pick(TITLES);
-    win.querySelector(".swamp-body span").textContent = nope || pick(LINES);
-    const [first, second] = win.querySelectorAll(".swamp-actions button");
-    first.textContent = yes;
-    second.textContent = no;
+      '<div class="swamp-body"></div><div class="swamp-actions"></div>';
+    draggable(win, win.querySelector(".swamp-bar"));
+    return win;
+  }
+  const setTitle = (win, text) => { win.querySelector(".swamp-bar span").textContent = text; };
+  function setButtons(win, labels) {
+    const row = win.querySelector(".swamp-actions");
+    row.innerHTML = labels.map(() => '<button type="button"></button>').join("");
+    row.querySelectorAll("button").forEach((b, i) => { b.textContent = labels[i]; b.dataset.swampButton = labels[i]; });
+  }
+  function show(win, x, y) {
+    document.body.append(win);
+    open.add(win);
+    place(win, x != null ? x : rand(0, window.innerWidth - win.offsetWidth), y != null ? y : rand(0, window.innerHeight - 360));
+  }
+
+  function picHtml(src) {
+    return `<span class="swamp-pic"><img alt="" draggable="false"${CUTOUTS.includes(src) ? ' class="is-cutout"' : ""}></span>`;
+  }
+
+  function pop({ x, y, stubborn = false, runaway = false, shiny = false, fried = !shiny && Math.random() < FRIED_CHANCE, nope = "" } = {}) {
+    const win = makeWindow([shiny ? "is-shiny" : "", fried ? "is-fried" : ""].filter(Boolean).join(" "));
+    if (!win) return;
+    const src = pick(POP_PICS);
+    win.querySelector(".swamp-body").innerHTML = `${picHtml(src)}<p><b aria-hidden="true">&#9888;</b><span class="swamp-text"></span></p>`;
+    setTitle(win, nope ? "Error" : shiny ? "LEGENDARY OGRE" : pick(TITLES));
+    win.querySelector(".swamp-text").textContent = nope || (shiny ? pick(SHINY_LINES) : pick(LINES));
+    setButtons(win, pick(BUTTONS));
 
     const img = win.querySelector("img");
     // The picture's height is only known once it has loaded: keep the window on screen then.
     img.addEventListener("load", () => place(win, win.offsetLeft, win.offsetTop));
-    img.addEventListener("error", () => img.remove());
-    img.src = pick(PICS);
+    img.addEventListener("error", () => img.parentElement.remove());
+    img.src = src;
 
     win.addEventListener("click", (e) => {
       if (!e.target.closest("button")) return;
       closeWin(win);
       if (stubborn && !over() && !switchedOff()) pop({ nope: pick(NOPE) }); // comes back once, somewhere else
     });
-    draggable(win, win.querySelector(".swamp-bar"));
-
-    document.body.append(win);
-    open.add(win);
-    place(win, x != null ? x : rand(0, window.innerWidth - win.offsetWidth), y != null ? y : rand(0, window.innerHeight - 360));
+    if (runaway) {
+      // Its buttons run away from the mouse twice, then give up.
+      let hops = 0;
+      win.querySelectorAll("button").forEach((b) => b.addEventListener("pointerenter", () => {
+        if (hops >= 2) return;
+        hops += 1;
+        setTitle(win, hops === 1 ? "Can't catch me" : "Okay, fine");
+        const from = [win.offsetLeft, win.offsetTop];
+        let to = from;
+        for (let i = 0; i < 6; i++) {
+          to = [rand(0, window.innerWidth - win.offsetWidth), rand(0, window.innerHeight - win.offsetHeight)];
+          if (Math.hypot(to[0] - from[0], to[1] - from[1]) > 220) break;
+        }
+        win.classList.add("is-hopping");
+        place(win, to[0], to[1]);
+      }));
+    }
+    show(win, x, y);
   }
 
   // Several windows, each a little below and to the right of the last.
-  function swarm() {
-    const n = 4 + Math.floor(Math.random() * 4);
+  function swarm(n = 4 + Math.floor(Math.random() * 4)) {
     const step = 30;
     const x = rand(0, window.innerWidth - WIDTH - n * step);
     const y = rand(0, window.innerHeight - 360 - n * step);
     for (let i = 0; i < n; i++) {
       setTimeout(() => { if (!over()) pop({ x: x + i * step, y: y + i * step }); }, i * 220);
     }
+  }
+
+  // "Installing Swamp Update 3 of 7": creeps to 99%, sits there, then fails. Retry once, fails again.
+  function popUpdate() {
+    const win = makeWindow("is-update");
+    if (!win) return;
+    const body = win.querySelector(".swamp-body");
+    body.innerHTML = `<p><b class="swamp-icon" aria-hidden="true">${ONION}</b><span class="swamp-text"></span></p>` +
+      '<div class="swamp-progress"><i></i></div><div class="swamp-pct">0%</div>';
+    setTitle(win, "Swamp Update");
+    const text = body.querySelector(".swamp-text");
+    const bar = body.querySelector(".swamp-progress i");
+    const pct = body.querySelector(".swamp-pct");
+    text.textContent = `Installing Swamp Update ${2 + Math.floor(Math.random() * 5)} of 7. Do not turn off your computer.`;
+    let done = 0;
+    let tries = 0;
+    const step = () => {
+      if (!win.isConnected) return;
+      done = Math.min(99, done + 2 + Math.floor(Math.random() * 8));
+      bar.style.width = done + "%";
+      pct.textContent = done + "%";
+      setTimeout(done < 99 ? step : fail, done < 99 ? rand(400, 900) : STALL_MS);
+    };
+    const fail = () => {
+      if (!win.isConnected) return;
+      win.classList.add("is-failed");
+      text.textContent = tries ? "Still too many onions. The swamp wins." : "Update failed: too many onions. Nothing on your computer was changed.";
+      setButtons(win, tries ? ["OK"] : ["Retry", "OK"]);
+    };
+    win.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.swampButton === "Retry") {
+        tries += 1;
+        done = 0;
+        win.classList.remove("is-failed");
+        text.textContent = "Retrying. Removing onions one by one.";
+        setButtons(win, []);
+        step();
+        return;
+      }
+      closeWin(win);
+    });
+    show(win);
+    step();
+  }
+
+  function popCredits() {
+    const win = makeWindow("is-credits");
+    if (!win) return;
+    setTitle(win, "SWAMP WEEK - THE END");
+    win.querySelector(".swamp-body").innerHTML = '<div class="swamp-credits"><div class="swamp-roll"></div></div>';
+    const roll = win.querySelector(".swamp-roll");
+    CREDITS.forEach(([tag, line]) => {
+      const el = document.createElement(tag || "div");
+      el.textContent = line;
+      roll.append(el);
+    });
+    setButtons(win, ["Bye, ogres"]);
+    win.addEventListener("click", (e) => { if (e.target.closest("button")) closeWin(win); });
+    show(win, 0, 0);
+    place(win, (window.innerWidth - win.offsetWidth) / 2, (window.innerHeight - win.offsetHeight) / 2);
   }
 
   /* ---------- stickers on the sides ---------- */
@@ -237,10 +437,12 @@ html.call-open .swamp-sticker{display:none}
     if (!free.length) return;
     const { side, slot } = pick(free);
     const pct = (SLOTS[side][slot] + rand(-0.04, 0.04)) * 100;
+    const fried = Math.random() < FRIED_CHANCE;
+    const shiny = !fried && Math.random() < SHINY_CHANCE;
 
     const el = document.createElement("button");
     el.type = "button";
-    el.className = `swamp-sticker is-${side}` + (Math.random() < 0.4 ? " is-round" : "");
+    el.className = [`swamp-sticker is-${side}`, Math.random() < 0.4 ? "is-round" : "", fried ? "is-fried" : "", shiny ? "is-shiny" : ""].filter(Boolean).join(" ");
     el.style.setProperty("--tilt", `${rand(-20, 20).toFixed(1)}deg`);
     el.style.top = `clamp(72px, ${pct.toFixed(1)}vh, calc(100vh - ${BOTTOM_GAP[side]}px))`;
     el.title = "Click to peel it off";
@@ -249,11 +451,147 @@ html.call-open .swamp-sticker{display:none}
     const sticker = { el, side, slot };
     const img = el.querySelector("img");
     img.addEventListener("error", () => peel(sticker));
-    img.src = pick(PICS);
+    img.src = pick(PHOTOS);
     el.addEventListener("click", () => peel(sticker));
 
     document.body.append(el);
     stickers.push(sticker);
+  }
+
+  /* ---------- walker, peekaboo, onion rain, green Caro ---------- */
+
+  // An ogre walks along the bottom of the screen and off the other side. Never takes a click.
+  function walk(src = pick(CUTOUTS), dir = Math.random() < 0.5 ? 1 : -1) {
+    injectStyles();
+    const el = document.createElement("div");
+    el.className = "swamp-walker" + (dir < 0 ? " is-leftward" : "");
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = '<img alt="" draggable="false">';
+    const from = dir > 0 ? -200 : window.innerWidth + 20;
+    const to = dir > 0 ? window.innerWidth + 20 : -200;
+    const ms = Math.round((Math.abs(to - from) / WALK_PX_PER_SEC) * 1000);
+    el.style.setProperty("--from", from + "px");
+    el.style.setProperty("--to", to + "px");
+    el.style.animationDuration = ms + "ms";
+    const img = el.querySelector("img");
+    img.addEventListener("error", () => el.remove());
+    img.src = src;
+    document.body.append(el);
+    setTimeout(() => el.remove(), ms + 200);
+  }
+
+  // A face rises from the bottom edge and stares. The mouse coming near makes it duck, and it pops up once more
+  // somewhere else. Never takes a click; keeps clear of Caro's corner.
+  function peek(src = pick(CUTOUTS), again = true) {
+    injectStyles();
+    const el = document.createElement("div");
+    el.className = "swamp-peek";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = '<img alt="" draggable="false">';
+    const w = window.innerWidth;
+    el.style.left = Math.round(rand(w * 0.08, Math.max(w * 0.08, w - 380))) + "px";
+    const img = el.querySelector("img");
+    img.addEventListener("error", () => el.remove());
+    img.src = src;
+    let gone = false;
+    const duck = (startled) => {
+      if (gone) return;
+      gone = true;
+      document.removeEventListener("pointermove", near);
+      el.classList.remove("is-up");
+      el.classList.add("is-ducking");
+      setTimeout(() => el.remove(), 400);
+      if (startled && again && !over() && !switchedOff() && !finished) setTimeout(() => peek(src, false), rand(3 * SEC, 6 * SEC));
+    };
+    const near = (e) => {
+      const r = el.getBoundingClientRect();
+      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      if (Math.hypot(dx, dy) < PEEK_NEAR_PX) duck(true);
+    };
+    document.body.append(el);
+    document.addEventListener("pointermove", near);
+    setTimeout(() => { if (!gone) el.classList.add("is-up"); }, 30);
+    setTimeout(() => duck(false), PEEK_MS);
+  }
+
+  // A short shower of onions and ogre heads. Never takes a click.
+  function rain(n = 36) {
+    if (reducedMotion()) return;
+    injectStyles();
+    const box = document.createElement("div");
+    box.className = "swamp-rain";
+    box.setAttribute("aria-hidden", "true");
+    let html = "";
+    for (let i = 0; i < n; i++) {
+      const face = Math.random() < 0.3;
+      const size = Math.round(face ? rand(30, 46) : rand(22, 40));
+      const fried = face && Math.random() < FRIED_CHANCE;
+      html += `<span class="swamp-drop${fried ? " is-fried" : ""}" style="left:${rand(0, 97).toFixed(1)}%;width:${size}px;height:${size}px;` +
+        `animation-delay:${rand(0, 2.2).toFixed(2)}s;animation-duration:${rand(2.4, 4).toFixed(2)}s;--spin:${Math.round(rand(-540, 540))}deg">` +
+        (face ? `<img alt="" src="${pick(PHOTOS)}">` : ONION) + "</span>";
+    }
+    box.innerHTML = html;
+    document.body.append(box);
+    setTimeout(() => box.remove(), RAIN_MS);
+  }
+
+  // Caro turns green for a few minutes and says something about it. False when she already is.
+  // She speaks as a passing remark ("line" in buddy.js: short, skipped when she is busy or you're on a call), at most
+  // twice per page and each remark once a day, so it never crowds out her real tips and notes.
+  function infectCaro() {
+    if (root.classList.contains("swamp-infected")) return false;
+    injectStyles();
+    root.classList.add("swamp-infected");
+    clearTimeout(caroTimer);
+    caroTimer = setTimeout(() => root.classList.remove("swamp-infected"), CARO_GREEN_MS);
+    const buddy = window.dmeBuddy;
+    if (caroSpoke < 2 && buddy && typeof buddy.say === "function") {
+      caroSpoke += 1;
+      const i = Math.floor(Math.random() * CARO_LINES.length);
+      try {
+        buddy.say({ key: `swamp-caro-${i}`, kind: "line", pose: pick(["thinking", "sleepy", "wink"]), title: "Caro feels a bit green", text: CARO_LINES[i] });
+      } catch { /* she can stay quiet */ }
+    }
+    return true;
+  }
+
+  /* ---------- finale ---------- */
+
+  function cairoNow() {
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+        .formatToParts(new Date(Date.now()));
+      const get = (t) => (parts.find((p) => p.type === t) || {}).value || "";
+      return { day: `${get("year")}-${get("month")}-${get("day")}`, minutes: Number(get("hour")) * 60 + Number(get("minute")) };
+    } catch {
+      return { day: "", minutes: 0 };
+    }
+  }
+  const finaleDue = () => { const now = cairoNow(); return now.day === FINALE_DAY && now.minutes >= FINALE_FROM; };
+
+  // One last swarm, a parade and onion rain, then the credits and a goodbye from Caro. For real (not a ?swamp=finale
+  // preview) it is remembered on this computer and everything stops.
+  function finale(preview = false) {
+    if (!preview) {
+      finished = true;
+      try { localStorage.setItem(FINALE_KEY, "done"); } catch { /* shown again after a reload, at worst */ }
+      [popTimer, stickerTimer, ambientTimer, finaleTimer].forEach(clearTimeout);
+    }
+    rain(48);
+    if (!reducedMotion()) { walk(CUTOUTS[0], 1); walk(CUTOUTS[1], -1); }
+    swarm(7);
+    setTimeout(() => {
+      [...open].forEach(closeWin);
+      stickers.slice().forEach(peel);
+      popCredits();
+      const buddy = window.dmeBuddy;
+      if (buddy && typeof buddy.say === "function") {
+        try {
+          buddy.say({ key: "swamp-finale", kind: "event", pose: "party", title: "Swamp week is over", text: "The ogres have gone home. Happy holidays, and thanks for being good sports!", confetti: true });
+        } catch { /* the credits say it too */ }
+      }
+    }, CREDITS_AFTER);
   }
 
   /* ---------- timing ---------- */
@@ -264,13 +602,18 @@ html.call-open .swamp-sticker{display:none}
   }
 
   function popTick() {
-    if (over()) return;
+    if (over() || finished) return;
     if (busy()) {
       popTimer = setTimeout(popTick, RETRY);
       return;
     }
-    if (Math.random() < SWARM_CHANCE) swarm();
-    else pop({ stubborn: Math.random() < STUBBORN_CHANCE });
+    const r = Math.random();
+    if (r < SWARM_CHANCE) swarm();
+    else if (r < SWARM_CHANCE + UPDATE_CHANCE) popUpdate();
+    else {
+      const stubborn = Math.random() < STUBBORN_CHANCE;
+      pop({ stubborn, runaway: !stubborn && Math.random() < RUNAWAY_CHANCE, shiny: Math.random() < SHINY_CHANCE });
+    }
     schedulePop(GAP);
   }
 
@@ -280,7 +623,7 @@ html.call-open .swamp-sticker{display:none}
   }
 
   function stickerTick() {
-    if (over()) return;
+    if (over() || finished) return;
     if (away()) {
       stickerTimer = setTimeout(stickerTick, RETRY);
       return;
@@ -289,10 +632,50 @@ html.call-open .swamp-sticker{display:none}
     scheduleSticker(STICKER_GAP);
   }
 
+  function scheduleAmbient(range) {
+    clearTimeout(ambientTimer);
+    ambientTimer = setTimeout(ambientTick, rand(range[0], range[1]));
+  }
+
+  function ambientTick() {
+    if (over() || finished) return;
+    if (away()) {
+      ambientTimer = setTimeout(ambientTick, RETRY);
+      return;
+    }
+    const r = Math.random();
+    const moving = !reducedMotion();
+    if (r < 0.35 && moving) walk();
+    else if (r < 0.65) peek();
+    else if (r < 0.85 && moving) rain();
+    else if (!infectCaro()) peek();
+    scheduleAmbient(AMBIENT_GAP);
+  }
+
+  function finaleTick() {
+    if (over() || finished) return;
+    if (finaleDue() && !away()) {
+      finale(false);
+      return;
+    }
+    finaleTimer = setTimeout(finaleTick, FINALE_CHECK);
+  }
+
+  function startAll() {
+    if (finished) return;
+    schedulePop(FIRST);
+    scheduleSticker(STICKER_FIRST);
+    scheduleAmbient(AMBIENT_FIRST);
+    clearTimeout(finaleTimer);
+    finaleTimer = setTimeout(finaleTick, FINALE_CHECK);
+  }
+
   function clearAll() {
     [...open].forEach(closeWin);
     stickers.forEach((s) => s.el.remove());
     stickers = [];
+    document.querySelectorAll(".swamp-walker, .swamp-peek, .swamp-rain").forEach((el) => el.remove());
+    root.classList.remove("swamp-infected");
   }
 
   document.addEventListener("keydown", (e) => {
@@ -308,12 +691,8 @@ html.call-open .swamp-sticker{display:none}
     if (!e.target.matches || !e.target.matches("[data-swamp-toggle]")) return;
     const on = e.target.checked;
     try { if (on) localStorage.removeItem(OFF_KEY); else localStorage.setItem(OFF_KEY, "off"); } catch { /* not remembered */ }
-    if (on) {
-      schedulePop(FIRST);
-      scheduleSticker(STICKER_FIRST);
-    } else {
-      clearAll();
-    }
+    if (on) startAll();
+    else clearAll();
     if (typeof showToast === "function") showToast(on ? "Swamp memes are back on" : "Swamp memes are off");
   });
 
@@ -322,17 +701,26 @@ html.call-open .swamp-sticker{display:none}
     enabled: () => !switchedOff(),
   };
 
-  // For trying it out: ?swamp=1, ?swamp=swarm, ?swamp=stubborn, ?swamp=sticker or ?swamp=stickers.
+  // For trying it out: ?swamp=<what>, see the top of this file.
   const ask = new URLSearchParams(window.location.search).get("swamp");
   if (ask) {
-    setTimeout(() => {
-      if (ask === "swarm") swarm();
-      else if (ask === "sticker") stick();
-      else if (ask === "stickers") for (let i = 0; i < MAX_STICKERS; i++) stick();
-      else pop({ stubborn: ask === "stubborn" });
-    }, 1500);
+    const previews = {
+      swarm: () => swarm(),
+      stubborn: () => pop({ stubborn: true }),
+      runaway: () => pop({ runaway: true }),
+      shiny: () => pop({ shiny: true }),
+      fried: () => pop({ fried: true }),
+      update: () => popUpdate(),
+      sticker: () => stick(),
+      stickers: () => { for (let i = 0; i < MAX_STICKERS; i++) stick(); },
+      walker: () => walk(),
+      peek: () => peek(),
+      rain: () => rain(),
+      caro: () => infectCaro(),
+      finale: () => finale(true),
+    };
+    setTimeout(previews[ask] || (() => pop()), 1500);
   }
 
-  schedulePop(FIRST);
-  scheduleSticker(STICKER_FIRST);
+  startAll();
 })();
