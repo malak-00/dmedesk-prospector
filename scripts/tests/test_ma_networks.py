@@ -25,7 +25,7 @@ tempfile.tempdir = str(TEST_TMP)
 
 from nppes_ingest import ma_networks  # noqa: E402
 from nppes_ingest.ma_networks import (  # noqa: E402
-    Listing, Progress, RefusedError, ServerFaultError, Summary, UhcDirectory, http_fetch, iter_json_array, read_fhir_files, read_files, read_uhc, stage,
+    Listing, Progress, RefusedError, ServerFaultError, Summary, UhcDirectory, http_fetch, iter_json_array, read_fhir_api, read_fhir_files, read_files, read_uhc, stage,
 )
 
 NPIS = ["1598747552", "1831477868", "1881462752"]
@@ -148,6 +148,47 @@ class FhirTests(unittest.TestCase):
         named = [self.link("a", "n1", places=["p1"]), self.link("b", "n1", places=["unknown"])]
         self.assertEqual(self.read(named, {NPIS[0]: "MD", NPIS[1]: "MD"}).kept, {NPIS[1]: Listing(2027, 2)})
         self.assertEqual(self.read(named, {NPIS[0]: "VA"}).kept, {NPIS[0]: Listing(2027, 2)})
+
+    def test_when_plans_name_their_state_only_plans_sold_in_ours_count(self):
+        for plan, name in zip(self.plans, ("CORE 1 MD (HMO)", "CORE 2 VA (PPO)", "OLD 3 MD (HMO)", "X")):
+            plan["name"] = name
+        ours = {NPIS[0]: "MD", NPIS[1]: "TX", NPIS[2]: "VA"}
+        self.assertEqual(self.read([self.link(o, "n1") for o in "abc"], ours).kept, {NPIS[0]: Listing(2027, 1), NPIS[2]: Listing(2027, 1)})
+
+    def service(self, links, *, total=None, elsewhere=False):
+        """Two listings a page; supplier records are not included, so they have to be asked for."""
+        self.urls = []
+
+        def fetch(url):
+            self.urls.append(url)
+            path = url.split("/fhir", 1)[1]
+            rows, nxt = [], None
+            if "_summary=count" in path:
+                return {"resourceType": "Bundle", "total": len(links) if total is None else total}
+            if path.startswith("/InsurancePlan"):
+                rows = self.plans
+            elif path.startswith(("/OrganizationAffiliation", "?page=")):
+                at = int(path[6:]) if path.startswith("?page=") else 0
+                rows = links[at:at + 2]
+                nxt = f"https://{'evil' if elsewhere else 'x'}/fhir?page={at + 2}" if at + 2 < len(links) else None
+            else:
+                ids = path.split("_id=")[1].split("&")[0].split(",")
+                rows = [r for r in self.orgs + self.places if r["id"] in ids]
+            return {"resourceType": "Bundle", "entry": [{"resource": r} for r in rows], "link": [{"relation": "next", "url": nxt}] if nxt else []}
+        return fetch
+
+    def test_a_public_service_gives_the_same_answer_as_the_files(self):
+        links = [self.link("a", "n1", places=["p1"]), self.link("b", "n1"), self.link("c", "n2"), self.link("gone", "n1")]
+        ours = {NPIS[0]: "VA", NPIS[1]: "MD", NPIS[2]: "MD"}
+        ask = lambda **k: read_fhir_api("https://x/fhir/", FakeClient(ours), "Plan", lambda _m: None, fetch=self.service(links, **k))  # noqa: E731
+        got = ask()
+        self.assertEqual(got.kept, self.read(links, ours).kept)
+        self.assertEqual(set(got.kept), {NPIS[0], NPIS[1]})
+        self.assertEqual((got.notes["organizations_not_found"], got.notes["locations_not_found"]), (1, 0))
+        with self.assertRaisesRegex(RuntimeError, "4 of 5 listings"):
+            ask(total=5)
+        with self.assertRaisesRegex(RuntimeError, "another address"):
+            ask(elsewhere=True)
 
     def test_a_missing_or_wrong_file_is_refused(self):
         for name in ("plans", "orgs", "links"):
@@ -323,7 +364,7 @@ class CommandTests(unittest.TestCase):
 
     def test_refused_combinations(self):
         for argv in (["uhc"], ["uhc", "--apply"], ["uhc", "--limit", "5", "--apply"], ["uhc", "--limit", "0"], ["file", "--path", "x"],
-                     ["file", "--insurer", " ", "--path", "x"], ["fhir", "--insurer", "P", "--path", "x"], ["fhir", "--path", "x", "--terms-checked", "me"], ["apply-run"], ["abort-run", "--run", "r"]):
+                     ["file", "--insurer", " ", "--path", "x"], ["fhir", "--insurer", "P", "--path", "x"], ["fhir", "--path", "x", "--terms-checked", "me"], ["fhir-api", "--insurer", "P", "--base", "https://x"], ["fhir-api", "--insurer", "P", "--base", "http://x", "--terms-checked", "me"], ["apply-run"], ["abort-run", "--run", "r"]):
             client = FakeClient()
             self.assertEqual(self.run_main(argv, client), 2, argv)
             self.assertEqual((client.runs, client.rpcs), ([], []))

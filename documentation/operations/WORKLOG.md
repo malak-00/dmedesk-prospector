@@ -24,7 +24,7 @@ New admin-only routes: `GET /admin/users/leads`, `POST /admin/users/move-leads`,
 
 **Still to do.** Run `sql/056_win_reason.sql`. A look in the signed-in app. The first real move of a removed person's leads: start with the account that has only 2 to move.
 
-## 2026-12-22 — Medicare Advantage: Johns Hopkins and Community Health Plan of Washington loaded; UnitedHealthcare lookup running
+## 2026-12-22 — Medicare Advantage: Devoted Health, Johns Hopkins and Community Health Plan of Washington loaded; UnitedHealthcare lookup running
 
 **Author.** Caro (with Claude).
 
@@ -33,10 +33,11 @@ New admin-only routes: `GET /admin/users/leads`, `POST /admin/users/move-leads`,
 **Actions Completed.**
 
 - `scripts/nppes_ingest/ma_networks.py`, new source `fhir`: reads insurers that post FHIR bundles (plans, organizations, affiliations, locations). A supplier counts when an active listing puts it in a network of an active MA plan, at an address in its own state. Needs `--terms-checked`.
+- New source `fhir-api`: the same records from an insurer's public directory, equipment suppliers only (`332B...`), when it can list them by type. Checks that every listing it reports was received, and asks separately for supplier records left out of a page. When every plan names its state, as Devoted's do, only plans sold in the supplier's own state count.
 - UnitedHealthcare lookup: the states of plan counties are saved, so a restart doesn't ask for them again. A network record their server can't send (HTTP 500 on every page holding it) is skipped and counted; the run still stops if the whole service is down or refuses.
-- Downloaded with Caro's OK: 16 Johns Hopkins files (24 MB, contracts H1225, H1339, H3890) and 5 from Community Health Plan of Washington (68 MB, H5826). Practitioner files were not needed. Caro read both insurers' terms on 2026-12-22.
+- Downloaded with Caro's OK: 16 Johns Hopkins files (24 MB, contracts H1225, H1339, H3890) and 5 from Community Health Plan of Washington (68 MB, H5826). Practitioner files were not needed. Caro read these insurers' terms and Devoted Health's on 2026-12-22.
 
-**Checks.** Ingest tests 128 OK (6 added). Dry run of both before loading. Not checked in a browser.
+**Checks.** Ingest tests 130 OK (8 added). Dry run of all three before loading. Not checked in a browser.
 
 **Database / System Result.** Loaded with Caro's OK, plan year 2027, staging emptied, Great Plains unchanged at 245:
 
@@ -44,8 +45,11 @@ New admin-only routes: `GET /admin/users/leads`, `POST /admin/users/move-leads`,
 |---|---|---|---|---|
 | Johns Hopkins | `c2f1a68b-dfa4-4861-a617-058d9a64f821` | 121 | 55 | MD 56, PA 13, VA 9, CA 8 |
 | Community Health Plan of Washington | `a1f17385-fd2e-4937-9d09-1304dd352cfd` | 409 | 122 | WA 330, OR 22, CA 14, ID 7 |
+| Devoted Health (`https://fhir.devoted.com/fhir`) | `689769c5-dfde-4632-81f6-808d273fd6b3` | 2,154 | 1,270 (and 726 `335E...`) | TX 226, PA 154, MO 105, IL 101, FL 97 |
 
-Production searches with the filter: WA 320, MD 56, CA 21, FL 9 (0.8 to 2.5 s; one Florida search took 45 s and did not repeat). No Worker or frontend change, nothing to deploy.
+Now 2,929 listings for 2,826 different suppliers. Devoted lists 3,033 equipment suppliers, 2,452 of them in the app; 38 it names have no record in its directory.
+
+Production searches with the filter after all three: TX 228, PA 165, FL 101, NE 115, WA 324, CA 21 (0.6 to 1.5 s; the first TX search took 7.8 s, and an earlier FL search 45 s, not repeated). No Worker or frontend change, nothing to deploy.
 
 **Safety Status.** Only `ma_network_listings` and its run records were written. Leads are never changed. Loading an insurer replaces only that insurer's listings.
 

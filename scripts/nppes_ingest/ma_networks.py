@@ -3,10 +3,11 @@
     python -m nppes_ingest.ma_networks file --insurer "Great Plains Medicare Advantage" --path H7511_MAPROVIDERS.json --dry-run
     python -m nppes_ingest.ma_networks file --insurer "..." --path a.json b.json --apply
     python -m nppes_ingest.ma_networks fhir --insurer "..." --path H1/*.json H2/*.json --terms-checked "<who, when>" --dry-run
+    python -m nppes_ingest.ma_networks fhir-api --insurer "Devoted Health" --base https://fhir.devoted.com/fhir --terms-checked "..." --dry-run
     python -m nppes_ingest.ma_networks uhc --limit 200
     python -m nppes_ingest.ma_networks uhc --terms-checked "<who, when>" --apply
 
-One insurer per run. Three sources:
+One insurer per run. Four sources:
 
   file  the provider files plans publish for Medicare Plan Finder (a JSON array,
         one object per provider), already downloaded. Give every file of the
@@ -14,6 +15,8 @@ One insurer per run. Three sources:
   fhir  the same, for insurers that post FHIR bundles instead (InsurancePlan,
         Organization, OrganizationAffiliation, Location). Again every contract of
         the insurer in one run. The practitioner files are not needed.
+  fhir-api  the same records from an insurer's public service, when it can list
+        them by supplier type (332B... only).
   uhc   UnitedHealthcare's public directory service. It can't list equipment
         suppliers, so ours are looked up by NPI. Slow (hours); progress is kept
         in the output folder and the same command carries on where it stopped.
@@ -52,6 +55,11 @@ RUN_TYPE = "ma-networks"
 STAGE_BATCH = 500
 NPI_CHUNK = 150
 PAGE = 1000
+
+EQUIPMENT_CODES = ("332B00000X", "332BC3200X", "332BD1200X", "332BN1400X", "332BP3500X", "332BX2000X")
+API_PAGE = 1000
+API_IDS = 50
+STATE_BEFORE_TYPE = re.compile(r"\b([A-Z]{2}) \((?:HMO|PPO|PFFS|MSA)")  # "DEVOTED CORE 050 FL (HMO)"
 
 UHC_INSURER = "UnitedHealthcare"
 UHC_BASE = "https://flex.optum.com/fhirpublic/R4"
@@ -200,22 +208,69 @@ def read_fhir_files(paths: Iterable[Path], client: Any, insurer: str, log: Calla
         for entry in bundle.get("entry") or []:
             held.setdefault(entry["resource"]["resourceType"], []).append(entry["resource"])
         log(f"Read {path.parent.name}/{path.name}")
+    return _from_fhir(held, client, insurer, {"files": [f"{p.parent.name}/{p.name}" for p in paths]})
+
+
+def _ref(value: dict[str, Any] | None) -> str:
+    return str((value or {}).get("reference") or "").rsplit("/", 1)[-1]
+
+
+def read_fhir_api(base: str, client: Any, insurer: str, log: Callable[[str], None] = print, *, fetch: Callable[[str], Any] | None = None) -> Summary:
+    """The records `read_fhir_files` needs, for equipment suppliers only, from the insurer's public service."""
+    fetch, base = fetch or http_fetch, base.rstrip("/")
+    held: dict[str, dict[str, dict[str, Any]]] = {}
+
+    def take(path: str) -> None:
+        url: str | None = f"{base}/{path}"
+        while url:
+            if not url.startswith(base):
+                raise RuntimeError("The directory pointed to another address for its next page")
+            bundle = fetch(url)
+            if bundle.get("resourceType") != "Bundle":
+                raise RuntimeError("Unexpected answer from the directory")
+            for entry in bundle.get("entry") or []:
+                held.setdefault(entry["resource"]["resourceType"], {})[entry["resource"]["id"]] = entry["resource"]
+            url = next((link["url"] for link in bundle.get("link") or [] if link.get("relation") == "next"), None)
+            if len(held.get("OrganizationAffiliation", {})):
+                log(f"{len(held['OrganizationAffiliation']):,} listings read")
+
+    wanted = f"OrganizationAffiliation?specialty={','.join(EQUIPMENT_CODES)}"
+    total = int(fetch(f"{base}/{wanted}&_summary=count")["total"])
+    take("InsurancePlan?_count=200")
+    take(f"{wanted}&_count={API_PAGE}&_include=OrganizationAffiliation:participating-organization&_include=OrganizationAffiliation:location")
+    links = held.get("OrganizationAffiliation", {})
+    if len(links) != total:
+        raise RuntimeError(f"The directory sent {len(links):,} of {total:,} listings; run it again")
+    # Included records can be left out of a page, so the missing ones are asked for by id.
+    missing = {}
+    for kind, refs in (("Organization", {_ref(x.get("participatingOrganization") or x.get("organization")) for x in links.values()}),
+                       ("Location", {_ref(p) for x in links.values() for p in x.get("location") or []})):
+        ask = sorted(refs - held.get(kind, {}).keys() - {""})
+        for start in range(0, len(ask), API_IDS):
+            take(f"{kind}?_id={','.join(ask[start:start + API_IDS])}&_count={API_IDS}")
+        missing[kind] = len(refs - held.get(kind, {}).keys() - {""})
+        log(f"{kind}: {len(refs):,} named, {len(ask):,} asked for separately, {missing[kind]:,} not in the directory")
+    return _from_fhir({kind: list(rows.values()) for kind, rows in held.items()}, client, insurer,
+                      {"source_url": base, "organizations_not_found": missing["Organization"], "locations_not_found": missing["Location"]})
+
+
+def _from_fhir(held: dict[str, list[dict[str, Any]]], client: Any, insurer: str, notes: dict[str, Any]) -> Summary:
     for kind in ("InsurancePlan", "Organization", "OrganizationAffiliation"):
         if not held.get(kind):
             raise ValueError(f"No {kind} records in these files; one is missing")
 
-    def ref(value: dict[str, Any] | None) -> str:
-        return str((value or {}).get("reference") or "").rsplit("/", 1)[-1]
-
     networks: dict[str, set[tuple[int, str]]] = {}  # network -> {(year, plan)}
+    sold_in: dict[str, set[str]] = {}               # plan -> states in its name
     for plan in held["InsurancePlan"]:
         ids = [str(i["value"]) for i in plan.get("identifier") or [] if str(i.get("system")).endswith("/medicare/ma-plan-id") and i.get("value")]
         year = str((plan.get("period") or {}).get("start") or "")[:4]
         if ids and year.isdigit() and plan.get("status", "active") == "active":
             for network in plan.get("network") or []:
-                networks.setdefault(ref(network), set()).add((int(year), ids[0]))
+                networks.setdefault(_ref(network), set()).add((int(year), ids[0]))
+            sold_in.setdefault(ids[0], set()).update(s for s in STATE_BEFORE_TYPE.findall(plan.get("name") or "") if s in STATES)
     if not networks:
         raise ValueError("No Medicare Advantage plan with a network in these files")
+    by_plan_state = all(sold_in.values())  # every plan names its state: then only plans sold in the supplier's state count
     place = {x["id"]: _state((x.get("address") or {}).get("state")) for x in held.get("Location", [])}
     suppliers: dict[str, tuple[str, set[str]]] = {}  # organization -> (npi, states)
     for org in held["Organization"]:
@@ -226,17 +281,22 @@ def read_fhir_files(paths: Iterable[Path], client: Any, insurer: str, log: Calla
 
     plans: dict[str, dict[str, set[tuple[int, str]]]] = {}  # npi -> state -> {(year, plan)}
     for link in held["OrganizationAffiliation"]:
-        org = ref(link.get("participatingOrganization") or link.get("organization"))
+        org = _ref(link.get("participatingOrganization") or link.get("organization"))
         if link.get("active") is False or org not in suppliers:
             continue
         npi, states = suppliers[org]
-        found = set().union(*(networks.get(ref(n), set()) for n in link.get("network") or []))
+        found = set().union(*(networks.get(_ref(n), set()) for n in link.get("network") or []))
         if found:
             by_state = plans.setdefault(npi, {})
+            if by_plan_state:
+                for year, plan_id in found:
+                    for state in sold_in[plan_id]:
+                        by_state.setdefault(state, set()).add((year, plan_id))
+                continue
             # The places this listing names, or the organization's own addresses when it names none we can read.
-            for state in {place[ref(x)] for x in link.get("location") or [] if place.get(ref(x))} or states:
+            for state in {place[_ref(x)] for x in link.get("location") or [] if place.get(_ref(x))} or states:
                 by_state.setdefault(state, set()).update(found)
-    return _matched(client, insurer, plans, {"records": len(held["OrganizationAffiliation"]), "files": [f"{p.parent.name}/{p.name}" for p in paths]})
+    return _matched(client, insurer, plans, {"records": len(held["OrganizationAffiliation"]), "counted_by_plan_state": by_plan_state, **notes})
 
 
 # ---------------------------------------------------------------- UnitedHealthcare's directory
@@ -547,11 +607,12 @@ def _write_manifest(output_dir: Path, summary: Summary, status: str, run_id: str
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m nppes_ingest.ma_networks", description=__doc__.split("\n\n")[0])
-    parser.add_argument("source", choices=("file", "fhir", "uhc", "apply-run", "abort-run"))
-    parser.add_argument("--insurer", help="file / fhir: the insurer's name as reps will see it")
+    parser.add_argument("source", choices=("file", "fhir", "fhir-api", "uhc", "apply-run", "abort-run"))
+    parser.add_argument("--insurer", help="file / fhir / fhir-api: the insurer's name as reps will see it")
+    parser.add_argument("--base", help="fhir-api: the address of the insurer's public directory service (https)")
     parser.add_argument("--path", type=Path, nargs="+", help="file / fhir: every file of this insurer")
     parser.add_argument("--limit", type=int, help="uhc: a trial on this many suppliers; writes nothing to the database")
-    parser.add_argument("--terms-checked", help="uhc / fhir: who read the insurer's terms and when; kept on the run")
+    parser.add_argument("--terms-checked", help="uhc / fhir / fhir-api: who read the insurer's terms and when; kept on the run")
     parser.add_argument("--run", help="apply-run / abort-run: the run's UUID")
     parser.add_argument("--reason", help="abort-run: why")
     parser.add_argument("--apply", action="store_true", help="Make this insurer's listings match the run")
@@ -567,8 +628,10 @@ def main(argv: list[str] | None = None) -> int:
         problem = "--limit must be 1 or more"
     elif args.source in ("file", "fhir") and not (args.path and (args.insurer or "").strip()):
         problem = f"{args.source} needs --insurer and --path"
-    elif args.source == "fhir" and not (args.terms_checked or "").strip():
-        problem = "fhir needs --terms-checked: someone has to read the insurer's terms first"
+    elif args.source == "fhir-api" and not ((args.base or "").startswith("https://") and (args.insurer or "").strip()):
+        problem = "fhir-api needs --insurer and --base https://..."
+    elif args.source in ("fhir", "fhir-api") and not (args.terms_checked or "").strip():
+        problem = f"{args.source} needs --terms-checked: someone has to read the insurer's terms first"
     elif args.source == "uhc" and not args.limit and not (args.terms_checked or "").strip():
         problem = "a full lookup needs --terms-checked: read https://www.uhc.com/legal/interoperability-apis first"
     elif args.source in ("apply-run", "abort-run") and not args.run:
@@ -594,6 +657,8 @@ def main(argv: list[str] | None = None) -> int:
         progress = None
         if args.source in ("file", "fhir"):
             summary = (read_files if args.source == "file" else read_fhir_files)(args.path, client, args.insurer.strip(), log)
+        elif args.source == "fhir-api":
+            summary = read_fhir_api(args.base, client, args.insurer.strip(), log)
         else:
             progress = Progress(args.output_dir / ("ma-uhc-trial.progress.json" if args.limit else "ma-uhc.progress.json"))
             summary = read_uhc(client, UhcDirectory(), progress, limit=args.limit, log=log)
