@@ -17,6 +17,8 @@
 
 **Database / System Result.** No SQL and no data change. The Worker change is one number.
 
+**Deployed 2026-12-22, about 10:18 PM.** Pushed as `38d1288`. At 22:17 the live site was confirmed serving `swamp.js` v8 (encore from 10:15 PM) and `app.js` v106 with `APP_BUILD` 6. Then the Worker was deployed from the same clean copy (587 of 587 tests): version `caa02b12-8fa9-4d54-91a1-776cb8ab7b57`. Checked with empty sign-ins only: `/health` answers; a sign-in from a build-5 page gets the "press F5" answer; a build-6 page and a request with no Origin go on to the normal sign-in; search without sign-in is refused. Not checked in a browser.
+
 **Safety Status.** The encore is once per computer. A page that has not reloaded keeps whatever it had until the Worker asks for F5 at its next search or sign-in.
 
 ## 2026-12-22: Swamp week finale: the ogre team picture comes at the end of the credits
