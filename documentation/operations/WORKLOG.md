@@ -42,6 +42,8 @@
 
 **Database / System Result.** No SQL and no data change. The Worker change is one number.
 
+**Deployed 2026-12-22, about 10:05 PM.** Pushed as `aca7b3f`. At 22:04 the live site was confirmed serving `swamp.js` v6 (the 10 PM finale and the music window), `app.js` v105 with `APP_BUILD` 5, and `swamp/ogre-team.webp`. Then the Worker was deployed from a clean copy of that commit (587 of 587 tests there): version `e6a35908-3e1e-4185-87e6-252327d80787`. Checked with empty sign-ins only: `/health` answers; a sign-in from a build-4 page gets the "press F5" answer; a build-5 page and a request with no Origin go on to the normal sign-in; search without sign-in is refused. Not checked in a browser.
+
 **Safety Status.** Pages only get this after pressing F5, which the Worker asks for at the next search or sign-in. Pages that have not reloaded keep the old finale (23 December, 8 PM) until they do. The scheduled removal on 24 December still covers everything, including `docs/swamp/ogre-team.webp`.
 
 ## 2026-12-22: Follow-up email, spoken notes and power hour (DEPLOYED)
