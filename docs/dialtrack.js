@@ -59,6 +59,8 @@
     if (!link || !getSession()) return;
     const npi = npiFor(link);
     if (!npi) return;
+    // Outside call mode, ask how it went (callresult.js). Call mode has its own result buttons.
+    if (!link.closest("#callDrawer")) window.dmeCallResult?.tapped(npi, link.getAttribute("href").slice(4));
 
     const now = Date.now();
     if (now - (lastTap.get(npi) || 0) < SAME_TAP_MS) return;

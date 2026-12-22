@@ -25,7 +25,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Plus+Jakarta+Sans:wght@600..800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="icons/bd-icon-light.png" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/png" href="icons/bd-icon-dark.png" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="style.css?v=129">
+<link rel="stylesheet" href="style.css?v=130">
 <link rel="stylesheet" href="advent.css?v=40">
 </head>
 <body>
@@ -369,6 +369,7 @@
             <button type="button" class="refine-btn" aria-haspopup="true" aria-expanded="false">Team history<span class="refine-count" hidden></span></button>
             <div class="menu-panel refine-panel" hidden>
               <label class="menu-check" title="Nobody on the team has claimed, called, noted or tagged it"><input form="searchForm" type="checkbox" name="untouched"><span>Nobody has contacted</span></label>
+              <label class="menu-check" title="Leads that said no on a call come back after 90 days. Ones that asked not to be called, or aren't a fit, stay out. Switch this on to see them all."><input form="searchForm" type="checkbox" name="showSaidNo"><span>Include those who said no</span></label>
               <label class="refine-field"><span>Team tag</span><input form="searchForm" type="text" name="tag" maxlength="24" placeholder="Any tag"></label>
               <label class="refine-field"><span>Objection heard</span><select form="searchForm" name="objection">
                 <option value="">Any objection</option><option value="price">Price</option><option value="in-house">In-house</option><option value="happy with current">Happy with current</option>
@@ -864,23 +865,24 @@
   <script src="leadgroups.js?v=3"></script>
   <script src="remind.js?v=1"></script>
   <script src="lasttouch.js?v=1"></script>
-  <script src="searchfill.js?v=1"></script>
-  <script src="app.js?v=96"></script>
+  <script src="searchfill.js?v=2"></script>
+  <script src="app.js?v=97"></script>
   <script src="localtime.js?v=2"></script>
   <script src="shift.js?v=1"></script>
-  <script src="callmode.js?v=21"></script>
-  <script src="today.js?v=26"></script>
+  <script src="callmode.js?v=22"></script>
+  <script src="today.js?v=27"></script>
   <script src="calllogcsv.js?v=1"></script>
   <script src="admin.js?v=1"></script>
   <script src="insights.js?v=20"></script>
   <script src="superhome.js?v=8"></script>
-  <script src="dialtrack.js?v=2"></script>
+  <script src="dialtrack.js?v=3"></script>
   <script src="stale.js?v=7"></script>
   <script src="sheetlib.js?v=1"></script>
   <script src="related.js?v=4"></script>
   <script src="leadage.js?v=1"></script>
   <script src="whycall.js?v=15"></script>
-  <script src="leadnotes.js?v=4"></script>
+  <script src="leadnotes.js?v=5"></script>
+  <script src="callresult.js?v=1"></script>
   <script src="leadintel.js?v=3"></script>
   <script src="callbrief.js?v=11"></script>
   <script src="closereason.js?v=2"></script>

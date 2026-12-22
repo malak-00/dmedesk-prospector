@@ -42,6 +42,7 @@
       total.companies = total.companies.concat(next.companies);
       total.excludedAsClaimed = (total.excludedAsClaimed || 0) + (next.excludedAsClaimed || 0);
       total.excludedAsRevoked = (total.excludedAsRevoked || 0) + (next.excludedAsRevoked || 0);
+      total.excludedAsSaidNo = (total.excludedAsSaidNo || 0) + (next.excludedAsSaidNo || 0);
       total.rejectedVariants = (total.rejectedVariants || []).concat(next.rejectedVariants || []);
       total.variantSkips = next.variantSkips || total.variantSkips;
       total.exhaustedRegistry = next.exhaustedRegistry;

@@ -1811,7 +1811,7 @@ function buildSearchParams(formData) {
 // filters are dropped for them. Phone, ZIP and name-by-owner need the DME Desk
 // provider table (sql/021); without it a name still works the old way.
 const LOOKUP_IGNORED_PARAMS = ["nameContainsTerms", "excludeKeywords", "states", "taxonomyDescriptions", "lastUpdatedYears", "city", "minMedicareClaims",
-  "hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection", "showRevoked"];
+  "hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection", "showRevoked", "showSaidNo"];
 const ADVANCED_PARAMS = ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection"];
 
 function isNpiLookupValue(value) {
@@ -2147,7 +2147,7 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
           : "No more leads found for this search");
       }
     } else {
-      const page = { companies: data.companies, excludedAsClaimed: data.excludedAsClaimed || 0, excludedAsRevoked: data.excludedAsRevoked || 0 };
+      const page = { companies: data.companies, excludedAsClaimed: data.excludedAsClaimed || 0, excludedAsRevoked: data.excludedAsRevoked || 0, excludedAsSaidNo: data.excludedAsSaidNo || 0 };
       if (!data.companies.length && !ended) page.unfinished = true; // nothing yet, which is not "no matches"
       if (isMore) {
         // Appends a new page instead of overwriting -- earlier pages stay
@@ -2294,13 +2294,15 @@ function renderResults(excludedAsClaimed) {
   const shown = companies.filter(inResultsView).length;
   // One short count; why leads were left out is on hover.
   const revokedHidden = state.resultPages[state.currentPage]?.excludedAsRevoked || 0;
-  const hidden = (state.excludedAsClaimed || 0) + revokedHidden;
+  const saidNoHidden = state.resultPages[state.currentPage]?.excludedAsSaidNo || 0;
+  const hidden = (state.excludedAsClaimed || 0) + revokedHidden + saidNoHidden;
   const pages = state.resultPages.length;
   els.resultsCount.innerHTML = countHtml(shown, shown === 1 ? "lead" : "leads",
     [shown < companies.length ? `of ${companies.length}` : "", pages > 1 ? `page ${state.currentPage + 1} of ${pages}` : "", hidden > 0 ? `${hidden} hidden` : ""].filter(Boolean).join(" · "));
   els.resultsCount.title = [
     state.excludedAsClaimed > 0 ? `${state.excludedAsClaimed} already claimed or owned by a teammate` : "",
     revokedHidden > 0 ? `${revokedHidden} revoked by Medicare` : "",
+    saidNoHidden > 0 ? `${saidNoHidden} said no or aren't a fit` : "",
   ].filter(Boolean).join(", ");
   els.selectAll.checked = shown > 0 && state.selected.size === shown;
 
@@ -2481,7 +2483,7 @@ function leadRowHtml(company, index, sameName = false) {
       </td>
       <td class="specialty-cell">${specialtyPillHtml(company.taxonomy?.description)}</td>
       <td class="mono row-location">${rowLocationHtml(company.address?.city, company.address?.state, company.address?.line1, sameName)}</td>
-      <td class="row-phone">${rowPhoneHtml(primaryContact?.phone, company.phone)}</td>
+      <td class="row-phone">${rowPhoneHtml(primaryContact?.phone, company.phone)}${window.dmeHooks.lastCallLine?.(company) || ""}</td>
       <td><span class="chevron"></span></td>
     </tr>
   `;
@@ -2614,6 +2616,7 @@ function detailRowHtml(company, index) {
             <div class="lead-card-title">
               <div class="lead-card-name">${escapeHtml(rowName(company.name))}<button type="button" class="copy-inline" data-copy-text="${escapeHtml(company.name)}" data-copy-label="company name" title="Copy company name" aria-label="Copy company name">${SIGNAL_ICONS.copy}</button></div>
               <div class="lead-card-sub">${escapeHtml([company.taxonomy?.description, rowPlace(addr.city, addr.state)].filter(Boolean).join(" · "))}</div>
+              ${window.dmeHooks.lastCallLine?.(company) || ""}
               ${tagsHtml(prospectTags(company, index))}
             </div>
             ${cardActionsHtml({ phone: dms.map((dm) => (dm.phone || "").trim()).find(Boolean) || mainPhone, website: company.website, address: fullAddress, briefAttr: `data-brief-index="${index}"` })}
@@ -5569,6 +5572,7 @@ function renderFilterChips() {
   if (form.elements.establishedSupplier && form.elements.establishedSupplier.checked) chips.push({ key: "establishedSupplier", label: "Established supplier" });
   if (form.elements.untouched && form.elements.untouched.checked) chips.push({ key: "untouched", label: "Nobody has contacted" });
   if (form.elements.showRevoked && form.elements.showRevoked.checked) chips.push({ key: "showRevoked", label: "Including Medicare-revoked" });
+  if (form.elements.showSaidNo && form.elements.showSaidNo.checked) chips.push({ key: "showSaidNo", label: "Including those who said no" });
   if (form.elements.tag && String(form.elements.tag.value || "").trim()) chips.push({ key: "tag", label: `Tag: ${String(form.elements.tag.value).trim()}` });
   if (form.elements.objection && form.elements.objection.value) chips.push({ key: "objection", label: `Objection: ${form.elements.objection.value}` });
   const states = checked("states").map((cb) => cb.value);
@@ -5591,7 +5595,7 @@ function renderFilterChips() {
 function removeFilterChip(key) {
   const form = els.form;
   if (["npi", "city", "minMedicareClaims"].includes(key)) form.elements[key].value = "";
-  else if (["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked"].includes(key)) form.elements[key].checked = false;
+  else if (["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked", "showSaidNo"].includes(key)) form.elements[key].checked = false;
   else if (key === "tag" || key === "objection") form.elements[key].value = "";
   else if (key === "states") document.getElementById("stateClearBtn").click();
   else if (key === "taxonomy") document.getElementById("taxonomyClearBtn").click();
@@ -6162,7 +6166,7 @@ function savedSearchSummary(values) {
 // restoring only touches what a preset names -- so put them back to their
 // defaults first, or the new search would inherit whatever was set before.
 function resetAdvancedFields() {
-  ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].checked = false; });
+  ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked", "showSaidNo"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].checked = false; });
   ["tag", "objection"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].value = ""; });
   if (els.form.elements.sortBy) els.form.elements.sortBy.value = "";
 }

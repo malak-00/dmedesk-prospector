@@ -1,7 +1,7 @@
 // Suppliers on CMS's "Revoked Medicare Providers and Suppliers" list (sql/063), for the red flag on a lead and
 // for leaving them out of Prospect searches. Read-only and best-effort: until sql/063 has been run, or if the
 // lookup fails, nobody is flagged and nothing is hidden.
-const CHUNK = 200;
+const CHUNK = 400;
 const COLUMNS = "npi, revoked_on, bar_expires_on, reason, provider_type, state";
 
 // npi -> { revokedOn, barExpiresOn, reason, providerType, state }

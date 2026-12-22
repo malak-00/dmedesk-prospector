@@ -6,12 +6,12 @@ import { NO_SUCH_SPECIALTY } from '../src/lib/searchFilters.js';
 
 // A stand-in for the Supabase client: every table query answers "no rows", and
 // every rpc is recorded and answered by the handler for that function.
-function fakeDb(handlers) {
+function fakeDb(handlers, tables = {}) {
   const calls = [];
-  const query = () => {
+  const query = (table) => {
     const q = new Proxy(function () {}, {
       get(_, prop) {
-        if (prop === 'then') return (resolve) => resolve({ data: [], error: null });
+        if (prop === 'then') return (resolve) => resolve(tables[table] || { data: [], error: null });
         if (prop === 'maybeSingle') return () => Promise.resolve({ data: null, error: null });
         return () => q;
       },
@@ -20,7 +20,7 @@ function fakeDb(handlers) {
   };
   return {
     calls,
-    from: () => query(),
+    from: (table) => query(table),
     rpc: async (name, args) => {
       calls.push({ name, args });
       const handler = handlers[name];
@@ -170,8 +170,23 @@ test('the first look at a search reads a small page, not 200 rows to show 20 lea
   assert.deepEqual(limits, [80], 'one query of 4x what is shown');
 });
 
+test('a lead that said no on a call is left out and counted, unless it is asked for or looked up', async () => {
+  const notes = { data: [{ npi: '1000000002', body: 'Not interested', user_id: 'user-2', created_at: new Date(Date.now() - 86_400_000).toISOString() }], error: null };
+  const db = (comments = notes) => fakeDb({ search_providers_v2: async () => ({ data: dbOrder, error: null }) }, { lead_comments: comments });
+  const base = { states: ['FL'], taxonomyDescriptions: ['DME'], taxonomyCodes: ['332B00000X'], limit: 50, source: 'dmedesk' };
+  const ask = (over, comments) => searchCompanies(dmedesk, db(comments), { ...base, ...over }, { userId: 'user-1' });
+
+  const plain = await ask({});
+  assert.deepEqual([names(plain).includes('BRAVO'), plain.companies.length, plain.excludedAsSaidNo], [false, 2, 1]);
+  const shown = await ask({ showSaidNo: true });
+  assert.deepEqual([names(shown).includes('BRAVO'), shown.excludedAsSaidNo], [true, 0]);
+  assert.equal(shown.companies.find((c) => c.name === 'BRAVO').lastCall.result, 'Not interested');
+  assert.ok(names(await ask({ lookupText: 'bravo' })).includes('BRAVO'), 'a lookup finds it');
+  assert.equal((await ask({}, { data: null, error: { message: 'timeout', code: '57014' } })).companies.length, 3, 'the search still works when the notes cannot be read');
+});
+
 test('a search over more pairs than it can read at once still brings back the number asked for', async () => {
-  // 50 states x 2 specialties = 100 queries; only 30 are read per search. Taking one lead from each gave 30, not 50.
+  // 50 states x 2 specialties = 100 queries; only 26 are read per search (a request may make 50 in all). Taking one lead from each gave too few.
   const states = Array.from({ length: 50 }, (_, i) => `S${String(i).padStart(2, '0')}`);
   const codes = ['332B00000X', '335E00000X'];
   const db = fakeDb({
@@ -188,7 +203,7 @@ test('a search over more pairs than it can read at once still brings back the nu
       states, taxonomyDescriptions: ['DME', 'Prosthetics'], taxonomyCodes: codes, limit: 50, source: 'dmedesk', variantSkips, excludeNpis: seen,
     }, { userId: 'user-1', clientProvidedVariantSkips: click > 0 });
     assert.equal(result.companies.length, 50);
-    assert.equal(new Set(result.companies.map((c) => c.address.state)).size, 15, 'still a mix of every state that was read');
+    assert.equal(new Set(result.companies.map((c) => c.address.state)).size, 13, 'still a mix of every state that was read');
     result.companies.forEach((c) => seen.push(String(c.npi)));
     variantSkips = result.variantSkips;
   }

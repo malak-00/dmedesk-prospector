@@ -11,6 +11,7 @@
   const panel = document.getElementById("todayPanel");
   const badge = document.getElementById("todayTabBadge");
   const FIRST_CALLS_SHOWN = 6;
+  const AGAIN_A_DAY = 10; // Prospect leads to try again, in one go
   const FIRST_CALLS_A_DAY = 10; // of the leads never called, how many go into one day's calls
   const OUTCOME_CALLBACKS = [
     { days: 1, label: "Tomorrow" },
@@ -31,6 +32,7 @@
   // the browser holds only what this screen shows, however many leads they have.
 
   let view = null;
+  let again = { items: [], more: false }; // Prospect leads this rep called without luck, ready for another try
   let followUps = []; // follow-up dates the rep set on leads (sql/051) that have come due
   const STALE_KEY = "dmeStaleDays";
   const time = (iso) => Date.parse(iso) || 0;
@@ -84,6 +86,9 @@
     const good = (l) => (window.dmeTime && window.dmeTime.localInfo(l.state)?.good ? 0 : 1);
     return list.map((l, i) => ({ l, i })).sort((a, b) => good(a.l) - good(b.l) || a.i - b.i).map((x) => x.l);
   }
+  // The Prospect leads to try again: a good time to call there first, and off the list once they have been called today.
+  const calledSince = (x) => Date.parse(x.company.lastCall?.at) > Date.parse(x.at) + 1000;
+  const againNow = () => openFirst(again.items.filter((x) => !calledSince(x)).map((x) => ({ ...x, state: x.company.address?.state })));
   // "Try again now": earlier misses (voicemail, no answer) whose local time is a good time to call right now.
   const goodNow = (l) => Boolean(window.dmeTime && window.dmeTime.localInfo(l.state)?.good);
   const retryNow = (b) => b.retry.filter(goodNow);
@@ -179,6 +184,7 @@
     const b = buckets();
     const calling = todaysCalls(b);
     const retry = retryNow(b);
+    const tries = againNow();
     const dateLine = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
     const ins = insights(b);
@@ -191,6 +197,7 @@
       [b.nextTotal, b.nextTotal === 1 ? "needs a next step" : "need a next step", "next", true],
       [followUps.length, `follow-up${s(followUps.length)} due`, "followups"],
       [retry.length, "worth another try now", "retry"],
+      [tries.length, `prospect${s(tries.length)} to try again`, "again"],
       [b.staleTotal, "going cold", "cold"],
       [b.firstTotal, "waiting for a first call", "first"],
     ].filter(([n]) => n);
@@ -266,7 +273,7 @@
     if (retry.length) {
       const shown = retry.slice(0, FIRST_CALLS_SHOWN);
       const more = retry.length - shown.length;
-      html += section("retry", "Try again now", retry.length, shown.map((l) => `
+      html += section("retry", "Your leads to try again now", retry.length, shown.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
           <span class="today-when"><span class="muted-note">${escapeHtml(missedText(l))}</span></span>
@@ -281,11 +288,11 @@
         const phone = ((c.decisionMakers && c.decisionMakers[0] && c.decisionMakers[0].phone) || c.phone || "").trim();
         return `<div class="today-row">
           ${personHtml(c.name || f.npi, rowPlace(c.address?.city, c.address?.state), c.address?.state)}
-          <span class="today-when"><span class="muted-note">${escapeHtml(f.objection ? f.objection : "follow up")} \u00b7 due ${escapeHtml(rowDate(f.followUpAt))}</span></span>
+          <span class="today-when"><span>${escapeHtml(f.objection || "Follow up")}</span><small>due ${escapeHtml(rowDate(f.followUpAt))}</small></span>
           <div class="today-actions">
             ${phone ? phonePillHtml(phone, "Call") : ""}
-            <button type="button" class="btn btn-ghost btn-small" data-today="fu-start" data-npi="${escapeHtml(f.npi)}">Open in call mode</button>
-            <button type="button" class="link-btn" data-today="fu-done" data-npi="${escapeHtml(f.npi)}">Done</button>
+            <button type="button" class="btn btn-ghost btn-small" data-today="fu-start" data-npi="${escapeHtml(f.npi)}">Log result</button>
+            <button type="button" class="btn btn-ghost btn-small" data-today="fu-done" data-npi="${escapeHtml(f.npi)}">Done</button>
           </div>
         </div>`;
       }).join(""), { hint: "Days you set on leads, claimed or not. Mark one done to clear it.", tone: "is-attention" });
@@ -303,6 +310,25 @@
       { hint: "You claimed these and nobody has called them yet.", action: `<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="start-first">Call ${b.firstCalls.length > 1 ? `${Math.min(FIRST_CALLS_A_DAY, b.firstCalls.length)} now` : "now"}</button>` });
     }
 
+    if (tries.length) {
+      const shown = tries.slice(0, FIRST_CALLS_SHOWN);
+      const more = tries.length - shown.length;
+      const day = Math.min(AGAIN_A_DAY, tries.length);
+      html += section("again", "Prospects to try again", `${tries.length}${again.more ? "+" : ""}`, shown.map((x) => {
+        const c = x.company;
+        const phone = ((c.decisionMakers && c.decisionMakers[0] && c.decisionMakers[0].phone) || c.phone || "").trim();
+        return `<div class="today-row">
+          ${personHtml(c.name || x.npi, [c.decisionMakers?.[0]?.name, rowPlace(c.address?.city, c.address?.state)].filter(Boolean).join(" \u00b7 "), c.address?.state)}
+          <span class="today-when"><span>${escapeHtml(x.result)}${x.tries > 1 ? ` \u00d7${x.tries}` : ""}</span><small>${escapeHtml(window.dmeCallResult?.describe({ at: x.at, mine: true })?.text.replace(/^Called, /, "") || rowDate(x.at))}</small></span>
+          <div class="today-actions" data-npi="${escapeHtml(x.npi)}">
+            ${phone ? phonePillHtml(phone, "Call") : '<span class="muted-note">No number</span>'}
+            <button type="button" class="btn btn-ghost btn-small" data-today="again-log" data-npi="${escapeHtml(x.npi)}">Log result</button>
+          </div>
+        </div>`;
+      }).join("") + (more > 0 || again.more ? `<div class="today-more">${more > 0 ? `+ ${more} more` : "More"} after these.</div>` : ""),
+      { hint: "No luck 3 or more days ago, and nobody has called since.", action: `<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="start-again">Call ${day > 1 ? `${day} now` : "now"}</button>` });
+    }
+
     if (b.stale.length) {
       const shown = b.stale.slice(0, FIRST_CALLS_SHOWN);
       const more = b.staleTotal - shown.length;
@@ -315,7 +341,7 @@
       { hint: `Nothing for ${b.staleDays}+ days and nothing scheduled.`, tone: "is-cold", action: `<button type="button" class="link-btn today-card-link" data-today="stale-days" title="How many quiet days count as cold">Change</button>` });
     }
 
-    if (!b.review.length && !b.meetingsToday.length && !b.callbacks.length && !followUps.length && !b.next.length && !retry.length && !b.stale.length && !b.firstCalls.length) {
+    if (!b.review.length && !b.meetingsToday.length && !b.callbacks.length && !followUps.length && !b.next.length && !retry.length && !tries.length && !b.stale.length && !b.firstCalls.length) {
       html += `<div class="today-empty">
         <div class="empty-icon today-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${b.total ? '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' : '<path d="M6 3h12v18l-6-4.5L6 21Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'}</svg></div>
         <div class="today-empty-title">${b.total ? "You're all caught up" : "No claimed leads yet"}</div>
@@ -463,8 +489,10 @@
     try {
       const d = new Date();
       const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const [v, fu] = await Promise.all([apiGet("leads/today", todayQuery()), apiGet("leads/follow-ups", { today: day }).catch(() => ({ items: [] }))]);
+      const [v, fu, ag] = await Promise.all([apiGet("leads/today", todayQuery()), apiGet("leads/follow-ups", { today: day }).catch(() => ({ items: [] })),
+        apiGet("leads/try-again").catch((err) => { console.log("[today] " + err.message); return null; })]);
       view = v;
+      if (ag) again = { items: ag.items || [], more: Boolean(ag.more) };
       loadedAt = Date.now();
       followUps = (fu && fu.items) || [];
       loadFailed = false;
@@ -545,6 +573,8 @@
         .then(() => { followUps = followUps.filter((x) => x.npi !== npi); render(); })
         .catch((err) => showToast(err.message, true));
     }
+    else if (act === "again-log") window.dmeCallResult?.ask(prospect(btn.dataset.npi));
+    else if (act === "start-again") window.dmeCall.start(againNow().slice(0, AGAIN_A_DAY).map((x) => x.company), "prospect");
     else if (act === "start-retry") {
       const list = retryNow(buckets());
       if (list.length) window.dmeCall.start(list, "claimed");
@@ -733,6 +763,7 @@
     stopTimer();
     closeOutcome();
     view = null;
+    again = { items: [], more: false };
     if (badge) badge.hidden = true;
     if (panel) panel.innerHTML = "";
   };
@@ -742,6 +773,9 @@
   // How many of their own leads this rep has never called, and a way to start on them (the note before claiming more).
   const uncalled = async () => { if (!view) await refresh(); return view ? view.firstCalls.total : 0; };
   const callUncalled = () => window.dmeCall.start(firstFew(buckets()), "claimed");
-  window.dmeToday = { uncalled, callUncalled, callsADay: FIRST_CALLS_A_DAY, refresh, rerender: () => { if (state.view === "today") render(); } };
+  const prospect = (npi) => again.items.find((x) => x.npi === npi)?.company || null;
+  // A result was saved on one of them (callresult.js): it leaves the list.
+  const prospectCalled = (npi) => { if (state.view === "today" && view && prospect(npi)) render(); };
+  window.dmeToday = { prospect, prospectCalled, uncalled, callUncalled, callsADay: FIRST_CALLS_A_DAY, refresh, rerender: () => { if (state.view === "today") render(); } };
   if (getSession()) hooks.onSignedIn();
 })();

@@ -38,6 +38,7 @@ import * as relatedClaimsRepo from "./repos/relatedClaimsRepo.js";
 import * as sameAddressRepo from "./repos/sameAddressRepo.js";
 import * as ProductMix from "./services/productMix.js";
 import * as annotationsRepo from "./repos/annotationsRepo.js";
+import * as tryAgainRepo from "./repos/tryAgainRepo.js";
 import * as intelRepo from "./repos/intelRepo.js";
 import * as sameOwnerRepo from "./repos/sameOwnerRepo.js";
 import * as lastTouchRepo from "./repos/lastTouchRepo.js";
@@ -507,6 +508,9 @@ app.post("/leads/intel", async (c) => {
   const body = await c.req.json().catch(() => ({}));
   return c.json(ok(await intelRepo.saveIntel(supabaseFor(c), body.npi, body.fields, c.get("session"))));
 });
+
+// Prospect leads the signed-in rep called without luck a few days ago or more, for another try.
+app.get("/leads/try-again", async (c) => c.json(ok(await tryAgainRepo.listTryAgain(supabaseFor(c), c.get("session")))));
 
 // Follow-ups the signed-in rep set on leads that are due (sql/051). `today` is the rep's own day, YYYY-MM-DD.
 app.get("/leads/follow-ups", async (c) => c.json(ok(await followUpRepo.listFollowUps(supabaseFor(c), c.get("session"), c.req.query("today")))));

@@ -48,7 +48,11 @@ const FIRST_PAGE_FACTOR = 4;  // ...or this many times what the variant has to s
 // reads back as "done" instead of querying past the variant's real
 // total, which fakeNPI 500s on rather than returning an empty page.
 const EXHAUSTED_SKIP = -1;
-const MAX_NPPES_FETCHES_PER_REQUEST = 30;
+// 26, because the checks around them take about 20 more and a request may make 50 in all. Past that the last steps
+// fail without a word, and one of them is remembering which leads the rep was shown.
+const MAX_NPPES_FETCHES_PER_REQUEST = 26;
+const BROAD_SEARCH = 20;         // more pairs than this and each has only a lead or two to show...
+const BROAD_FIRST_PAGE_MIN = 30; // ...so fewer rows are read, which also keeps the checks on them few
 // fakeNPI runs on a Nano-tier Supabase project -- firing every variant's
 // fetch at once (unbounded Promise.all) reliably 500s several of them at
 // a time under that little compute. Capping how many are in flight
@@ -227,10 +231,10 @@ async function attachPriorContactSafe(supabase, companies) {
 
 // Team tags and the number of comments on each result (sql/049), so a rep sees "wheelchair only" before
 // opening the lead. Best-effort: if the tables are not installed the results are left as they are.
-async function attachAnnotationsSafe(supabase, companies) {
+async function attachAnnotationsSafe(supabase, companies, userId) {
   try {
     const npis = companies.flatMap((c) => [c.npi, ...((c.locations || []).map((l) => l.npi))]).filter(Boolean);
-    const found = await annotationsRepo.summaryAmong(supabase, npis);
+    const found = await annotationsRepo.summaryAmong(supabase, npis, userId);
     if (found.size === 0) return companies;
     return companies.map((company) => {
       const mine = [company.npi, ...((company.locations || []).map((l) => l.npi))].map((n) => found.get(String(n))).filter(Boolean);
@@ -239,7 +243,9 @@ async function attachAnnotationsSafe(supabase, companies) {
       const base = company.pickup || { answered: 0, total: 0 };
       const answered = base.answered + mine.reduce((sum, m) => sum + m.calls.answered, 0);
       const total = base.total + mine.reduce((sum, m) => sum + m.calls.total, 0);
+      const lastCall = mine.map((m) => m.called).filter(Boolean).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
       return Object.assign({}, company, {
+        ...(lastCall ? { lastCall } : {}),
         tags: [...new Set(mine.flatMap((m) => m.tags))],
         commentCount: mine.reduce((sum, m) => sum + m.comments, 0),
         pickup: total > 0 ? { answered, total } : company.pickup || null,
@@ -363,6 +369,12 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
   const hideRevoked = !criteria.showRevoked && !isLookup(criteria);
   const revocations = new Map();
   let excludedAsRevoked = 0;
+  // Leads that said no, asked not to be called or aren't a fit are passed over too, unless asked for: with their own
+  // filter, by looking for an objection or a tag, or by looking up one business.
+  const resting = criteria.showSaidNo || criteria.objection || criteria.tag || isLookup(criteria)
+    ? Promise.resolve(new Set())
+    : annotationsRepo.restingLeads(supabase).catch((err) => { console.log("[companyService] Leads that said no weren't left out: " + err.message); return new Set(); });
+  let excludedAsSaidNo = 0;
   const seenNpis = {};
   (criteria.excludeNpis || []).forEach((npi) => (seenNpis[String(npi)] = true));
   // Shown to this rep by any other search (sql/059 lead_shown), or another location
@@ -413,7 +425,7 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
     // (most of a 200-row page was read, checked for owners and thrown away to
     // show 20 leads). If claimed leads eat into it, later rounds read full pages.
     // The bookmark counts rows, so a page of any size continues cleanly.
-    const pageSize = firstRound ? Math.min(NPPES_PAGE_SIZE, Math.max(FIRST_PAGE_MIN, roundQuota * FIRST_PAGE_FACTOR)) : NPPES_PAGE_SIZE;
+    const pageSize = firstRound ? Math.min(NPPES_PAGE_SIZE, Math.max(remainingVariants > BROAD_SEARCH ? BROAD_FIRST_PAGE_MIN : FIRST_PAGE_MIN, roundQuota * FIRST_PAGE_FACTOR)) : NPPES_PAGE_SIZE;
     firstRound = false;
 
     // Every not-yet-exhausted variant this round is an independent NPPES
@@ -477,6 +489,8 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
     const ownedThisRound = await getOwnedGroupNpisAmongSafe(supabase, userId, unclaimedProviders);
     (await revocationsAmong(supabase, unclaimedProviders.map((p) => p.npi))).forEach((value, npi) => revocations.set(npi, value));
 
+    const saidNo = await resting;
+
     const pages = []; // the pages that came back with rows, and how far each has been looked at
     for (const pr of pageResults) {
       const variant = variants[pr.v];
@@ -526,6 +540,9 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
             excludedAsClaimed++;
           } else if (hideRevoked && revocations.has(String(provider.npi))) {
             excludedAsRevoked++;
+          } else if (saidNo.has(String(provider.npi))) {
+            excludedAsSaidNo++;
+            continue; // not marked as seen: it can come back when its rest is over
           } else {
             fresh.push(provider);
             if (mergeBranches) merger.add(fromNppesProvider(provider));
@@ -566,6 +583,7 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
     totalScanned,
     excludedAsClaimed,
     excludedAsRevoked,
+    excludedAsSaidNo,
     variantSkips,
     hitScanBudget,
     allVariantsExhausted: variantExhausted.every(Boolean),
@@ -631,7 +649,7 @@ export async function searchCompanies(config, supabase, criteria = {}, options =
 
   companies = await attachTaxonomyDescriptionsSafe(supabase, companies);
   companies = await attachPriorContactSafe(supabase, companies);
-  companies = await attachAnnotationsSafe(supabase, companies);
+  companies = await attachAnnotationsSafe(supabase, companies, options.userId);
   companies = await attachEnumerationSafe(supabase, companies);
   companies = await attachCallRecordsSafe(supabase, companies);
 
@@ -663,6 +681,7 @@ export async function searchCompanies(config, supabase, criteria = {}, options =
     scannedFromRegistry: totalScanned,
     excludedAsClaimed,
     excludedAsRevoked: fetchResult.excludedAsRevoked,
+    excludedAsSaidNo: fetchResult.excludedAsSaidNo,
     // Done only when every query has run out of rows. (Counting the leads shown
     // would call a search finished whenever a filter trimmed a page.)
     exhaustedRegistry: fetchResult.allVariantsExhausted && !fetchResult.hitScanBudget,

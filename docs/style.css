@@ -3515,6 +3515,28 @@ tbody.is-settling { pointer-events: none; }
 .reason-bar[data-kind="next"] { padding-right: 40px; }
 .reason-bar[data-kind="next"] .reason-title { flex-basis: 100%; }
 .reason-bar[data-kind="next"] .reason-x { position: absolute; top: 10px; right: 10px; }
+.reason-opt.is-main { color: var(--on-accent, #fff); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.reason-opt.is-more { color: var(--muted); }
+.call-bar { width: max-content; max-width: min(860px, calc(100vw - 32px)); }
+.call-bar .reason-title { flex: 1 0 calc(100% - 48px); }
+.call-bar .reason-x { order: 0; margin-left: auto; }
+.call-bar .reason-opt { padding: 7px 13px; font-size: 13px; }
+@media (max-width: 600px) {
+  .call-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: calc(100vw - 24px); max-width: none; bottom: 12px; }
+  .call-bar .reason-title, .call-bar .reason-opt.is-main { grid-column: 1 / -1; }
+  .call-bar .reason-opt { min-width: 0; padding: 7px 2px; font-size: 12.5px; white-space: nowrap; text-align: center; justify-content: center; }
+}
+@media (max-width: 350px) { .call-bar .reason-opt { font-size: 11.5px; padding: 8px 1px; letter-spacing: -.01em; } }
+@media (max-width: 340px) { body :is(#viewSearch, #viewClaimed) .fact { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+/* A long specialty must not stretch the search form on a phone. */
+.field-grid > *, .multiselect, .multiselect-toggle { min-width: 0; max-width: 100%; }
+/* One question at a time: it waits while another bar or call mode is open. */
+body:has(.reason-bar:not(.call-bar):not([hidden])) .call-bar, body:has(#callDrawer:not([hidden])) .call-bar { display: none; }
+.call-bar.is-busy { opacity: .6; pointer-events: none; }
+/* The last call on a lead, under its number. */
+.last-call { display: inline-block; margin-top: 4px; font-family: var(--font-body, inherit); font-size: 12.5px; font-weight: 450; line-height: 1.35; color: var(--muted); }
+.last-call.is-careful { color: var(--score-mid); font-weight: 550; }
+.row-phone .last-call-slot { display: block; }
 .reason-title small { display: block; font-size: 12px; font-weight: 450; color: var(--muted); }
 .reason-date { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .reason-date input { font: inherit; padding: 3px 8px; border: 1px solid var(--hairline); border-radius: 999px; color: var(--ink); background: var(--surface); }

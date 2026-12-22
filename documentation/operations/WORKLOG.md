@@ -1,5 +1,26 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22 — Call results in one tap, the last call shown on every lead, and a list to try again (NOT DEPLOYED)
+
+**Objective.** Over 60 days, 7,709 unclaimed businesses were called and 5,243 of them have no result saved. 795 times someone called a business another rep had called in the last 7 days. 1,167 unclaimed businesses that got a voicemail, no answer or hang-up were never tried again. The owner asked for three changes to fix this.
+
+**Actions Completed.**
+
+- **Results in one tap** (`docs/callresult.js`). Tapping a number in Prospect asks "How did it go?" in a small bar. The answer is saved as a team note, the same as call mode does. A wrong or dead number is flagged instead. "Interested" and "Call back" then ask for a day and offer to claim the lead. Changing an answer adds a new note ("Voicemail — instead of Not interested"); nothing is edited. Call mode has two more buttons for unclaimed leads: "Hung up" and "No ORT/CGM".
+- **The last call on each lead.** Under the number: result, when, and who. It stands out when a teammate called in the last 7 days, or the lead said no.
+- **Leads that said no leave Prospect.** "Not interested" comes back after 90 days. "Do not call" and "not a fit" (No ORT/CGM, not DME, closed) stay out. The newest result counts. They still show in a lookup, with a tag or objection filter, or with "Include those who said no" in the Team history menu. Rules: `worker/src/lib/callResult.js`. Old typed notes are read too.
+- **"Prospects to try again" on Today** (`GET /leads/try-again`). The rep's own voicemails, no answers and hang-ups from 3 to 120 days ago, tried fewer than 4 times, when nobody has called or claimed the lead since. The older list is now called "Your leads to try again now".
+- **Request limit.** Cloudflare allows 50 database requests per call. A search over 30 state and specialty pairs would have made 57 with the new reads. It now reads 26 pairs at a time, fewer rows each, and makes 45. No search in the last 21 days had more than 20 pairs.
+- **Also fixed.** A note that was saved but couldn't be read back looked like a failed save. Choosing a long specialty made the search page scroll sideways on phones. Names were squeezed in "Follow-ups due".
+
+**Checks.** Worker tests 552 pass (12 new). The new code was run on production data with every write refused: 334 leads would be left out of Prospect; the new list has leads for 4 of 9 active accounts (30, 26, 13 and 1). Screens were checked in a local preview with invented records, 320 to 1920 px, light and dark. Not checked in the signed-in app.
+
+**Database / System Result.** No SQL to run. No production data changed. The owner has run `sql/056_win_reason.sql` and the column is there.
+
+**Safety Status.** Not deployed. Notes stay append-only and claim rules are unchanged. If the list of leads that said no can't be read, the search still works and leaves nobody out.
+
+**Still to do.** Owner's OK to publish: Worker first, then the site. The "left for you" count in Prospect does not subtract leads that said no, so it can be slightly high.
+
 ## 2026-12-22 — Next steps for promising leads, calling claimed leads first, leads of people who leave
 
 **Objective.** Six improvements the owner asked for. One rule from the owner: when someone leaves, leads already at follow up, meeting or contract sent stay under the old rep's name.
@@ -22,7 +43,7 @@ New admin-only routes: `GET /admin/users/leads`, `POST /admin/users/move-leads`,
 
 **Safety Status.** Nothing is moved until an admin chooses it. Moves use the existing hand-back and reassign paths, so claim history is kept. No lead is deleted.
 
-**Still to do.** Run `sql/056_win_reason.sql`. A look in the signed-in app. The first real move of a removed person's leads: start with the account that has only 2 to move.
+**Still to do.** A look in the signed-in app. The first real move of a removed person's leads: start with the account that has only 2 to move.
 
 ## 2026-12-22 — Medicare Advantage: Devoted Health, Johns Hopkins and Community Health Plan of Washington loaded; UnitedHealthcare lookup running
 

@@ -6,7 +6,7 @@ import { classifyRole } from "../lib/roleClassifier.js";
 import { isTableMissing } from "../lib/annotations.js";
 
 const LIMIT = 100;
-const COLUMNS = "npi, name, phone, address_line1, address_city, address_state, address_postalcode, taxonomy_code, taxonomy_description, authorizedofficial_firstname, authorizedofficial_lastname, authorizedofficial_title, authorizedofficial_phone, enumeration_date, isorganization";
+export const COMPANY_COLUMNS = "npi, name, phone, address_line1, address_city, address_state, address_postalcode, taxonomy_code, taxonomy_description, authorizedofficial_firstname, authorizedofficial_lastname, authorizedofficial_title, authorizedofficial_phone, enumeration_date, isorganization";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -55,7 +55,7 @@ export async function listFollowUps(supabase, session, today) {
   }
   const rows = res.data || [];
   if (!rows.length) return { installed: true, items: [] };
-  const found = await supabase.from("npi_records").select(COLUMNS).in("npi", rows.map((r) => r.npi));
+  const found = await supabase.from("npi_records").select(COMPANY_COLUMNS).in("npi", rows.map((r) => r.npi));
   if (found.error) throw httpError(500, "Failed to look up the follow-up leads: " + found.error.message);
   const byNpi = new Map((found.data || []).map((r) => [String(r.npi), r]));
   const items = rows.filter((r) => byNpi.has(String(r.npi))).map((r) => ({

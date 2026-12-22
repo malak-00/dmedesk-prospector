@@ -1,5 +1,6 @@
 // Comments and tags on any lead, claimed or not (sql/049). Team-wide: everyone sees them.
 // Comments are append-only. A tag can be removed by whoever added it, or by an admin.
+import { REST_PATTERN, restingNpis } from "../lib/callResult.js";
 import {
   MAX_TAGS_PER_LEAD, SUGGESTED_TAGS, cleanComment, cleanNpi, cleanTag, isTableMissing, shapeAnnotations, summarize,
 } from "../lib/annotations.js";
@@ -79,14 +80,29 @@ export async function removeTag(supabase, npiInput, tagInput, session) {
   return { tag, removed: true };
 }
 
-// A page of results: npi -> { tags, comments }. Best-effort for the caller (see companyService).
-export async function summaryAmong(supabase, npis) {
+// Which leads to leave out of Prospect because of what they said on a call (see callResult.js). One read for a whole
+// search. Best-effort for the caller: nothing is left out when it fails.
+export async function restingLeads(supabase, now = Date.now()) {
+  const rows = [];
+  for (let page = 0; page < 5; page++) {
+    const { data, error } = await supabase.from("lead_comments").select("npi, body, created_at").filter("body", "imatch", REST_PATTERN)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).range(page * 1000, page * 1000 + 999);
+    if (error) throw failed(error, "read what leads said on calls");
+    rows.push(...(data || []));
+    if ((data || []).length < 1000) break;
+  }
+  return restingNpis(rows, now);
+}
+
+// A page of results: npi -> { tags, comments, called }. Best-effort for the caller (see companyService).
+export async function summaryAmong(supabase, npis, meId = "") {
   const list = [...new Set((npis || []).map(String).filter(Boolean))];
   if (!list.length) return new Map();
-  const [comments, tags] = await Promise.all([
-    supabase.from("lead_comments").select("npi, body").in("npi", list),
+  const [comments, tags, taps] = await Promise.all([
+    supabase.from("lead_comments").select("npi, body, user_id, created_at, app_users(display_name, username)").in("npi", list).order("created_at", { ascending: false }),
     supabase.from("lead_tags").select("npi, tag").in("npi", list),
+    supabase.from("call_taps").select("npi, user_id, tapped_at, app_users(display_name, username)").in("npi", list).order("tapped_at", { ascending: false }),
   ]);
   if (comments.error || tags.error) throw failed(comments.error || tags.error, "read comments and tags");
-  return summarize(comments.data, tags.data);
+  return summarize(comments.data, tags.data, taps.error ? [] : taps.data, meId); // before sql/029 there are no taps
 }

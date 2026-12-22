@@ -1,4 +1,5 @@
 import { classifyResult } from "./bestTimes.js";
+import { lastCall } from "./callResult.js";
 
 // Comments and tags on a lead that is not claimed (sql/049). Pure helpers, so the rules are tested
 // without a database.
@@ -44,9 +45,12 @@ export function shapeAnnotations(commentRows, tagRows, users = new Map()) {
   };
 }
 
-// Many leads at once (a page of search results): npi -> { tags: [..], comments: n, calls: { answered, total } }.
+const nameOf = (row) => (row.app_users && (row.app_users.display_name || row.app_users.username)) || "";
+
+// Many leads at once (a page of search results): npi -> { tags: [..], comments: n, calls: { answered, total }, called }.
+// called: the last call by anyone on the team and its result (see callResult.js), left out when nobody has called. tapRows: phone taps (sql/029).
 // A comment that starts with a call result ("Voicemail — left a message") counts as a logged call.
-export function summarize(commentRows, tagRows) {
+export function summarize(commentRows, tagRows, tapRows = [], meId = "") {
   const out = new Map();
   const slot = (npi) => {
     const key = String(npi);
@@ -59,6 +63,18 @@ export function summarize(commentRows, tagRows) {
     entry.comments += 1;
     const verdict = classifyResult(r.body);
     if (verdict) { entry.calls.total += 1; if (verdict === "answered") entry.calls.answered += 1; }
+  });
+  const grouped = new Map();
+  const add = (kind, r) => {
+    const key = String(r.npi);
+    if (!grouped.has(key)) grouped.set(key, { comments: [], taps: [] });
+    grouped.get(key)[kind].push({ ...r, by: nameOf(r) });
+  };
+  (commentRows || []).forEach((r) => add("comments", r));
+  (tapRows || []).forEach((r) => add("taps", r));
+  grouped.forEach((rows, npi) => {
+    const last = lastCall(rows.comments, rows.taps, meId);
+    if (last) slot(npi).called = last;
   });
   return out;
 }

@@ -37,7 +37,14 @@
   const UNDO_MS = 10000;
   // What a rep can pick as the result of a call on a prospect: the same list as a claimed lead's call log
   // (including any statuses the team added), plus Disconnected, which moves the lead out instead of noting it.
-  const prospectResults = () => [...callResultStatuses().filter((v) => v !== "disconnected"), "disconnected"];
+  // "Hung up" and "No ORT/CGM" are only for leads nobody has claimed: they are notes, not statuses.
+  const prospectResults = () => {
+    const list = callResultStatuses().filter((v) => v !== "disconnected");
+    list.splice(list.indexOf("no answer") + 1, 0, "hung up");
+    list.splice(list.indexOf("not interested") + 1, 0, "no ORT/CGM");
+    return [...list, "disconnected"];
+  };
+  const NOTE_ONLY = { "hung up": "no answer", "no ORT/CGM": "called" }; // the status a lead gets when it is claimed with one of these
   const capital = (value) => String(value || "").charAt(0).toUpperCase() + String(value || "").slice(1);
   let undoTimer = null;
 
@@ -438,7 +445,7 @@
           </div>
           ${window.dmeHooks.briefHtml ? `<button type="button" class="btn btn-ghost btn-small cm-brief-btn${run.briefOpen ? " is-on" : ""}" data-cm="brief" aria-pressed="${run.briefOpen}" title="Open the call brief next to this panel">${BRIEF_ICON}<span>Call brief</span></button>` : ""}
         </div>
-        <div class="cm-hero-meta">${npi ? `<span class="cm-npi">NPI <span class="mono">${escapeHtml(npi)}</span><button type="button" class="copy-inline" data-copy-text="${escapeHtml(npi)}" data-copy-label="NPI" title="Copy NPI" aria-label="Copy NPI">${SIGNAL_ICONS.copy}</button></span>` : ""}${window.dmeHooks.localTime?.(info.stateCode) || ""}</div>
+        <div class="cm-hero-meta">${npi ? `<span class="cm-npi">NPI <span class="mono">${escapeHtml(npi)}</span><button type="button" class="copy-inline" data-copy-text="${escapeHtml(npi)}" data-copy-label="NPI" title="Copy NPI" aria-label="Copy NPI">${SIGNAL_ICONS.copy}</button></span>` : ""}${window.dmeHooks.localTime?.(info.stateCode) || ""}${run.mode === "prospect" ? window.dmeHooks.lastCallLine?.(item) || "" : ""}</div>
         ${contactRow}
         ${callBlockHtml(phoneOptions(item), info.contactName)}
         ${factRows.length ? factsHtml(factRows) : ""}
@@ -669,6 +676,7 @@
   }
 
   const resultLabel = (value) => capital(value);
+  const RESULT_KINDS = { voicemail: "missed", "no answer": "missed", "hung up": "missed", "not interested": "no", "do not call": "never", "no ORT/CGM": "unfit" };
 
   // Not a claim: the lead goes to the shared Disconnected list, which can't be undone.
   async function sendProspectToDisconnected(item) {
@@ -688,6 +696,7 @@
     if (!window.dmeHooks.annotationsPost) { showToast("Team notes aren't available right now", true); return null; }
     const text = [resultLabel(status), note].filter(Boolean).join(" \u2014 ").slice(0, 500);
     await window.dmeHooks.annotationsPost(String(item.npi), text);
+    if (status) window.dmeCallResult?.mark(item, resultLabel(status), RESULT_KINDS[status] || "talked");
     showToast("Saved for the team");
     return status || "note added";
   }
@@ -696,8 +705,9 @@
   async function claimLead() {
     if (run.busy || run.mode !== "prospect") return;
     const item = run.queue[run.pos];
-    const status = run.status;
-    const note = run.note.trim();
+    const picked = run.status;
+    const status = NOTE_ONLY[picked] || picked;
+    const note = [NOTE_ONLY[picked] ? resultLabel(picked) : "", run.note.trim()].filter(Boolean).join(", ");
     if (status === "disconnected") { showToast("Pick another result to claim this lead, or Save & next to send it to Disconnected", true); return; }
     run.busy = true;
     drawer.querySelectorAll('[data-cm="claim"], [data-cm="primary"]').forEach((b) => { b.disabled = true; });
@@ -904,5 +914,13 @@
   // The lead on screen (claimed or prospect), so a tap on its phone number can be recorded against it.
   const current = () => (isOpen() && run.pos < run.queue.length ? run.queue[run.pos] : null);
 
-  window.dmeCall = { start, close, current };
+  // Claims one lead from outside the drawer (callresult.js), with the result of the call that led to it.
+  async function claimWith(company, status) {
+    const label = await claimProspect(company);
+    if (label) await recordOnClaimed(String(company.npi), status, "");
+    if (label) window.dmeHooks.onClaimedChanged?.();
+    return Boolean(label);
+  }
+
+  window.dmeCall = { start, close, current, claimWith };
 })();

@@ -43,6 +43,7 @@ export function fingerprint(criteria = {}) {
   if (criteria.zip) advanced.zip = String(criteria.zip);
   if (criteria.sortBy) advanced.sortBy = String(criteria.sortBy);
   if (criteria.showRevoked) advanced.showRevoked = true;
+  if (criteria.showSaidNo) advanced.showSaidNo = true;
   // The Medicare minimum only counts once the database applies it (any of the
   // options above in play); on its own it is still the old after-the-fact
   // filter, and old searches must keep their fingerprint.

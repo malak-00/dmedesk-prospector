@@ -31,6 +31,8 @@ export function readAdvancedCriteria(q) {
   // Suppliers Medicare has revoked (sql/063) are left out unless asked for. Applied by the Worker while it reads
   // (companyService), not by the database, so it is not one of the options usesAdvancedSearch looks for.
   if (truthy(q("showRevoked"))) out.showRevoked = true;
+  // Leads that said no on a call, or aren't a fit, are left out the same way (see callResult.js).
+  if (truthy(q("showSaidNo"))) out.showSaidNo = true;
 
   const zip = digits(q("zip"));
   if (zip.length >= 3) out.zip = zip.slice(0, 5);

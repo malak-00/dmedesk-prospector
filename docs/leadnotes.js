@@ -109,8 +109,13 @@
   // Saves a comment from somewhere else (the call panel's note box) and refreshes every box showing this lead.
   hooks.annotationsPost = async (npi, text) => {
     await apiPost("leads/annotations/comment", { npi, text });
-    data.set(npi, await apiGet("leads/annotations", { npi }));
-    paint(npi, true);
+    // The note is saved. If reading it back fails, that must not look like a failed save, or it gets saved twice.
+    try {
+      data.set(npi, await apiGet("leads/annotations", { npi }));
+      paint(npi, true);
+    } catch (err) {
+      console.log("[leadnotes] " + err.message);
+    }
   };
 
   // For the call panel's collapsed row: read-only tag chips, and the label of the "Team notes" fold.
