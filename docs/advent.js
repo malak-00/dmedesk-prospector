@@ -724,13 +724,13 @@
         <div class="xm-actions"><button type="button" class="btn ${wearingIt ? "btn-ghost" : "btn-primary"}" data-wear="${wearingIt ? "" : esc(d.key)}">${wearingIt ? "Take it off" : "Wear it"}</button></div>`;
     },
     scene(stage, d) {
+      if (d.key === "finale-newyear" && window.dmeAdventNewYear) { newYearEve(stage, d); return; }
       stage.innerHTML = `<div class="xm-scene-wrap" data-scene>${A.scene(me(), d.key, d.variant)}</div>
         <div class="xm-actions">${d.key === "globe" && !A.paintedScene(me(), "globe") ? '<button type="button" class="btn btn-primary" data-adv="shake">Shake it</button>' : ""}<button type="button" class="btn btn-ghost" data-download="${esc(d.key)}">Download picture</button></div>
         ${d.key === "finale-christmas" && petCharacter() ? `<p class="xm-muted">Your ${PET_NAMES[petCharacter()]} now keeps Caro company in the bottom corner of the app. Tap it for a hop.</p>
           <div class="xm-actions"><button type="button" class="btn ${petOn() ? "btn-ghost" : "btn-primary"}" data-pet-btn>${petOn() ? `Send my ${PET_NAMES[petCharacter()]} home` : `Bring my ${PET_NAMES[petCharacter()]} to Caro`}</button></div>` : ""}
-        ${d.key === "finale-newyear" ? `<div class="xm-countdown" data-countdown></div>${recapBlock("Your December")}` : ""}`;
+        `;
       playWhenLoaded(stage.querySelector(".xm-cs"));
-      if (d.key === "finale-newyear") countdown(stage.querySelector("[data-countdown]"));
     },
     game(stage, d) {
       const blurb = { catch: "Steer your stocking under the falling presents: 20 points in 30 seconds. Gold stars are worth 3, ice freezes you.", snowball: "Caro is hiding all over the snowy hill. Hit her 10 times in 35 seconds, and leave the snowmen alone.", tree: "Hang 10 ornaments on the tree and you go on top as the star.", findme: "Find your own face in a growing snowy crowd, 5 times in a minute.", teammatch: "Match the pairs of team pictures in as few moves as you can.", slide: "Put your festive picture back together. Hold Peek to see it whole." }[d.key] || "";
@@ -747,6 +747,21 @@
     },
     make(stage, d) { (MAKE[d.key] || MAKE.teamtree)(stage, d); },
   };
+
+  // Door 31: New Year's Eve at the window, with fireworks to set off (advent-newyear.js), then your December.
+  let newYear = null;
+  function newYearEve(stage, d) {
+    stage.innerHTML = `<div class="xm-scene-wrap" data-scene>${window.dmeAdventNewYear.html(me())}</div>
+      <div class="xm-actions" data-ny-actions><button type="button" class="btn btn-primary" data-ny-again>Count down again</button><button type="button" class="btn btn-ghost" data-ny-sound aria-pressed="false">Turn sound on</button><button type="button" class="btn btn-ghost" data-download="${esc(d.key)}">Download picture</button></div>
+      <div class="xm-countdown" data-countdown></div>${recapBlock("Your December")}`;
+    const show = newYear = window.dmeAdventNewYear.mount(stage.querySelector("[data-ny]"), { year: Number(month.year) + 1 });
+    const again = stage.querySelector("[data-ny-again]"); const sound = stage.querySelector("[data-ny-sound]");
+    if (show.quiet) { again.remove(); sound.remove(); } else {
+      again.addEventListener("click", () => show.play());
+      sound.addEventListener("click", () => { const on = show.sound(sound.getAttribute("aria-pressed") !== "true"); sound.setAttribute("aria-pressed", String(on)); sound.textContent = on ? "Turn sound off" : "Turn sound on"; });
+    }
+    countdown(stage.querySelector("[data-countdown]"));
+  }
 
   function countdown(el) {
     if (!el) return;
@@ -1643,11 +1658,13 @@
       // A drawn scene: copy the svg with every picture in it inlined, then draw it at twice its size.
       const svg = root.querySelector("svg"); if (!svg) return;
       const copy = svg.cloneNode(true);
-      await Promise.all([...copy.querySelectorAll("image")].map(async (el) => { const href = el.getAttribute("href"); if (href && !href.startsWith("data:")) el.setAttribute("href", await toDataUrl(new URL(href, location.href).href)); }));
+      await Promise.all([...copy.querySelectorAll("image")].map(async (el) => { const href = el.getAttribute("href"); if (href && !href.startsWith("data:")) el.setAttribute("href", await toDataUrl(new URL(href, document.baseURI).href)); }));
       copy.querySelectorAll("[class]").forEach((el) => el.removeAttribute("class")); // a still picture, without the motion
+      const eve = key === "finale-newyear" && root.querySelector("[data-ny]") ? newYear : null;
       const vb = (svg.getAttribute("viewBox") || "0 0 320 220").split(/\s+/).map(Number);
       copy.setAttribute("width", vb[2] * 2); copy.setAttribute("height", vb[3] * 2); copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       const im = await loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copy)));
+      if (eve) return saveCanvas(await eve.picture(im), name); // the sky is a canvas behind the room
       const c = document.createElement("canvas"); c.width = vb[2] * 2; c.height = vb[3] * 2;
       c.getContext("2d").drawImage(im, 0, 0);
       saveCanvas(c, name);
