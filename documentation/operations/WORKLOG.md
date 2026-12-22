@@ -36,6 +36,8 @@ After swamp week, give 23 December a Michael Jackson theme built on his songs (n
 - Still to do before 3:30 PM on 23 December: add the song pictures when they come, then raise `APP_BUILD` to 8, push, confirm live, raise `MIN_APP_BUILD` to 8 and deploy the Worker, so pages left open overnight reload and get it.
 - Removal: the scheduled task on 24 December also deletes `docs/mj.js`, `docs/mj/`, its script line and the buddy.js label change.
 
+**Deployed 2026-12-22, 23:20.** Pushed as fa86a88; the live site was confirmed serving `mj.js?v=1` (with the 8:50 PM finale) and `buddy.js?v=27` (with the switch label change). The scheduled removal task for 24 December now also removes `docs/mj.js`, `docs/mj/`, its script line and the switch line. No F5 bump yet: that comes with the song pictures, or on its own, before 3:30 PM on 23 December.
+
 ## 2026-12-22: Swamp week finale plays again at 10:30 PM
 
 **Author.** Caro (with Claude).
