@@ -134,15 +134,22 @@ async function countInsights(supabase, criteria, seen, userId) {
   return shapeInsights(await callRpc(supabase, "search_insights", { p_criteria, p_seen: seen }));
 }
 
-// A count is slow the first time its rows are read from disk and usually quick after that, so one that
-// ran out of time is asked once more before giving up.
-async function countWithRetry(supabase, criteria, seen, userId) {
-  try {
-    return await countInsights(supabase, criteria, seen, userId);
-  } catch (err) {
-    if (!err.timedOut) throw err;
-    return countInsights(supabase, criteria, seen, userId);
-  }
+// How many leads the chosen states and specialties hold, claimed or not, before any other filter: a ceiling for the real
+// count, read straight from the small table of totals (sql/025), which takes about a third of a second. Taking off the
+// claimed ones (search_territory) can take 8 seconds, too slow for this. null when there is nothing to read it from.
+const ROUGH_TTL_MS = 5 * 60_000;
+const ROUGH_ROWS = 1000;
+export async function getRoughCount(supabase, criteria) {
+  const { states = [], taxonomyCodes = [] } = toFilterPayload(criteria, { collapsed: true });
+  if (!taxonomyCodes.length) return { total: null };
+  const rows = await cached(`rough|${[...taxonomyCodes].sort().join()}`, ROUGH_TTL_MS, async () => {
+    const { data, error } = await supabase.from("territory_totals").select("state, taxonomy_code, total").in("taxonomy_code", taxonomyCodes).limit(ROUGH_ROWS);
+    return error ? [] : data || [];
+  });
+  // A specialty that hasn't been totalled yet, or a cut-off list, would make the ceiling too low.
+  if (rows.length >= ROUGH_ROWS || !taxonomyCodes.every((code) => rows.some((r) => r.taxonomy_code === code))) return { total: null };
+  const wanted = new Set(states.map((s) => String(s).toUpperCase()));
+  return { total: rows.filter((r) => !wanted.size || wanted.has(r.state)).reduce((n, r) => n + count(r.total), 0) };
 }
 
 // Several states in one count share one database time limit, and the first read of a big state can use most of it. So
@@ -150,11 +157,12 @@ async function countWithRetry(supabase, criteria, seen, userId) {
 // cap. If some states can't be counted in time, the total is "at least" what the others hold, which beats no answer.
 const COUNT_TOGETHER = 2;
 const COUNT_PARTS = 12; // more states than this are counted a few at a time: a Worker call may only make 50 requests
-const COUNT_BUDGET_MS = 20_000;
+const COUNT_BUDGET_MS = 10_000; // a count that is still short by then says "at least"
 export async function countByState(supabase, criteria, seen, userId, { now = Date.now } = {}) {
   const states = [...new Set((criteria.states || []).map((s) => String(s || "").trim().toUpperCase()).filter(Boolean))];
   const lookup = criteria.npi || criteria.lookupPhone || criteria.lookupText; // finds one business in any state
-  if (states.length < 2 || lookup) return countWithRetry(supabase, criteria, seen, userId);
+  // One that runs out of time is asked once more by the page, unless the filters have changed by then.
+  if (states.length < 2 || lookup) return countInsights(supabase, criteria, seen, userId);
   const sum = { matched: 0, unclaimed: 0, left: 0, cap: COUNT_CAP };
   const started = now();
   const size = Math.ceil(states.length / COUNT_PARTS);

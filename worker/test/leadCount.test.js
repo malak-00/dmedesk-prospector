@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { getInsights } from '../src/services/searchInsights.js';
+import { getInsights, getRoughCount } from '../src/services/searchInsights.js';
 
-// ---- the Worker: a count that ran out of time is asked once more ----
+// ---- the Worker ----
 
 const TIMEOUT = { data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } };
 const counted = (left) => ({ data: { matched: 100, unclaimed: 80, left, cap: 5000 }, error: null });
@@ -15,16 +15,21 @@ function fakeDb(answer) {
   return { calls, from: () => q, rpc: async (name, args) => { calls.push(args.p_criteria); return answer(calls.length, args.p_criteria); } };
 }
 
-test('a count that times out once is tried again and answered', async () => {
-  const db = fakeDb((n) => (n === 1 ? TIMEOUT : counted(42)));
-  assert.equal((await getInsights(db, 'retry-1', { states: ['FL'] })).left, 42);
-  assert.equal(db.calls.length, 2);
+test('the quick ceiling adds up the chosen states, and says nothing when a specialty has no total yet', async () => {
+  const rows = [['FL', 10], ['GA', 5], ['TX', 99]].map(([state, total]) => ({ state, taxonomy_code: 'A1', total }));
+  let asked = 0;
+  const db = { from: (name) => { assert.equal(name, 'territory_totals'); asked += 1; const q = { select: () => q, in: () => q, limit: async () => ({ data: rows, error: null }) }; return q; } };
+  assert.deepEqual(await getRoughCount(db, { states: ['fl', 'GA'], taxonomyCodes: ['A1'] }), { total: 15 });
+  assert.deepEqual(await getRoughCount(db, { taxonomyCodes: ['A1'] }), { total: 114 });
+  assert.equal(asked, 1, 'the totals are kept for a few minutes');
+  assert.deepEqual(await getRoughCount(db, { states: ['FL'], taxonomyCodes: ['A1', 'B2'] }), { total: null });
+  assert.deepEqual(await getRoughCount(db, { states: ['FL'] }), { total: null });
 });
 
-test('it is tried twice at most, and other errors are not retried', async () => {
+test('a count that runs out of time says so at once: asking again is up to the page', async () => {
   const slow = fakeDb(() => TIMEOUT);
   await assert.rejects(getInsights(slow, 'retry-2', { states: ['FL'] }), (err) => err.status === 503 && /too long/.test(err.message));
-  assert.equal(slow.calls.length, 2);
+  assert.equal(slow.calls.length, 1);
 
   const broken = fakeDb(() => ({ data: null, error: { code: 'XX000', message: 'boom' } }));
   await assert.rejects(getInsights(broken, 'retry-3', { states: ['FL'] }), (err) => err.status === 502);
@@ -50,7 +55,8 @@ function page() {
   const picksFor = [];
   const box = { hidden: false, classList: { remove() {} } };
   const ctx = {
-    console: { log() {} }, filters: 'A', picksFor,
+    console: { log() {} }, filters: 'A', picksFor, timers: [], rough: [], setTimeout: (fn) => ctx.timers.push(fn), clearTimeout() {},
+    renderRoughCount: (most, counting) => ctx.rough.push([most.total, counting]),
     state: { insightsSeq: 0, insightsRunning: false, insightsWaiting: false },
     els: { form: { classList: { contains: () => false } } }, document: { getElementById: () => box },
     apiGet: (path, params) => new Promise((resolve, reject) => pending.push({ params, resolve, reject })),
@@ -91,6 +97,36 @@ test('a count that fails does not block the next one', async () => {
   assert.deepEqual(p.pending.map((x) => x.params), ['A', 'B']);
   p.pending[1].reject(new Error('too long'));
   await p.settle();
+  assert.deepEqual(p.pending.map((x) => x.params), ['A', 'B', 'B'], 'asked once more, for the current filters only');
+  p.pending[2].reject(new Error('too long'));
+  await p.settle();
   assert.equal(p.box.hidden, true);
+  assert.equal(p.pending.length, 3);
   assert.equal(p.ctx.state.insightsRunning, false);
+});
+
+test('a slow count shows the most there can be, and keeps it when the count never arrives', async () => {
+  const p = page();
+  p.ctx.runInsights();
+  p.ctx.timers[0]();
+  p.pending[1].resolve({ total: 900 });
+  await p.settle();
+  assert.deepEqual(p.ctx.rough, [[900, true]]);
+  p.pending[0].reject(new Error('too long'));
+  await p.settle();
+  p.pending[2].reject(new Error('too long'));
+  await p.settle();
+  assert.deepEqual(p.ctx.rough, [[900, true], [900, false]]);
+  assert.equal(p.box.hidden, false);
+});
+
+test('the real count is never replaced by the ceiling', async () => {
+  const p = page();
+  p.ctx.runInsights();
+  p.ctx.timers[0]();
+  p.pending[0].resolve({ left: 7 });
+  await p.settle();
+  p.pending[1].resolve({ total: 900 });
+  await p.settle();
+  assert.deepEqual([p.shown, p.ctx.rough], [[7], []]);
 });

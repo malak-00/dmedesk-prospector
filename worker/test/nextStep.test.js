@@ -4,6 +4,7 @@ import { buildTodayView } from '../src/lib/leadView.js';
 import { isPromising } from '../src/lib/statuses.js';
 import { buildStaleList, leaverPlan, pickHandBack, staysWithRep } from '../src/lib/staleLeads.js';
 import { getLeaverLeads, moveLeaverLeads, resolveProviderChanges } from '../src/repos/adminRepo.js';
+import { setLeadReminders } from '../src/repos/leadsRepo.js';
 import { countByState } from '../src/services/searchInsights.js';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
@@ -33,6 +34,49 @@ test('each lead is in one list only', () => {
 test('a lead whose number was tapped is not waiting for a first call; the longest waiting comes first', () => {
   const v = today([lead('1', 'new', { claimedAt: ago(5) }), lead('2', 'new', { claimedAt: ago(50) }), lead('3', 'new')], { taps: [{ npi: '3', tapped_at: ago(2) }] });
   assert.deepEqual(v.firstCalls.items.map((l) => l.npi), ['2', '1']);
+});
+
+test('warm statuses brought over from the sheet need a next step too, but still go by isPromising elsewhere', () => {
+  const v = today([lead('1', 'No - Show / Callback'), lead('2', 'Trial Sent'), lead('3', 'NOT READY'), lead('4', 'Meeting Attended'), lead('5', 'wr number'), lead('6', 'not interested')]);
+  assert.deepEqual(v.next.items.map((l) => l.npi), ['4', '1', '2', '3']);
+  assert.ok(!isPromising('No - Show / Callback'));
+});
+
+test('first calls are one row per business, without the businesses already being worked', () => {
+  const at = (n, extra) => ({ claimedAt: ago(n), ...extra });
+  const v = today([
+    lead('1', 'new', at(50, { groupId: 'a', companyPhone: '(555) 555-0101' })), lead('2', 'new', at(40, { groupId: 'a', contactPhone: '(555) 555-0102' })),
+    lead('3', 'new', at(60, { groupId: 'b' })), lead('4', 'voicemail', { groupId: 'b' }),
+    lead('5', 'new', at(10, { medicareClaims: 900, companyPhone: '555-555-0199' })), lead('6', 'new', at(5, { companyPhone: '(555) 555-0199' })), lead('7', 'new', at(70)),
+  ]);
+  assert.deepEqual(v.firstCalls.items.map((l) => [l.npi, l.places]), [['5', 2], ['7', 1], ['2', 2]]);
+  assert.deepEqual([v.firstCalls.total, v.firstCalls.leads, v.firstCalls.others], [3, 6, 1]);
+  assert.ok(!v.stale.items.some((l) => ['1', '3', '6'].includes(l.npi)), 'the other locations do not turn up as going cold');
+});
+
+/* ---------- planning a day for many leads at once ---------- */
+
+function reminderDb(rows) {
+  return { rows, from: () => {
+    const tests = []; let patch;
+    const q = {
+      update: (p) => { patch = p; return q; }, eq: (k, v) => { tests.push((r) => r[k] === v); return q; }, is: (k) => { tests.push((r) => r[k] == null); return q; }, in: (k, l) => { tests.push((r) => l.includes(r[k])); return q; },
+      select: async () => { const hit = rows.filter((r) => tests.every((ok) => ok(r))); hit.forEach((r) => Object.assign(r, patch)); return { data: hit.map((r) => ({ npi: r.npi })), error: null }; },
+    };
+    return q;
+  } };
+}
+
+test('planning gives a day only to your own leads that have none, and undo takes back just those', async () => {
+  const day = ahead(2); const other = ahead(9);
+  const db = reminderDb([{ npi: '1000000001', claimed_by: 'u1', reminder_at: null }, { npi: '1000000002', claimed_by: 'u1', reminder_at: other }, { npi: '1000000003', claimed_by: 'u2', reminder_at: null }]);
+  const items = db.rows.map((r) => ({ npi: r.npi, reminderAt: day }));
+  const { done } = await setLeadReminders(db, items, { id: 'u1' });
+  assert.deepEqual(done, [{ npi: '1000000001', reminderAt: day }]);
+  assert.deepEqual(db.rows.map((r) => r.reminder_at), [day, other, null]);
+  await setLeadReminders(db, items, { id: 'u1' }, { undo: true });
+  assert.deepEqual(db.rows.map((r) => r.reminder_at), [null, other, null]);
+  for (const bad of [[], null, [{ npi: '1', reminderAt: day }], [{ npi: '1000000001', reminderAt: 'soon' }], Array.from({ length: 101 }, () => items[0])]) await assert.rejects(setLeadReminders(db, bad, { id: 'u1' }), (e) => e.status === 400);
 });
 
 /* ---------- promising leads stay with their rep ---------- */

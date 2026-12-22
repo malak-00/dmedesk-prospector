@@ -93,7 +93,7 @@
       overlay.className = "suggestion-overlay cg-overlay";
       overlay.innerHTML = `
         <div class="suggestion-card cg-card" role="dialog" aria-modal="true" aria-labelledby="cgBacklog">
-          <h3 id="cgBacklog">You have ${n.toLocaleString()} leads you haven't called yet</h3>
+          <h3 id="cgBacklog">You have ${n.toLocaleString()} businesses you haven't called yet</h3>
           <p class="suggestion-hint">Nobody else can call them while they're yours. Want to call a few before claiming more?</p>
           <div class="suggestion-actions cg-actions">
             <button type="button" class="btn btn-ghost" data-cg="cancel">Cancel</button>

@@ -1,6 +1,6 @@
 // Wrong phone numbers, shared by the team (sql/038). Before that file is run there is no table: lists come back
 // empty and flagging says which file to run.
-import { cleanFlag, cleanNpiList } from "../lib/badNumbers.js";
+import { cleanFlag, cleanNpiList, cleanNumberList } from "../lib/badNumbers.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -11,15 +11,20 @@ function httpError(status, message) {
 const missingTable = (error) => Boolean(error) && (error.code === "42P01" || error.code === "PGRST205" || /bad_numbers/.test(error.message || ""));
 const NEEDS_038 = "Run sql/038_bad_numbers.sql in Supabase first, then try again";
 
-// Flags for these leads (npis is a comma-separated list), with who flagged each.
-export async function listForNpis(supabase, rawNpis) {
+// Flags for these leads (npis is a comma-separated list), with who flagged each. rawNumbers: the numbers on those
+// leads; one found "not in service" on any other business comes back too, with that business's NPI.
+export async function listForNpis(supabase, rawNpis, rawNumbers = "") {
   const npis = cleanNpiList(rawNpis);
+  const numbers = cleanNumberList(rawNumbers);
   if (!npis.length) return { flags: [] };
-  const { data, error } = await supabase.from("bad_numbers").select("npi, number, reason, flagged_by, flagged_at").in("npi", npis).is("cleared_at", null).limit(2000);
-  if (error) {
-    if (missingTable(error)) return { flags: [], unavailable: true };
-    throw httpError(500, "Failed to load flagged numbers: " + error.message);
+  const open = () => supabase.from("bad_numbers").select("npi, number, reason, flagged_by, flagged_at").is("cleared_at", null);
+  const answers = await Promise.all([open().in("npi", npis).limit(1000), ...(numbers.length ? [open().in("number", numbers).eq("reason", "disconnected").limit(1000)] : [])]);
+  const failed = answers.find((a) => a.error);
+  if (failed) {
+    if (missingTable(failed.error)) return { flags: [], unavailable: true };
+    throw httpError(500, "Failed to load flagged numbers: " + failed.error.message);
   }
+  const data = [...new Map(answers.flatMap((a) => a.data || []).map((r) => [`${r.npi}|${r.number}`, r])).values()];
   const ids = [...new Set((data || []).map((r) => r.flagged_by).filter(Boolean))];
   const names = new Map();
   if (ids.length) {

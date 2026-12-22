@@ -329,10 +329,14 @@ export async function listClaimedLeads(supabase, session) {
 // callers MUST check session.isAdmin themselves before calling this (see
 // index.js's /admin routes). displayName is passed in separately since,
 // unlike listClaimedLeads, there's no session to pull it from.
+// Only what that window shows: whole leads with every branch came to 9.5 MB for the longest list.
+const VIEW_FIELDS = ["npi", "name", "city", "state", "contactName", "contactPhone", "companyPhone", "taxonomy", "status", "claimedAt"];
 export async function listClaimedLeadsForUser(supabase, userId, displayName) {
   const rows = await fetchAllClaimedRows(supabase, "claimed_by", userId);
-  const leads = rows.map((row) => toLeadDTO(row, displayName));
-  return attachGroupBranches(supabase, rows, leads, userId);
+  return rows.map((row) => {
+    const lead = toLeadDTO(row, displayName);
+    return Object.fromEntries(VIEW_FIELDS.map((key) => [key, lead[key]]));
+  });
 }
 
 // Same shape/scoping as listClaimedLeads, just narrowed to a checked
@@ -979,6 +983,32 @@ export async function setLeadReminder(supabase, npi, reminderAt, session) {
   return { npi: String(npi), reminderAt: trimmed, rowsUpdated: 1 };
 }
 
+// Days for many of the caller's leads at once (Today's "Plan all"). items: [{ npi, reminderAt }]. Only a lead with no
+// date gets one, so a date set meanwhile is never replaced. undo: takes back exactly these dates, nothing else.
+const MAX_REMINDERS = 100;
+const MAX_REMINDER_DAYS = 40; // one update per day: a Worker call may only make 50 requests
+export async function setLeadReminders(supabase, items, session, { undo = false } = {}) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length || list.length > MAX_REMINDERS) throw httpError(400, `Send 1 to ${MAX_REMINDERS} leads`);
+  const byDay = new Map();
+  for (const item of list) {
+    const npi = String((item && item.npi) || "").trim();
+    const at = Date.parse(item && item.reminderAt);
+    if (!/^\d{10}$/.test(npi) || !Number.isFinite(at)) throw httpError(400, "Each lead needs a 10-digit NPI and a date");
+    const day = new Date(at).toISOString();
+    byDay.set(day, [...(byDay.get(day) || []), npi]);
+  }
+  if (byDay.size > MAX_REMINDER_DAYS) throw httpError(400, "That is too many different days");
+  const done = [];
+  for (const [day, npis] of byDay) {
+    const change = supabase.from("leads").update({ reminder_at: undo ? null : day }).eq("claimed_by", session.id).in("npi", npis);
+    const { data, error } = await (undo ? change.eq("reminder_at", day) : change.is("reminder_at", null)).select("npi");
+    if (error) throw httpError(500, `Failed to save the dates after ${done.length} leads: ${error.message}`);
+    (data || []).forEach((r) => done.push({ npi: String(r.npi), reminderAt: day }));
+  }
+  return { done };
+}
+
 // PostgREST answers PGRST204 for a column it doesn't know; Postgres itself
 // answers 42703. Either way it means sql/020 hasn't been run yet.
 function isMissingColumn(error) {
@@ -1279,10 +1309,10 @@ export const LEAD_DTO_COLUMNS = [
 // The Today screen, built here from all of the rep's leads and sent as just the lists it shows.
 export async function getTodayView(supabase, session, opts) {
   const [rows, taps] = await Promise.all([
-    fetchAllClaimedRows(supabase, "claimed_by", session.id, LEAD_DTO_COLUMNS),
+    fetchAllClaimedRows(supabase, "claimed_by", session.id, LEAD_DTO_COLUMNS + ",group_id"),
     getRecentTaps(supabase, session.id),
   ]);
-  const leads = rows.map((row) => toLeadDTO(row, session.displayName));
+  const leads = rows.map((row) => ({ ...toLeadDTO(row, session.displayName), groupId: row.group_id || "" }));
   const view = buildTodayView(leads, { ...opts, me: session.displayName, taps });
   // Only the leads the screen shows, so call mode started from Today carries the Medicare-revoked flag too.
   const shown = Object.values(view).flatMap((v) => (Array.isArray(v) ? v : (v && v.items) || [])).filter((l) => l && l.npi);

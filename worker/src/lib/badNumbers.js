@@ -29,6 +29,11 @@ export function cleanFlag(input = {}) {
   return { npi, number, reason };
 }
 
+// "4045550100,(404) 555-0101": the numbers that look like one, each once.
+export function cleanNumberList(raw, max = 400) {
+  return [...new Set(String(raw ?? "").split(",").map(nationalNumber).filter(Boolean))].slice(0, max);
+}
+
 export function cleanNpiList(raw, max = 200) {
   const list = String(raw ?? "").split(",").map((s) => s.trim()).filter((s) => /^\d{10}$/.test(s));
   return [...new Set(list)].slice(0, max);

@@ -38,7 +38,19 @@
     return d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
   }
 
-  const api = { CHOICES, SHIFT_HOUR, reminderAt, iso, describe };
+  // Days for `count` leads, `perDay` on each workday from tomorrow on (no weekends, Christmas or New Year's Day), in order.
+  function spread(count, perDay, now = new Date()) {
+    const out = [];
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), SHIFT_HOUR);
+    while (out.length < count) {
+      d.setDate(d.getDate() + 1);
+      const off = [0, 6].includes(d.getDay()) || ["11-25", "0-1"].includes(`${d.getMonth()}-${d.getDate()}`);
+      for (let i = 0; !off && i < perDay && out.length < count; i++) out.push(new Date(d));
+    }
+    return out;
+  }
+
+  const api = { CHOICES, SHIFT_HOUR, reminderAt, iso, describe, spread };
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
   root.dmeRemind = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -113,7 +113,7 @@
     }
     // A number the team flagged as wrong or not in service goes to the end, marked, so the next one is offered.
     const flagged = run.bad && run.bad.get(String(item.npi));
-    list.forEach((p) => { const f = flagged && flagged.get(digits(p.number)); if (f) p.bad = f; });
+    list.forEach((p) => { const f = (flagged && flagged.get(digits(p.number))) || (run.dead && run.dead.get(digits(p.number))); if (f) p.bad = f; });
     return list.filter((p) => !p.bad).concat(list.filter((p) => p.bad));
   }
 
@@ -129,11 +129,14 @@
     const npis = [...new Set(list.map((i) => String(i.npi)).filter((n) => /^\d{10}$/.test(n)))];
     for (let i = 0; i < npis.length; i += 100) {
       try {
-        const res = await apiGet("leads/bad-numbers", { npis: npis.slice(i, i + 100).join(",") });
-        (res.flags || []).forEach((f) => setBad(f.npi, f.number, f));
+        const part = new Set(npis.slice(i, i + 100));
+        const numbers = [...new Set(list.filter((x) => part.has(String(x.npi))).flatMap((x) => phoneOptions(x).map((p) => digits(p.number))))];
+        const res = await apiGet("leads/bad-numbers", { npis: [...part].join(","), numbers: numbers.join(",") });
+        // Not in service on another business with the same number: it is dead here too.
+        (res.flags || []).forEach((f) => { if (part.has(String(f.npi))) setBad(f.npi, f.number, f); else run.dead.set(digits(f.number), { ...f, elsewhere: true }); });
       } catch (err) { console.log("[callmode] " + err.message); }
     }
-    if (isOpen() && run.bad.size) render();
+    if (isOpen() && (run.bad.size || run.dead.size)) render();
   }
 
   async function flagBad(number, reason) {
@@ -143,6 +146,7 @@
     try {
       await apiPost("leads/bad-number", { npi: item.npi, number, reason });
       setBad(item.npi, number, { reason, by: getSession()?.displayName || "" });
+      window.dmeBad?.set(item.npi, number, reason);
       if (reason === "disconnected" && allNotInService(item)) {
         await autoDisconnect(item);
         return;
@@ -157,10 +161,11 @@
   }
 
   // Two or more numbers on file and every one flagged "not in service": the line is dead, so the lead goes to
-  // Disconnected without asking. A "wrong number" flag does not count (the number may be right for someone else).
+  // Disconnected without asking. A "wrong number" flag does not count (the number may be right for someone else),
+  // and neither does a flag made on another business: this lead's own numbers have to have been tried.
   function allNotInService(item) {
     const phones = phoneOptions(item);
-    return phones.length >= 2 && phones.every((p) => p.bad && p.bad.reason === "disconnected");
+    return phones.length >= 2 && phones.every((p) => p.bad && p.bad.reason === "disconnected" && !p.bad.elsewhere);
   }
 
   async function autoDisconnect(item) {
@@ -183,9 +188,12 @@
     if (!item || run.busy) return;
     run.busy = true;
     try {
-      await apiPost("leads/bad-number/clear", { npi: item.npi, number });
       const m = run.bad.get(String(item.npi));
-      if (m) m.delete(digits(number));
+      const own = m && m.has(digits(number));
+      const npi = own ? item.npi : run.dead.get(digits(number))?.npi || item.npi;
+      await apiPost("leads/bad-number/clear", { npi, number });
+      if (own) m.delete(digits(number)); else run.dead.delete(digits(number));
+      window.dmeBad?.clear(npi, number);
       run.badUndo = null;
       render();
     } catch (err) {
@@ -849,7 +857,7 @@
     briefShownFor = "";
     Object.assign(run, {
       mode, queue: list, outcome: list.map(() => null), pos: -1, busy: false, status: "", remind: "", note: "", called: false, startedAt: Date.now(),
-      shuffle, order: new Map(list.map((item, i) => [item, i])), undo: null, bad: new Map(), badUndo: null, briefOpen: false,
+      shuffle, order: new Map(list.map((item, i) => [item, i])), undo: null, bad: new Map(), dead: new Map(), badUndo: null, briefOpen: false,
     });
     if (shuffle) reorderFrom(0);
     run.pos = 0;

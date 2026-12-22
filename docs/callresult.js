@@ -137,6 +137,8 @@
     if (reason) {
       const phone = number || String(company.decisionMakers?.[0]?.phone || company.phone || "").replace(/\D/g, "").slice(-10);
       await apiPost("leads/bad-number", { npi, number: phone, reason });
+      mark(company, result, kind);
+      root.dmeBad?.set(npi, phone, reason);
     } else {
       await hooks.annotationsPost(npi, was && was !== result ? `${result} \u2014 instead of ${was}` : result);
       company.commentCount = (company.commentCount || 0) + 1;

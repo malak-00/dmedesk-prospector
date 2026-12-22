@@ -61,7 +61,7 @@
         <td>${u.disabled ? `<span class="status-pill is-removed" title="Removed ${escapeHtml(when(u.disabledAt))}">Removed</span>` : '<span class="status-pill is-active">Active</span>'}${u.lockedUntil ? ' <span class="status-pill is-removed" title="Too many wrong passwords. Open Edit to unlock.">Locked</span>' : ""}${u.mustChangePassword ? ' <span class="role-badge" title="Still on the temporary password you gave them">Temp password</span>' : ""}</td>
         <td class="num">${u.claimedCount}</td>
         <td class="nowrap">${escapeHtml(when(u.createdAt))}</td>
-        <td class="ctl-actions cell-act"><button type="button" class="btn btn-ghost btn-small" data-ctl="edit" data-id="${escapeHtml(u.id)}">Edit</button></td>
+        <td class="ctl-actions cell-act">${u.claimedCount ? `<button type="button" class="btn btn-ghost btn-small" data-admin-view-leads data-user-id="${escapeHtml(u.id)}" data-display-name="${escapeHtml(u.displayName)}">View leads</button> ` : ""}<button type="button" class="btn btn-ghost btn-small" data-ctl="edit" data-id="${escapeHtml(u.id)}">Edit</button></td>
       </tr>`).join("");
   }
 

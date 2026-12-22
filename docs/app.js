@@ -1530,7 +1530,18 @@ function renderAdminUserLeadsRows() {
     .join("");
 }
 
+// Everyone with a "View leads" button on the page behind, so you can go from one person to the next without closing.
+function fillAdminLeadsPeople(userId) {
+  const people = new Map([...document.querySelectorAll("[data-admin-view-leads]")].filter((b) => b.offsetParent).map((b) => [b.dataset.userId, b.dataset.displayName]));
+  const pick = document.getElementById("adminUserLeadsPerson");
+  pick.innerHTML = [...people].map(([id, name]) => `<option value="${escapeHtml(id)}"${id === userId ? " selected" : ""}>${escapeHtml(name)}</option>`).join("");
+  pick.closest(".field").hidden = people.size < 2;
+}
+
+let adminLeadsAsked = 0;
 async function openAdminUserLeads(userId, displayName) {
+  const asked = ++adminLeadsAsked;
+  if (els.adminUserLeadsOverlay.hidden) fillAdminLeadsPeople(userId);
   els.adminUserLeadsTitle.textContent = `${displayName || "User"}'s claimed leads`;
   els.adminUserLeadsSubtitle.textContent = "";
   els.adminUserLeadsSearchInput.value = "";
@@ -1543,9 +1554,11 @@ async function openAdminUserLeads(userId, displayName) {
   els.adminUserLeadsOverlay.hidden = false;
   try {
     const data = await apiGet("admin/leads", { userId, displayName });
+    if (asked !== adminLeadsAsked) return; // someone else was picked meanwhile
     state.adminLeadsAll = data.leads || [];
     renderAdminUserLeadsRows();
   } catch (err) {
+    if (asked !== adminLeadsAsked) return;
     els.adminUserLeadsBody.innerHTML = `<tr class="empty-row"><td colspan="6">Failed to load.</td></tr>`;
     showToast(err.message, true);
   }
@@ -5260,6 +5273,7 @@ els.suggestionCancelBtn.addEventListener("click", closeSuggestionBox);
 els.suggestionOverlay.addEventListener("click", (e) => { if (e.target === els.suggestionOverlay) closeSuggestionBox(); });
 els.refreshAdminBtn.addEventListener("click", loadAdminOverview);
 els.adminUserLeadsCloseBtn.addEventListener("click", closeAdminUserLeads);
+document.getElementById("adminUserLeadsPerson").addEventListener("change", (e) => openAdminUserLeads(e.target.value, e.target.selectedOptions[0].textContent));
 els.adminUserLeadsCloseX.addEventListener("click", closeAdminUserLeads);
 els.adminUserLeadsOverlay.addEventListener("click", (e) => { if (e.target === els.adminUserLeadsOverlay) closeAdminUserLeads(); });
 els.adminUserLeadsSearchInput.addEventListener("input", () => {
@@ -5804,8 +5818,21 @@ async function runInsights() {
   state.insightsRunning = true;
   const params = insightParams();
   let insights = null;
+  let rough = null;
+  let ended = false;
+  // A slow count: meanwhile, show the most there can be. It stays if the count never arrives.
+  const slow = setTimeout(async () => {
+    const most = await apiGet("search/insights/rough", params).catch(() => null);
+    if (!most || !most.total || insights || seq !== state.insightsSeq) return;
+    rough = most;
+    renderRoughCount(rough, !ended);
+  }, 2500);
   try {
-    insights = await apiGet("search/insights", params);
+    insights = await apiGet("search/insights", params).catch((err) => {
+      // The first read of a big state is the slow one, so asking once more usually works.
+      if (!/too long/.test(err.message) || seq !== state.insightsSeq) throw err;
+      return apiGet("search/insights", params);
+    });
     if (seq !== state.insightsSeq) return; // the filters changed: this answer is for the old ones
     state.insights = insights;
     renderEmptyResults();
@@ -5818,10 +5845,15 @@ async function runInsights() {
     state.insights = false;
     renderEmptyResults();
     console.log("[insights] " + err.message);
-    const box = document.getElementById("availability");
-    box.classList.remove("is-stale");
-    box.hidden = true;
+    if (rough) renderRoughCount(rough, false);
+    else {
+      const box = document.getElementById("availability");
+      box.classList.remove("is-stale");
+      box.hidden = true;
+    }
   } finally {
+    ended = true;
+    if (insights) clearTimeout(slow);
     state.insightsRunning = false;
     if (state.insightsWaiting) { state.insightsWaiting = false; runInsights(); }
   }
@@ -5859,6 +5891,15 @@ document.getElementById("editFiltersBtn").addEventListener("click", () => {
   const headerH = document.querySelector(".app-header").getBoundingClientRect().height;
   window.scrollTo({ top: Math.max(0, panel.getBoundingClientRect().top + window.scrollY - headerH - 12), behavior: "smooth" });
 });
+
+// Before the real count is in: a ceiling, and said as one.
+function renderRoughCount(most, counting) {
+  const box = document.getElementById("availability");
+  box.hidden = false;
+  box.className = "availability";
+  box.title = "Every lead in these states and specialties, before your other filters and without taking off claimed ones or ones you've already seen.";
+  box.innerHTML = `<span class="avail-main">Up to <strong class="avail-left">${formatCount(most.total)}</strong> leads${counting ? ' <span class="avail-of">still counting…</span>' : ""}</span>`;
+}
 
 function renderAvailability(ins) {
   const box = document.getElementById("availability");

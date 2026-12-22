@@ -1,5 +1,24 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Dead numbers crossed out, next steps planned in one go, first calls by business, a quick estimate, and View leads back in sight (NOT DEPLOYED)
+
+**Objective.** Build the four improvements the user chose, and bring back seeing each rep's claimed leads, which the user reported as gone.
+
+**Why (read-only figures).** In the last 90 days 251 calls went to a number over an hour after it had been flagged, 250 of them by another rep, and 206 more to a number flagged on another listing. 171 of 173 warm claimed leads had no date. 2,022 claimed leads were never called, but they are 461 untouched businesses: 1,180 are other locations of a business already being worked. The count above a search timed out 76 times in 21 days.
+
+**Actions Completed.**
+- **Dead numbers** (`docs/badnumbers.js`, new): flagged numbers are crossed out in Prospect, Claimed and Today. Another working number takes their place where there is one. The opened card says who flagged it and when, and "It works" takes the flag back. "Not in service" also counts on other listings of the same number; "wrong number" does not. Call mode knows them too, but a number flagged on another listing never moves a lead to Disconnected by itself.
+- **Plan all** in "Needs a next step" on Today: 5 or 10 a day, skipping weekends, Dec 25 and Jan 1, with Undo. `POST /leads/reminders` only fills leads that have no date; Undo removes only those dates. The list also includes warm spellings from the sheet, such as "No - Show / Callback". This is for the list only: ownership rules did not change.
+- **Ready for a first call** shows one row per business, Medicare billers first, and leaves out businesses with another location already worked.
+- **Quick estimate** ("Up to 5,140 leads") after 2.5 seconds while the exact count runs, from `territory_totals` (about 0.3 seconds). It includes claimed leads, so it is an upper limit. The exact count now stops after 10 seconds and is asked once more by the page.
+- **View leads** was moved inside the opened row of Insights > Team by the Insights and Admin rebuild (`48466f6`), so it looked removed. It is back on every row there and in Admin > People, and the window has a Person menu to go from one rep to the next. The list sends only the columns it shows (the longest was 9.5 MB).
+- Names on Today no longer get squeezed when the side menu is collapsed (around 1024 px) or on the smallest phones.
+- Page versions: app 99, today 29, callmode 23, dialtrack 4, callresult 2, remind 2, claimguard 3, badnumbers 1, insights 21, controls 18, style.css 132.
+
+**Database / System Result.** No SQL and no data changed. The Worker has three changes that must go out before the page: `GET /search/insights/rough`, `POST /leads/reminders`, and `numbers` on `/leads/bad-numbers`. Tests: 570 of 570 pass. Sizes 320 to 1920 were checked in the local preview with invented records.
+
+**Safety Status.** Local only: not committed, not deployed. Live data was only read. Not checked in the signed-in app.
+
 ## 2026-12-22 — Faster searches, and empty searches that say why
 
 **Objective.** In the last 21 days 165 of 727 searches came back empty, and in 95 of those the next search was the same one again. The page said "No leads matched" even when the rep had already seen every lead, or a teammate had the business they looked up. From December 15 to 22 the middle search of each day took 3.5 to 5.6 seconds.

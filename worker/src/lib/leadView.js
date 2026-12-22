@@ -5,7 +5,7 @@
 //   buildTodayView    the lists, numbers and nudges of the Today screen from a rep's leads
 import { allCallEvents, noteKind, parseNoteLines, tapsToLines, HELD_STATUS } from "./teamActivity.js";
 import { classifyResult } from "./bestTimes.js";
-import { PROMISING_STATUSES, canonicalStatus, isPromising } from "./statuses.js";
+import { PROMISING_STATUSES, canonicalStatus, cleanStatus } from "./statuses.js";
 
 const DAY = 86_400_000;
 
@@ -127,7 +127,47 @@ function streakOf(days, todayIdx) {
   return n;
 }
 
-const CAPS = { review: 50, meetingsToday: 50, callbacks: 100, next: 50, firstCalls: 100, stale: 50, upNext: 6, retry: 60 };
+// How close a lead is to signing (its place in PROMISING_STATUSES), or -1 when it isn't on the way. Statuses brought over
+// from the sheet count too. Only Today reads them this way: which leads stay with a rep still goes by isPromising.
+const FROM_SHEET = [[/^no show\b/, "callback"], [/^meeting attended$/, "meeting held"], [/^(trial sent|pending \w+|not ready|(on )?hold)$/, "follow up"]];
+export function warmStage(status) {
+  const text = cleanStatus(status);
+  const known = canonicalStatus(status) || (FROM_SHEET.find(([words]) => words.test(text)) || [])[1];
+  return PROMISING_STATUSES.indexOf(known);
+}
+
+// The leads never called, as one row per business. A business with another location already worked is left out (and
+// counted). The location with a person to ask for goes first, then the one billing Medicare most. Businesses that share
+// a phone number are one call. Medicare billers first, then the longest waiting.
+export function firstCallBusinesses(leads, uncalled) {
+  const businessOf = (l) => l.groupId || `lead:${l.npi}`;
+  const worked = new Set(leads.filter((l) => !uncalled.has(l.npi)).map(businessOf));
+  const claims = (l) => Number(l.medicareClaims) || 0;
+  const waiting = new Map();
+  let others = 0;
+  for (const l of leads) {
+    if (!uncalled.has(l.npi)) continue;
+    const id = businessOf(l);
+    if (worked.has(id)) others += 1;
+    else if (waiting.has(id)) waiting.get(id).push(l);
+    else waiting.set(id, [l]);
+  }
+  const rows = [...waiting.values()].map((list) => {
+    const best = list.slice().sort((a, b) => Boolean(b.contactPhone) - Boolean(a.contactPhone) || claims(b) - claims(a) || t(a.claimedAt) - t(b.claimedAt))[0];
+    return { ...best, places: list.length };
+  }).sort((a, b) => claims(b) - claims(a) || t(a.claimedAt) - t(b.claimedAt));
+  const byPhone = new Map();
+  const items = rows.filter((row) => {
+    const phone = String(row.contactPhone || row.companyPhone || "").replace(/\D/g, "").slice(-10);
+    const same = phone.length === 10 && byPhone.get(phone);
+    if (same) same.places += row.places;
+    else if (phone.length === 10) byPhone.set(phone, row);
+    return !same;
+  });
+  return { items, others };
+}
+
+const CAPS = { review: 50, meetingsToday: 50, callbacks: 100, next: 100, firstCalls: 100, stale: 50, upNext: 6, retry: 60 };
 
 // "Try again": the last call that said anything about being answered went to voicemail or nobody picked up.
 // Worth another dial once a few hours have passed, and for two weeks after. The browser picks the ones whose
@@ -170,15 +210,15 @@ export function buildTodayView(leads, opts) {
   for (const tap of opts.taps || []) if (t(tap.tapped_at) > t(tappedAt.get(String(tap.npi)))) tappedAt.set(String(tap.npi), tap.tapped_at);
   // Interested, follow up, meeting or contract, and no date for what happens next. The closest to signing first.
   const next = leads
-    .filter((l) => isPromising(l.status) && !queued.has(l.npi) && !reviewing.has(l.npi) && !(t(l.meetingAt) && !pastMeeting(l)) && !(t(l.reminderAt) > nowMs))
-    .map((l) => ({ lead: l, stage: PROMISING_STATUSES.indexOf(canonicalStatus(l.status)), last: lastActivityMs({ ...l, lastTapAt: tappedAt.get(String(l.npi)) }) }))
+    .filter((l) => warmStage(l.status) >= 0 && !queued.has(l.npi) && !reviewing.has(l.npi) && !(t(l.meetingAt) && !pastMeeting(l)) && !(t(l.reminderAt) > nowMs))
+    .map((l) => ({ lead: l, stage: warmStage(l.status), last: lastActivityMs({ ...l, lastTapAt: tappedAt.get(String(l.npi)) }) }))
     .sort((a, b) => b.stage - a.stage || a.last - b.last);
   const needNext = new Set(next.map((x) => x.lead.npi));
-  // Never called: a tap on the number is a call, even with no result logged. Longest waiting first.
+  // Never called: a tap on the number is a call, even with no result logged.
   const firstCalls = leads
-    .filter((l) => isNew(l) && !String(l.notes || "").trim() && !l.meetingAt && !queued.has(l.npi) && !tappedAt.has(String(l.npi)))
-    .sort((a, b) => t(a.claimedAt) - t(b.claimedAt));
+    .filter((l) => isNew(l) && !String(l.notes || "").trim() && !l.meetingAt && !queued.has(l.npi) && !needNext.has(l.npi) && !tappedAt.has(String(l.npi)));
   const uncalled = new Set(firstCalls.map((l) => l.npi));
+  const businesses = firstCallBusinesses(leads, uncalled);
   const stale = leads
     .map((l) => (tappedAt.has(String(l.npi)) ? { ...l, lastTapAt: tappedAt.get(String(l.npi)) } : l))
     .filter((l) => isStale(l, nowMs, staleDays) && !queued.has(l.npi) && !reviewing.has(l.npi) && !needNext.has(l.npi) && !uncalled.has(l.npi)) // each lead is in one list
@@ -230,7 +270,8 @@ export function buildTodayView(leads, opts) {
     callbacks: cap(callbacks, CAPS.callbacks),
     callbacksTotal: callbacks.length,
     next: { total: next.length, items: cap(next.map((x) => ({ ...x.lead, quietDays: x.last > 0 ? Math.max(0, Math.floor((nowMs - x.last) / DAY)) : 0 })), CAPS.next) },
-    firstCalls: { total: firstCalls.length, items: cap(firstCalls, CAPS.firstCalls) },
+    // total: businesses. leads: every lead never called. others: those whose business is already being worked.
+    firstCalls: { total: businesses.items.length, leads: firstCalls.length, others: businesses.others, items: cap(businesses.items, CAPS.firstCalls) },
     stale: { total: stale.length, days: staleDays, items: cap(stale.map((s) => ({ ...s.lead, quietDays: Math.floor((nowMs - s.last) / DAY) })), CAPS.stale) },
     retry: { total: retry.length, items: cap(retry, CAPS.retry) },
     nextMeeting,

@@ -340,6 +340,13 @@ app.get("/search/insights", async (c) => {
   return c.json(ok(data));
 });
 
+// A quick ceiling from the per-specialty totals, shown while the real count is still running.
+app.get("/search/insights/rough", async (c) => {
+  const criteria = await insightsCriteria(c);
+  if (insightsNotApplicable(criteria)) return c.json(ok({ total: null }));
+  return c.json(ok(await SearchInsights.getRoughCount(supabaseFor(c), criteria)));
+});
+
 app.get("/search/quickpicks", async (c) => {
   const caps = await SearchInsights.getCapabilities(c.get("config"), supabaseFor(c));
   if (!caps.advanced) return c.json({ success: false, status: 409, error: caps.reason }, 409);
@@ -478,7 +485,7 @@ app.post("/leads/status", async (c) => {
 
 // A tap on the lead's phone number: logged as a call. Body: { npi, number }.
 // Phone numbers the team found to be wrong (sql/038): list them for a set of leads, flag one, take a flag back.
-app.get("/leads/bad-numbers", async (c) => c.json(ok(await badNumbers.listForNpis(supabaseFor(c), c.req.query("npis")))));
+app.get("/leads/bad-numbers", async (c) => c.json(ok(await badNumbers.listForNpis(supabaseFor(c), c.req.query("npis"), c.req.query("numbers")))));
 app.post("/leads/bad-number", async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const session = c.get("session");
@@ -573,6 +580,11 @@ app.post("/leads/reminder", async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const data = await leadsRepo.setLeadReminder(supabaseFor(c), body.npi, body.reminderAt, c.get("session"));
   return c.json(ok(data));
+});
+
+app.post("/leads/reminders", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await leadsRepo.setLeadReminders(supabaseFor(c), body.items, c.get("session"), { undo: body.undo === true })));
 });
 
 // The rep's own meeting plan for a lead: time, reminder lead time, contact

@@ -34,3 +34,11 @@ test('every pick is in the future and comes out as an ISO time', () => {
     assert.ok(r.describe(c.token, tue10am).length > 0);
   }
 });
+
+test('spreading leads skips weekends, Christmas and New Year', () => {
+  const days = r.spread(12, 2, new Date(2026, 11, 22, 10)); // Tuesday 22 December
+  assert.deepEqual(days.map((d) => `${d.getMonth() + 1}/${d.getDate()}`), ['12/23', '12/23', '12/24', '12/24', '12/28', '12/28', '12/29', '12/29', '12/30', '12/30', '12/31', '12/31']);
+  assert.equal(days[0].getHours(), 16);
+  assert.equal(r.spread(13, 2, new Date(2026, 11, 22, 10)).at(-1).getDate(), 4);
+  assert.deepEqual(r.spread(0, 5), []);
+});

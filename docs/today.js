@@ -33,6 +33,9 @@
 
   let view = null;
   let again = { items: [], more: false }; // Prospect leads this rep called without luck, ready for another try
+  let planning = false; // "Plan all" is open under "Needs a next step"
+  let planned = null; // the days just set there, to take back: { items, until }
+  const PER_DAY = [5, 10];
   let followUps = []; // follow-up dates the rep set on leads (sql/051) that have come due
   const STALE_KEY = "dmeStaleDays";
   const time = (iso) => Date.parse(iso) || 0;
@@ -254,10 +257,16 @@
         </div>`).join(""), { hint: "Overdue first." });
     }
 
+    if (planned) {
+      html += `<section class="today-card plan-done" role="status"><span><strong>${planned.items.length} lead${planned.items.length === 1 ? "" : "s"} planned</strong>, the last on ${escapeHtml(rowDate(planned.until))}. They come up as callbacks on their day.</span><button type="button" class="btn btn-ghost btn-small" data-today="plan-undo">Undo</button></section>`;
+    }
+
     if (b.next.length) {
       const shown = b.next.slice(0, FIRST_CALLS_SHOWN);
       const more = b.nextTotal - shown.length;
-      html += section("next", "Needs a next step", b.nextTotal, shown.map((l) => `
+      const plan = planning ? `<div class="plan-pick"><span>Give ${b.next.length === b.nextTotal ? "each" : `the first ${b.next.length}`} a day to call, closest to signing first.</span>${PER_DAY.map((n) =>
+        `<button type="button" class="btn btn-ghost btn-small" data-today="plan" data-per-day="${n}">${n} a day <small>until ${escapeHtml(rowDate(window.dmeRemind.spread(b.next.length, n).at(-1)))}</small></button>`).join("")}<button type="button" class="btn btn-ghost btn-small" data-today="plan-close">Cancel</button></div>` : "";
+      html += section("next", "Needs a next step", b.nextTotal, plan + shown.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
           <span class="today-when"><span class="status-tag">${escapeHtml(l.status)}</span>${l.quietDays ? `<small>${l.quietDays} day${l.quietDays === 1 ? "" : "s"} quiet</small>` : ""}</span>
@@ -267,7 +276,7 @@
             ${openHtml(l)}
           </div>
         </div>`).join("") + (more > 0 ? `<div class="today-more">+ ${more} more. Setting a date takes a lead off this list.</div>` : ""),
-      { hint: "Interested, meeting or contract, with nothing scheduled.", tone: "is-attention", action: `<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="start-next">Call these ${b.next.length}</button>` });
+      { hint: "Interested, meeting or contract, with nothing scheduled.", tone: "is-attention", action: `${b.next.length > 1 && !planning ? '<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="plan-open">Plan all</button>' : ""}<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="start-next">Call these ${b.next.length}</button>` });
     }
 
     if (retry.length) {
@@ -304,10 +313,10 @@
       html += section("first", "Ready for a first call", b.firstTotal, shown.map((l) => `
         <div class="today-row">
           ${whoHtml(l)}
-          <span class="today-when"><span class="muted-note">Claimed ${escapeHtml(rowDate(l.claimedAt || l.lastUpdated))}</span></span>
+          <span class="today-when"><span class="muted-note">Claimed ${escapeHtml(rowDate(l.claimedAt || l.lastUpdated))}</span>${l.places > 1 ? `<small>${l.places} locations</small>` : ""}</span>
           ${actionsHtml(l)}
         </div>`).join("") + (more > 0 ? `<div class="today-more">+ ${more} more. They stay yours until you call them or put them back.</div>` : ""),
-      { hint: "You claimed these and nobody has called them yet.", action: `<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="start-first">Call ${b.firstCalls.length > 1 ? `${Math.min(FIRST_CALLS_A_DAY, b.firstCalls.length)} now` : "now"}</button>` });
+      { hint: "One row per business, Medicare billers first.", action: `<button type="button" class="btn btn-ghost btn-small today-card-link" data-today="start-first">Call ${b.firstCalls.length > 1 ? `${Math.min(FIRST_CALLS_A_DAY, b.firstCalls.length)} now` : "now"}</button>` });
     }
 
     if (tries.length) {
@@ -561,6 +570,9 @@
     }
     else if (act === "open" && lead) openInClaimed(lead);
     else if (act === "set-date" && lead) window.dmeNextStep?.ask(lead.npi, rowName(lead.name));
+    else if (act === "plan-open" || act === "plan-close") { planning = act === "plan-open"; render(); }
+    else if (act === "plan") plan(Number(btn.dataset.perDay), btn);
+    else if (act === "plan-undo") undoPlan(btn);
     else if (act === "log" && lead) window.dmeCall.start([lead], "claimed");
     else if (act === "review" && lead) openOutcome(lead);
     else if (act === "fu-start") {
@@ -584,6 +596,32 @@
       const list = act === "start-first" ? firstFew(b) : act === "start-next" ? openFirst(b.next) : act === "start-stale" ? openFirst(b.stale) : todaysCalls(b);
       window.dmeCall.start(unique(list), "claimed");
     }
+  }
+
+  /* ---------- a day for every warm lead ---------- */
+
+  async function plan(perDay, btn) {
+    const list = buckets().next;
+    if (!list.length) return;
+    const days = window.dmeRemind.spread(list.length, perDay);
+    btn.closest(".plan-pick").querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    try {
+      const { done } = await apiPost("leads/reminders", { items: list.map((l, i) => ({ npi: l.npi, reminderAt: days[i].toISOString() })) });
+      planning = false;
+      planned = done.length ? { items: done, until: done[done.length - 1].reminderAt } : null;
+      state.claimedLoaded = false;
+    } catch (err) { showToast(err.message, true); }
+    await refresh();
+  }
+
+  async function undoPlan(btn) {
+    btn.disabled = true;
+    try {
+      await apiPost("leads/reminders", { items: planned.items, undo: true });
+      planned = null;
+      state.claimedLoaded = false;
+    } catch (err) { showToast(err.message, true); }
+    await refresh();
   }
 
   /* ---------- "How did it go?" ---------- */
@@ -745,7 +783,7 @@
   const hooks = window.dmeHooks;
   hooks.onView = (view) => {
     if (view === "today") { refresh(); startTimer(); }
-    else stopTimer();
+    else { stopTimer(); planning = false; planned = null; }
   };
   const previousChanged = hooks.onClaimedChanged;
   hooks.onClaimedChanged = () => { previousChanged?.(); refresh(); };
@@ -764,18 +802,20 @@
     closeOutcome();
     view = null;
     again = { items: [], more: false };
+    planning = false;
+    planned = null;
     if (badge) badge.hidden = true;
     if (panel) panel.innerHTML = "";
   };
 
   // The page may have been reloaded while already signed in; app.js ran its
   // sign-in step before this file existed.
-  // How many of their own leads this rep has never called, and a way to start on them (the note before claiming more).
+  // How many businesses of their own this rep has never called, and a way to start on them (the note before claiming more).
   const uncalled = async () => { if (!view) await refresh(); return view ? view.firstCalls.total : 0; };
   const callUncalled = () => window.dmeCall.start(firstFew(buckets()), "claimed");
   const prospect = (npi) => again.items.find((x) => x.npi === npi)?.company || null;
   // A result was saved on one of them (callresult.js): it leaves the list.
   const prospectCalled = (npi) => { if (state.view === "today" && view && prospect(npi)) render(); };
-  window.dmeToday = { openInClaimed, prospect, prospectCalled, uncalled, callUncalled, callsADay: FIRST_CALLS_A_DAY, refresh, rerender: () => { if (state.view === "today") render(); } };
+  window.dmeToday = { openInClaimed, prospect, lead: byNpi, due: (npi) => followUps.find((x) => x.npi === npi)?.company || null, prospectCalled, uncalled, callUncalled, callsADay: FIRST_CALLS_A_DAY, refresh, rerender: () => { if (state.view === "today") render(); } };
   if (getSession()) hooks.onSignedIn();
 })();

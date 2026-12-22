@@ -229,7 +229,7 @@
     const fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
     return card(`Reps ${tip(`Open leads and overdue callbacks are as of now; the other numbers are for the time chosen at the top. ${COUNTING}`, "these numbers")}`, `
       <div class="rep-list">
-        <div class="rep-row rep-head" aria-hidden="true"><span>Person</span><span>Calls</span><span>Booked</span><span>Held</span><span>Open leads</span><span></span></div>
+        <div class="rep-row rep-head" aria-hidden="true"><span>Person</span><span>Calls</span><span>Booked</span><span>Held</span><span>Open leads</span><span></span><span></span></div>
         ${rows.map((r) => {
           const p = known.get(r.id);
           const u = extra.get(r.id);
@@ -237,7 +237,8 @@
           return `<details class="rep" data-fold="rep-${esc(r.id)}"${openRows.has(`rep-${r.id}`) ? " open" : ""}>
             <summary class="rep-row"><span class="rep-who">${window.dmeAvatars ? window.dmeAvatars.html(r.name, 30) : ""}<span>${esc(r.name)}</span>${r.isAdmin ? ' <span class="role-badge">Admin</span>' : ""}</span>
               ${cell("Calls", total(r, "calls"))}${cell("Booked", total(r, "meetingsBooked"))}${cell("Held", total(r, "meetingsHeld"))}${cell("Open leads", r.openLeads)}
-              <span class="rep-state">${st ? `<span class="state-pill ${st.cls}">${st.text}</span>` : ""}</span></summary>
+              <span class="rep-state">${st ? `<span class="state-pill ${st.cls}">${st.text}</span>` : ""}</span>
+              <span class="rep-view">${u ? `<button type="button" class="btn btn-ghost btn-small" data-admin-view-leads data-user-id="${esc(r.id)}" data-display-name="${esc(r.name)}">View leads</button>` : ""}</span></summary>
             <div class="rep-more"><dl>
               ${fact("Leads claimed", num(total(r, "claims")))}
               ${fact("No-shows", num(total(r, "noShows")))}
@@ -245,7 +246,7 @@
               ${fact("Overdue callbacks", num(r.overdue))}
               ${p ? fact("Never called", num(p.neverContacted)) + fact("Last active", esc(capital(ago(p.lastActive)))) + fact("Actions, last 7 days", `${num(p.weekNow)} <small>was ${num(p.weekPrev)}</small>`) : ""}
               ${u ? fact("Searches", num(u.distinctSearches)) + fact("Disconnected", num(u.disconnectedCount)) + fact("Ideas sent", num(u.suggestionsCount)) : ""}
-            </dl>${u ? `<button type="button" class="btn btn-ghost btn-small" data-admin-view-leads data-user-id="${esc(r.id)}" data-display-name="${esc(r.name)}">View leads</button>` : ""}</div>
+            </dl></div>
           </details>`;
         }).join("")}
       </div>`, `<span class="card-aside">${num(d.team.active7)} of ${num(d.team.total)} active this week</span>`);
@@ -730,7 +731,10 @@
       if (box.hidden) openRows.delete(write.dataset.insNote); else { openRows.add(write.dataset.insNote); box.querySelector("textarea").focus(); }
     }
     const leads = e.target.closest("[data-admin-view-leads]");
-    if (leads) openAdminUserLeads(leads.dataset.userId, leads.dataset.displayName);
+    if (leads) {
+      e.preventDefault(); // the button sits in a row that opens: only show the leads
+      openAdminUserLeads(leads.dataset.userId, leads.dataset.displayName);
+    }
   });
 
   document.addEventListener("toggle", (e) => {

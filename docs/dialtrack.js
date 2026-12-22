@@ -41,6 +41,8 @@
     return "";
   }
 
+  window.dmeDial = { npiFor };
+
   function remember(npi, notes) {
     const lead = (state.claimedLeads || []).find((l) => l.npi === npi);
     if (lead && notes !== undefined) lead.notes = notes;
