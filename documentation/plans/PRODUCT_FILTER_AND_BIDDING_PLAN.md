@@ -1,6 +1,6 @@
 # Product filter, bidding label and extra names and phones
 
-**Status.** Phase 1 built 2026-12-22, not live: `sql/070` not run, nothing loaded, Worker and frontend not deployed. Phases 2 and 3 not started.
+**Status.** Phase 1 live since 2026-12-22 (8,221 rows of 2024 data), not yet checked in a browser. Phases 2 and 3 not started.
 **Author.** Caro (with Claude).
 
 ## Goal
@@ -59,7 +59,7 @@ As built, where it differs:
 - The shared code list is `scripts/tests/product_codes.json` (1,263 codes, sorted by the card's own rule). A test on each side checks it.
 - An older year than the one loaded is refused too.
 
-**To go live, in this order:** run `sql/070`; load with `--apply`; deploy the Worker; push the frontend; check in a browser.
+**Each year:** when CMS publishes a new year, run the loader with `--dry-run`, then `--apply`.
 
 ## Phase 2: bidding label and filter
 

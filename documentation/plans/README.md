@@ -55,7 +55,7 @@ While [`architecture/`](../architecture/) documents the system as it currently r
   Flag suppliers whose Medicare billing was revoked and leave them out of searches (phase 1); enrollment badge (phase 2, not started).
 - **[`MEDICARE_ADVANTAGE_DATA_PLAN.md`](MEDICARE_ADVANTAGE_DATA_PLAN.md)** `[Phase A live; B built, not live; C not started]`  
   Leads beyond regular Medicare billers: a "No Medicare billing on record" filter (phase A), a Medicare Advantage label (B), biggest insurers per county (C).
-- **[`PRODUCT_FILTER_AND_BIDDING_PLAN.md`](PRODUCT_FILTER_AND_BIDDING_PLAN.md)** `[Phase 1 built, not live]`  
+- **[`PRODUCT_FILTER_AND_BIDDING_PLAN.md`](PRODUCT_FILTER_AND_BIDDING_PLAN.md)** `[Phase 1 live]`  
   Search by what a supplier bills Medicare for (phase 1), a label for Medicare's next bidding round (2), other business names and phones (3).
 - **[`LEAD_OUTCOMES_PLAN.md`](LEAD_OUTCOMES_PLAN.md)** `[📝 Draft / RFC]`  
   Read-only `lead_outcomes` table fed from the BD MEETINGS tabs (Onboarded, Contract Sent, Dead, Disqualified): real conversion labels for lead chips, funnel checks, and later score calibration and prediction.
@@ -85,7 +85,7 @@ While [`architecture/`](../architecture/) documents the system as it currently r
 | [`MASTER_PLAN_NAME_HISTORY_ADDENDUM.md`](MASTER_PLAN_NAME_HISTORY_ADDENDUM.md) | Addendum to Master Plan for aliases and name history | **📝 Draft / RFC** |
 | [`UNIFIED_DISCONNECTED_AND_KEYWORD_EXEMPTION_TRACKING_PLAN.md`](UNIFIED_DISCONNECTED_AND_KEYWORD_EXEMPTION_TRACKING_PLAN.md) | Unified call-mode disconnected flow & keyword exemption tracking | **📋 Ready for Review** |
 | [`MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md`](MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md) | Medicare-revoked flag and enrollment badge | **Phase 1 live** |
-| [`PRODUCT_FILTER_AND_BIDDING_PLAN.md`](PRODUCT_FILTER_AND_BIDDING_PLAN.md) | Product filter, Medicare bidding label, extra names and phones | **Phase 1 built, not live** |
+| [`PRODUCT_FILTER_AND_BIDDING_PLAN.md`](PRODUCT_FILTER_AND_BIDDING_PLAN.md) | Product filter, Medicare bidding label, extra names and phones | **Phase 1 live** |
 | [`LEAD_OUTCOMES_PLAN.md`](LEAD_OUTCOMES_PLAN.md) | BD MEETINGS outcomes as per-NPI conversion labels | **📝 Draft / RFC** |
 | [`ADVENT_CALENDAR_ART_LIST.md`](ADVENT_CALENDAR_ART_LIST.md) | Pictures still to paint for the December advent calendar | **🟡 In progress** |
 | [`UNCONFIRMED_SUGGESTIONS.md`](UNCONFIRMED_SUGGESTIONS.md) | Backlog of feature ideas and 2-way sheets sync concepts | **💡 Backlog** |

@@ -45,7 +45,7 @@ Another session had unfinished product-filter work open in this folder (`docs/ap
 
 The scheduled removal on 24 December still covers everything, because all the new files are in `docs/swamp/` or `swamp.js`.
 
-## 2026-12-22: Product filter built, Medicare bidding label planned (not live yet)
+## 2026-12-22: Product filter live, Medicare bidding label planned
 
 **Objective.** Find what else can be added to leads, plan the best of it, and build the first step: search by what a supplier bills Medicare for.
 
@@ -55,11 +55,11 @@ The scheduled removal on 24 December still covers everything, because all the ne
 - **Loader:** `scripts/nppes_ingest/supplier_products.py`, from CMS's yearly supplier-and-service file. Refuses a cut-off or overlapping read.
 - **App:** a "Products" menu in Prospect (CGM, orthotics & prosthetics, lymphedema) and a tag on leads in Prospect and Claimed. Both stay hidden until the data is loaded.
 
-**Database / System Result.** Production only read. sql/070 not run, nothing loaded, nothing deployed. Tests: Worker 577 of 577, loaders 138 of 138, sql/070 on a local in-memory database, Worker bundle builds. A dry run on the real CMS file took about 3 minutes and gives 8,221 rows for 7,807 suppliers: CGM 3,000, orthotics & prosthetics 4,898, lymphedema 323, the same as the plan. Not checked in a browser.
+**Database / System Result.** sql/070 run by the user. Loaded 8,221 rows (run `8de2d6ab-7cd1-4ef8-8345-b92e95891a87`, 2024 data), staging empty. Worker deployed from `ada025a`: version `84d1f5ca-2264-4e05-9e9d-9b3f17628711` (before it `bbb8dd93-035c-4658-949f-d4c0cca38c3a`), then the frontend pushed. Live searches in TX, FL, CA and PA returned only suppliers with the chosen product, in 0.7 to 2.0 s; the first one of all took 8.4 s. Tests: Worker 577 of 577, loaders 138 of 138, sql/070 on a local in-memory database, Worker bundle builds. A dry run on the real CMS file took about 3 minutes and gives 8,221 rows for 7,807 suppliers: CGM 3,000, orthotics & prosthetics 4,898, lymphedema 323, the same as the plan. Not checked in a browser.
 
-**Safety Status.** Safe. No lead, claim or existing data is changed by any of it.
+**Safety Status.** Safe. No lead, claim or existing data was changed.
 
-**Still to do.** Run sql/070, load, deploy, push, then check in a browser.
+**Still to do.** Check in a browser (Prospect, Products menu, e.g. Florida with CGM).
 
 ## 2026-12-22: Dead numbers crossed out, next steps planned in one go, first calls by business, a quick estimate, and View leads back in sight
 
