@@ -55,6 +55,15 @@ Caro's changes to the Michael Jackson day before it starts:
 - Front end only, nothing sent anywhere.
 - Removal: the scheduled task on 24 December deletes `docs/mj.js` and `docs/mj/` with the rest.
 
+**Deployed 2026-12-23, about 00:20.**
+- Site: pushed as d1051e4. The live site was confirmed serving `app.js?v=108` (`APP_BUILD` 8), `mj.js?v=2` and `swamp.js?v=11`, and every picture in `docs/mj/` answers 200.
+- Worker: `MIN_APP_BUILD` 8 deployed as version `83b1f951-bb14-468b-84fe-7ae575a28b08` (587 Worker tests passing).
+- Checked against the deployed Worker:
+  - health: 200;
+  - sign-in from the live site with build 7: 409 (press F5);
+  - with build 8, or without an Origin: 400 (no credentials sent);
+  - search without signing in: 401.
+
 ## 2026-12-22: Medicare Advantage: UnitedHealthcare suppliers loaded
 
 **Objective.** Finish the UnitedHealthcare lookup and add its suppliers to the Medicare Advantage label and filter.
