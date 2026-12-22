@@ -1659,8 +1659,9 @@
       const svg = root.querySelector("svg"); if (!svg) return;
       const copy = svg.cloneNode(true);
       await Promise.all([...copy.querySelectorAll("image")].map(async (el) => { const href = el.getAttribute("href"); if (href && !href.startsWith("data:")) el.setAttribute("href", await toDataUrl(new URL(href, document.baseURI).href)); }));
-      copy.querySelectorAll("[class]").forEach((el) => el.removeAttribute("class")); // a still picture, without the motion
       const eve = key === "finale-newyear" && root.querySelector("[data-ny]") ? newYear : null;
+      if (eve) window.dmeAdventNewYear.stillRoom(copy);
+      copy.querySelectorAll("[class]").forEach((el) => el.removeAttribute("class")); // a still picture, without the motion
       const vb = (svg.getAttribute("viewBox") || "0 0 320 220").split(/\s+/).map(Number);
       copy.setAttribute("width", vb[2] * 2); copy.setAttribute("height", vb[3] * 2); copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       const im = await loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copy)));
