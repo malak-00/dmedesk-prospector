@@ -1,5 +1,49 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Swamp week finale tonight at 10 PM, with every character, the team as ogres and All Star
+
+**Author.** Caro (with Claude).
+
+**Objective.** Move the finale to tonight at 10 PM with every character, and play "All Star" by Smash Mouth from YouTube instead of the made-up tune. Show the team-as-ogres picture, to download, in the finale, and in place of the team picture for today only. A different set of characters follows tomorrow.
+
+**Actions Completed.**
+
+- `docs/swamp.js` (v6):
+  - **Finale:** now 22 December from 10 PM Cairo time (it was 23 December, 8 PM). In about 12 seconds it brings out:
+    - the music window first;
+    - a pop-up for every one of the 11 pictures, one of them golden;
+    - four stickers, two parades of both walkers, both cut-outs peeking up and two showers of onion rain;
+    - green Caro, who stays quiet;
+    - big Shrek dropping his jaw.
+
+    Then everything else closes, the credits roll under the music, and Caro says goodbye. If the music window was closed early, the credits still come, offering "Play the music".
+  - **Music:**
+    - The official "Smash Mouth - All Star" video from SmashMouthVEVO, whose owner allows embedding, plays in a YouTube player (privacy-enhanced youtube-nocookie.com).
+    - The player is kept at YouTube's smallest allowed size, 200 × 200. YouTube does not allow a hidden player, so it cannot be audio only.
+    - No song file is stored. The user's MP3 copy was not used: the site is public and the song is copyrighted.
+    - The made-up hoedown is removed.
+    - The music never starts during a call or within 10 minutes of a phone click; "Play the music" is offered instead. It stops when call mode opens, the tab is hidden, "Stop the music" is clicked, or the window closes (X, "Bye, ogres", Escape, or the Caro switch).
+  - **The team as ogres** (`docs/swamp/ogre-team.webp`, supplied by Caro): the main picture in the finale window, with a "Download the picture" link. For today only it replaces the team picture on Home and Today (`avatar/team.webp`) through injected CSS. Switching the memes off brings the usual picture back.
+  - **Ends at midnight:** the Shrek set now ends at the end of 22 December (it was 23 December), ready for tomorrow's characters. From 23 December this file does nothing.
+- **Reaching open tabs:** `APP_BUILD` goes from 4 to 5 (`docs/app.js` v105), and `MIN_APP_BUILD` goes from 4 to 5 in the Worker, frontend first.
+- `docs/index.html`: `swamp.js` v6, `app.js` v105. Only these two lines were committed; another session's unfinished Advent changes in the same file were left out.
+
+**Checks.**
+- `node --check` passes.
+- jsdom: 149 checks, all passing. They cover:
+  - the finale at 9:50 PM (not yet), 10:05 PM and 11:40 PM;
+  - every picture showing, the music window and its player address, the picture and download link, and the 200 × 200 player;
+  - the Stop, Play and Bye buttons, and Escape;
+  - no music during a call or after a phone click, and stopping when call mode opens or the tab is hidden;
+  - the team-picture swap and its off switch;
+  - nothing from 23 December.
+- Worker tests: 587 of 587.
+- The YouTube player and the picture were not checked in a browser (AGENTS.md).
+
+**Database / System Result.** No SQL and no data change. The Worker change is one number.
+
+**Safety Status.** Pages only get this after pressing F5, which the Worker asks for at the next search or sign-in. Pages that have not reloaded keep the old finale (23 December, 8 PM) until they do. The scheduled removal on 24 December still covers everything, including `docs/swamp/ogre-team.webp`.
+
 ## 2026-12-22: Follow-up email, spoken notes and power hour (DEPLOYED)
 
 **Objective.** Three new things the user chose: make it quick to follow up a good call by email, make notes quicker than typing, and give the team something to do together.
