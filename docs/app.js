@@ -213,6 +213,7 @@ const state = {
   // What this deployment can do for search: { advanced: bool, reason? }; null until asked.
   searchCaps: null,
   quickPickCache: null,
+  insights: null, // the count for the search on screen (search/insights); null while counting, false if it failed
   insightsTimer: null,
   insightsSeq: 0,
   insightsRunning: false, // a count is being worked out...
@@ -2093,6 +2094,7 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
   els.searchMoreBtn.disabled = true;
   setStatus("busy", isMore ? "Searching more…" : "Searching…");
   if (!isMore) {
+    state.insights = null;
     els.resultsBody.innerHTML = `<tr class="empty-row"><td colspan="6"><div class="loading-row loading-row-slim"><span class="spinner"></span> <span id="searchStatusMsg">Searching NPPES registry…</span></div></td></tr>${skeletonRows(7, 6)}`;
   }
 
@@ -2148,6 +2150,7 @@ async function executeSearch(params, { isMore: more = false, isRescan = false } 
       }
     } else {
       const page = { companies: data.companies, excludedAsClaimed: data.excludedAsClaimed || 0, excludedAsRevoked: data.excludedAsRevoked || 0, excludedAsSaidNo: data.excludedAsSaidNo || 0 };
+      if (data.held) page.held = data.held; // claimed businesses a lookup found
       if (!data.companies.length && !ended) page.unfinished = true; // nothing yet, which is not "no matches"
       if (isMore) {
         // Appends a new page instead of overwriting -- earlier pages stay
@@ -2307,9 +2310,7 @@ function renderResults(excludedAsClaimed) {
   els.selectAll.checked = shown > 0 && state.selected.size === shown;
 
   if (companies.length === 0) {
-    els.resultsBody.innerHTML = state.resultPages[state.currentPage]?.unfinished
-      ? emptyRowHtml(6, "search", "Nothing new yet", "Everything read so far was already shown to you or claimed. Press Search more to keep looking.")
-      : emptyRowHtml(6, "search", "No leads matched that search", "Try a wider area, fewer specialties, or remove a filter chip above.");
+    renderEmptyResults();
     updateSelectionUI();
     return;
   }
@@ -2321,9 +2322,36 @@ function renderResults(excludedAsClaimed) {
   els.resultsBody.innerHTML = clusterInfo && window.dmeGroups
     ? window.dmeGroups.rowsHtml("prospect", companies, rowHtml, window.dmeGroups.prospectGroups(companies, clusterInfo), 6)
     : companies.map((c, i) => rowHtml(c, i)).join("");
+  // A lookup by name can find claimed businesses beside the free ones.
+  els.resultsBody.insertAdjacentHTML("beforeend", window.dmeEmptySearch.alsoHeld(state.resultPages[state.currentPage]?.held));
   attachRowHandlers();
   updateSelectionUI();
 }
+
+// Why the search came back empty (emptysearch.js). Drawn again when the count for this search arrives.
+function renderEmptyResults() {
+  const page = state.resultPages[state.currentPage];
+  if (!page || state.companies.length) return;
+  const p = state.lastSearchParams || {};
+  els.resultsBody.innerHTML = window.dmeEmptySearch.html({ page, insights: state.insights, lookup: Boolean(p.npi || p.lookupPhone || p.lookupText) });
+}
+
+els.resultsBody.addEventListener("click", (e) => {
+  const relax = e.target.closest("[data-relax]");
+  const mine = e.target.closest("[data-held-open]");
+  if (relax && RELAX_TO_CHIP[relax.dataset.relax]) {
+    removeFilterChip(RELAX_TO_CHIP[relax.dataset.relax], true);
+    els.form.requestSubmit();
+  } else if (e.target.closest("[data-show-again]")) {
+    const box = els.form.elements.resetProgress;
+    const was = box.checked;
+    box.checked = true; // read as the search starts, for this one search only
+    els.form.requestSubmit();
+    box.checked = was;
+  } else if (mine) {
+    window.dmeToday.openInClaimed({ name: mine.dataset.heldOpen });
+  }
+});
 
 function clearSelection() {
   state.selected.clear();
@@ -5592,7 +5620,7 @@ function renderFilterChips() {
     : "";
 }
 
-function removeFilterChip(key) {
+function removeFilterChip(key, quiet = false) {
   const form = els.form;
   if (["npi", "city", "minMedicareClaims"].includes(key)) form.elements[key].value = "";
   else if (["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked", "showSaidNo"].includes(key)) form.elements[key].checked = false;
@@ -5602,7 +5630,7 @@ function removeFilterChip(key) {
   else if (key === "years") document.getElementById("yearClearBtn").click();
   else if (key === "nameContains") nameContainsChipInput.setAll([]);
   renderFilterChips();
-  showToast("Filter removed — search again to apply it");
+  if (!quiet) showToast("Filter removed — search again to apply it");
 }
 
 document.getElementById("filterChips").addEventListener("click", (e) => {
@@ -5674,7 +5702,7 @@ applyNavRail();
 const RELAX_TO_CHIP = {
   hasPhone: "hasPhone", hasDecisionMaker: "hasDecisionMaker", activeMedicare: "activeMedicare", noMedicareBilling: "noMedicareBilling", medicareAdvantage: "medicareAdvantage",
   newSupplier: "newSupplier", establishedSupplier: "establishedSupplier", untouched: "untouched", tag: "tag", objection: "objection",
-  minMedicareClaims: "minMedicareClaims", lastUpdatedYears: "years", city: "city", nameContains: "nameContains", taxonomy: "taxonomy",
+  minMedicareClaims: "minMedicareClaims", lastUpdatedYears: "years", zip: "npi", city: "city", nameContains: "nameContains", taxonomy: "taxonomy",
 };
 
 function formatCount(n, capped) {
@@ -5779,12 +5807,16 @@ async function runInsights() {
   try {
     insights = await apiGet("search/insights", params);
     if (seq !== state.insightsSeq) return; // the filters changed: this answer is for the old ones
+    state.insights = insights;
+    renderEmptyResults();
     renderAvailability(insights);
     renderSearchProgress(insights);
     state.insightsLeft = insights.lookup || insights.empty ? 0 : insights.left;
     syncSearchMoreButton();
   } catch (err) {
     if (seq !== state.insightsSeq) return;
+    state.insights = false;
+    renderEmptyResults();
     console.log("[insights] " + err.message);
     const box = document.getElementById("availability");
     box.classList.remove("is-stale");
@@ -5839,7 +5871,8 @@ function renderAvailability(ins) {
     box.innerHTML = '<span class="avail-main">Pick a state, city or specialty to see how many leads are available.</span>';
     return;
   }
-  const none = ins.matched === 0 || ins.left === 0;
+  // The empty table below says why and offers the ways out; once is enough.
+  const none = (ins.matched === 0 || ins.left === 0) && !(state.resultPages.length && !state.companies.length);
   box.className = `availability${none ? " is-empty" : ""}`;
   // The number that matters first; the rest of the sum is on hover.
   let html = `<span class="avail-main"><strong class="avail-left">${formatCount(ins.left, ins.capped.left)}</strong> left for you <span class="avail-of">of ${formatCount(ins.matched, ins.capped.matched)} that match</span></span>`;

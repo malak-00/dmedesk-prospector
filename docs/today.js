@@ -776,6 +776,6 @@
   const prospect = (npi) => again.items.find((x) => x.npi === npi)?.company || null;
   // A result was saved on one of them (callresult.js): it leaves the list.
   const prospectCalled = (npi) => { if (state.view === "today" && view && prospect(npi)) render(); };
-  window.dmeToday = { prospect, prospectCalled, uncalled, callUncalled, callsADay: FIRST_CALLS_A_DAY, refresh, rerender: () => { if (state.view === "today") render(); } };
+  window.dmeToday = { openInClaimed, prospect, prospectCalled, uncalled, callUncalled, callsADay: FIRST_CALLS_A_DAY, refresh, rerender: () => { if (state.view === "today") render(); } };
   if (getSession()) hooks.onSignedIn();
 })();

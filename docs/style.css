@@ -1735,6 +1735,18 @@ h3,
 .empty-title { font-family: var(--font-display); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
 .empty-body { margin: 0 0 8px; font-size: 14px; color: var(--muted); line-height: 1.55; }
 .empty-state .btn-primary { margin-left: 0; }
+/* Why a search came back empty, and the ways out of it. */
+.empty-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.empty-state.empty-search { max-width: 640px; }
+.empty-ways { max-width: 100%; }
+.empty-ways .btn.btn-small { flex: 0 1 auto; min-width: 0; max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.empty-ways b { margin-left: 4px; color: var(--score-high); font-variant-numeric: tabular-nums; }
+.held-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; width: 100%; max-width: 640px; margin: 6px auto 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; text-align: left; font-size: 14px; }
+.held-main { flex: 1 1 180px; min-width: 0; }
+.held-who { flex: 0 1 auto; }
+.held-row strong { display: block; font-weight: 600; color: var(--ink); }
+.held-row small { color: var(--muted); font-size: 12.5px; }
+.held-also .empty-search { padding: 14px 0; }
 .empty-saved { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin-top: 12px; }
 .empty-saved:empty { display: none; }
 .saved-chip { cursor: pointer; font-family: var(--font-ui); }

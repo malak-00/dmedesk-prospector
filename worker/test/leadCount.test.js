@@ -55,7 +55,7 @@ function page() {
     els: { form: { classList: { contains: () => false } } }, document: { getElementById: () => box },
     apiGet: (path, params) => new Promise((resolve, reject) => pending.push({ params, resolve, reject })),
     loadQuickPicks: async (params) => { picksFor.push(params); return []; },
-    renderAvailability: (ins) => shown.push(ins.left), renderSearchProgress() {}, renderQuickPicks() {}, syncSearchMoreButton() {}, scheduleInsights() {},
+    renderEmptyResults: () => {}, renderAvailability: (ins) => shown.push(ins.left), renderSearchProgress() {}, renderQuickPicks() {}, syncSearchMoreButton() {}, scheduleInsights() {},
   };
   ctx.insightParams = () => ctx.filters;
   vm.createContext(ctx);

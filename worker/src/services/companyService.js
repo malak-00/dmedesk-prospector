@@ -48,9 +48,10 @@ const FIRST_PAGE_FACTOR = 4;  // ...or this many times what the variant has to s
 // reads back as "done" instead of querying past the variant's real
 // total, which fakeNPI 500s on rather than returning an empty page.
 const EXHAUSTED_SKIP = -1;
-// 26, because the checks around them take about 20 more and a request may make 50 in all. Past that the last steps
+// 24, because the checks around them can take about 25 more and a request may make 50 in all. Past that the last steps
 // fail without a word, and one of them is remembering which leads the rep was shown.
-const MAX_NPPES_FETCHES_PER_REQUEST = 26;
+const MAX_NPPES_FETCHES_PER_REQUEST = 24;
+const MAX_HELD_SHOWN = 10;       // claimed businesses named in the answer to a lookup
 const BROAD_SEARCH = 20;         // more pairs than this and each has only a lead or two to show...
 const BROAD_FIRST_PAGE_MIN = 30; // ...so fewer rows are read, which also keeps the checks on them few
 // fakeNPI runs on a Nano-tier Supabase project -- firing every variant's
@@ -210,10 +211,9 @@ async function getOwnedGroupNpisAmongSafe(supabase, userId, providers) {
 // Marks results that were claimed and worked before and then returned to
 // Prospect, so a rep sees "voicemail on Oct 2 by Ana" before claiming them
 // again. Best-effort: a lookup failure leaves the results unmarked.
-async function attachPriorContactSafe(supabase, companies) {
+async function attachPriorContactSafe(loading, companies) {
   try {
-    const npis = companies.flatMap((c) => [c.npi, ...((c.locations || []).map((l) => l.npi))]).filter(Boolean);
-    const prior = await leadsRepo.getPriorContactAmong(supabase, npis);
+    const prior = await loading;
     if (prior.size === 0) return companies;
     return companies.map((company) => {
       const matches = [company.npi, ...((company.locations || []).map((l) => l.npi))]
@@ -231,10 +231,9 @@ async function attachPriorContactSafe(supabase, companies) {
 
 // Team tags and the number of comments on each result (sql/049), so a rep sees "wheelchair only" before
 // opening the lead. Best-effort: if the tables are not installed the results are left as they are.
-async function attachAnnotationsSafe(supabase, companies, userId) {
+async function attachAnnotationsSafe(loading, companies) {
   try {
-    const npis = companies.flatMap((c) => [c.npi, ...((c.locations || []).map((l) => l.npi))]).filter(Boolean);
-    const found = await annotationsRepo.summaryAmong(supabase, npis, userId);
+    const found = await loading;
     if (found.size === 0) return companies;
     return companies.map((company) => {
       const mine = [company.npi, ...((company.locations || []).map((l) => l.npi))].map((n) => found.get(String(n))).filter(Boolean);
@@ -258,9 +257,11 @@ async function attachAnnotationsSafe(supabase, companies, userId) {
 }
 
 // Exact pickup history from the phone system's imported call log (sql/053). Best-effort.
-async function attachCallRecordsSafe(supabase, companies) {
+// loading: the same companies in the same order, with the phone system's pickup where it has calls (it wins).
+async function attachCallRecordsSafe(loading, companies) {
   try {
-    return await attachCallRecords(supabase, companies);
+    const counted = await loading;
+    return companies.map((company, i) => (counted[i].pickup ? Object.assign({}, company, { pickup: counted[i].pickup }) : company));
   } catch (err) {
     console.log("[companyService] Phone system pickup skipped: " + err.message);
     return companies;
@@ -268,15 +269,33 @@ async function attachCallRecordsSafe(supabase, companies) {
 }
 
 // When each result got its NPI, for the New / Established badge. Best-effort: a failure leaves the badge off.
-async function attachEnumerationSafe(supabase, companies) {
+async function attachEnumerationSafe(loading, companies) {
   try {
-    const dates = await enumerationDatesFor(supabase, companies.map((c) => c.npi));
+    const dates = await loading;
     if (dates.size === 0) return companies;
     return companies.map((company) => (dates.has(String(company.npi)) ? Object.assign({}, company, { enumerationDate: dates.get(String(company.npi)) }) : company));
   } catch (err) {
     console.log("[companyService] Enumeration dates skipped: " + err.message);
     return companies;
   }
+}
+
+// Who has each of these claimed businesses, for a lookup. by: "" when it is held through another location. Never throws.
+async function holdersOf(supabase, providers, userId) {
+  if (!providers || !providers.length) return [];
+  let holders = new Map();
+  try {
+    holders = await leadsRepo.getHoldersAmong(supabase, providers.map((p) => p.npi));
+  } catch (err) {
+    console.log("[companyService] Who holds these leads wasn't read: " + err.message);
+  }
+  return providers.map((p) => {
+    const h = holders.get(String(p.npi)) || {};
+    return {
+      npi: String(p.npi), name: p.name || "", city: (p.address && p.address.city) || "", state: (p.address && p.address.state) || "",
+      by: h.by || "", mine: Boolean(userId) && h.userId === userId, status: h.status || "", at: h.at || null, disconnected: Boolean(h.disconnected),
+    };
+  });
 }
 
 async function getSearchProgressSafe(supabase, userId, criteria) {
@@ -301,13 +320,10 @@ async function saveSearchProgressSafe(supabase, userId, criteria, variantSkips, 
 // taxonomy.description (see nppes.js's header comment). Resolves it from
 // our own `taxonomies` table -- best-effort, a lookup failure shouldn't
 // break the search, it'd just leave descriptions blank same as before.
-async function attachTaxonomyDescriptionsSafe(supabase, companies) {
-  const codes = [...new Set(companies.map((c) => c.taxonomy && c.taxonomy.code).filter(Boolean))];
-  if (codes.length === 0) return companies;
-
+async function attachTaxonomyDescriptionsSafe(loading, companies) {
   let descriptionByCode;
   try {
-    descriptionByCode = await taxonomiesRepo.getDescriptionsByCodes(supabase, codes);
+    descriptionByCode = await loading;
   } catch (err) {
     console.log("[companyService] Taxonomy description resolve failed: " + err.message);
     return companies;
@@ -375,6 +391,10 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
     ? Promise.resolve(new Set())
     : annotationsRepo.restingLeads(supabase).catch((err) => { console.log("[companyService] Leads that said no weren't left out: " + err.message); return new Set(); });
   let excludedAsSaidNo = 0;
+  // Looking up one business that is already claimed used to answer "nothing found". It is still not offered as a
+  // lead, but the answer says it exists and who has it.
+  const lookup = isLookup(criteria);
+  const held = [];
   const seenNpis = {};
   (criteria.excludeNpis || []).forEach((npi) => (seenNpis[String(npi)] = true));
   // Shown to this rep by any other search (sql/059 lead_shown), or another location
@@ -477,17 +497,15 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
       }
     }
     await loadShownAmong(candidateNpis);
-    const claimedThisRound = await getClaimedNpisAmongSafe(supabase, candidateNpis.filter((npi) => !seenElsewhere.has(String(npi))));
-    const unclaimedProviders = [];
-    for (const pr of pageResults) {
-      if (!pr.ok) continue;
-      for (const provider of pr.result.results) {
-        const npi = provider.npi && String(provider.npi);
-        if (npi && !claimedThisRound.has(npi) && !alreadySeen(npi)) unclaimedProviders.push(provider);
-      }
-    }
-    const ownedThisRound = await getOwnedGroupNpisAmongSafe(supabase, userId, unclaimedProviders);
-    (await revocationsAmong(supabase, unclaimedProviders.map((p) => p.npi))).forEach((value, npi) => revocations.set(npi, value));
+    const unseenProviders = pageResults.filter((pr) => pr.ok).flatMap((pr) => pr.result.results).filter((p) => p.npi && !alreadySeen(p.npi));
+    const unseenNpis = unseenProviders.map((p) => p.npi);
+    // Independent checks, asked side by side: one after another they were a third of the wait.
+    const [claimedThisRound, ownedThisRound, revokedThisRound] = await Promise.all([
+      getClaimedNpisAmongSafe(supabase, unseenNpis),
+      getOwnedGroupNpisAmongSafe(supabase, userId, unseenProviders),
+      revocationsAmong(supabase, unseenNpis),
+    ]);
+    revokedThisRound.forEach((value, npi) => revocations.set(npi, value));
 
     const saidNo = await resting;
 
@@ -538,6 +556,7 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
           const isClaimed = provider.npi && (claimedThisRound.has(String(provider.npi)) || ownedThisRound.has(String(provider.npi)));
           if (isClaimed) {
             excludedAsClaimed++;
+            if (lookup && held.length < MAX_HELD_SHOWN) held.push(provider);
           } else if (hideRevoked && revocations.has(String(provider.npi))) {
             excludedAsRevoked++;
           } else if (saidNo.has(String(provider.npi))) {
@@ -570,14 +589,12 @@ async function fetchFreshProviders(config, supabase, criteria, desiredLimit, use
   }
 
   const companies = mergeBranches ? merger.list() : fresh.map(fromNppesProvider);
-  // Asked once, for the leads that are shown.
-  const maListings = await maListingsAmong(supabase, companies.map((company) => company.npi));
   return {
+    held,
     companies: companies.map((company) => {
       const npi = String(company.npi);
       const extra = {};
       if (revocations.has(npi)) extra.medicareRevocation = revocations.get(npi);
-      if (maListings.has(npi)) extra.medicareAdvantage = maListings.get(npi);
       return Object.keys(extra).length ? Object.assign({}, company, extra) : company;
     }),
     totalScanned,
@@ -642,20 +659,38 @@ export async function searchCompanies(config, supabase, criteria = {}, options =
   if (trackProgress && !resetProgress) effectiveCriteria = Object.assign({}, effectiveCriteria, { skipShown: true });
 
   const fetchResult = await fetchFreshProviders(config, supabase, effectiveCriteria, desiredLimit, options.userId);
-  if (trackProgress) await leadShownRepo.recordShown(supabase, options.userId, fetchResult.shownNpis);
   const totalScanned = fetchResult.totalScanned;
   const excludedAsClaimed = fetchResult.excludedAsClaimed;
   let companies = fetchResult.companies;
 
-  companies = await attachTaxonomyDescriptionsSafe(supabase, companies);
-  companies = await attachPriorContactSafe(supabase, companies);
-  companies = await attachAnnotationsSafe(supabase, companies, options.userId);
-  companies = await attachEnumerationSafe(supabase, companies);
-  companies = await attachCallRecordsSafe(supabase, companies);
-
-  if (trackProgress && !resetProgress) {
-    await saveSearchProgressSafe(supabase, options.userId, criteria, fetchResult.variantSkips, fetchResult.allSeenNpis);
-  }
+  // What is known about these leads, and the notes of what was shown, are asked for side by side: none needs another.
+  // They are put on the leads in a fixed order, because the later ones add to the pickup history of the earlier ones.
+  const npis = companies.map((c) => c.npi).filter(Boolean);
+  const allNpis = companies.flatMap((c) => [c.npi, ...((c.locations || []).map((l) => l.npi))]).filter(Boolean);
+  const codes = [...new Set(companies.map((c) => c.taxonomy && c.taxonomy.code).filter(Boolean))];
+  const start = (load) => { const p = load(); p.catch(() => {}); return p; }; // a failure is handled where it is read
+  const loads = {
+    advantage: start(() => maListingsAmong(supabase, npis)),
+    descriptions: start(async () => (codes.length ? taxonomiesRepo.getDescriptionsByCodes(supabase, codes) : new Map())),
+    prior: start(async () => leadsRepo.getPriorContactAmong(supabase, allNpis)),
+    notes: start(async () => annotationsRepo.summaryAmong(supabase, allNpis, options.userId)),
+    dates: start(async () => enumerationDatesFor(supabase, npis)),
+    callRecords: start(async () => attachCallRecords(supabase, companies)),
+    held: start(async () => holdersOf(supabase, fetchResult.held, options.userId)),
+  };
+  const saves = Promise.all([
+    trackProgress ? leadShownRepo.recordShown(supabase, options.userId, fetchResult.shownNpis) : null,
+    trackProgress && !resetProgress ? saveSearchProgressSafe(supabase, options.userId, criteria, fetchResult.variantSkips, fetchResult.allSeenNpis) : null,
+  ]);
+  const listings = await loads.advantage;
+  companies = companies.map((company) => (listings.has(String(company.npi)) ? Object.assign({}, company, { medicareAdvantage: listings.get(String(company.npi)) }) : company));
+  companies = await attachTaxonomyDescriptionsSafe(loads.descriptions, companies);
+  companies = await attachPriorContactSafe(loads.prior, companies);
+  companies = await attachAnnotationsSafe(loads.notes, companies);
+  companies = await attachEnumerationSafe(loads.dates, companies);
+  companies = await attachCallRecordsSafe(loads.callRecords, companies);
+  const held = await loads.held;
+  await saves;
 
   if (scrapeWebsites) {
     companies = await Promise.all(companies.map(tryEnrichWithScrape));
@@ -688,6 +723,7 @@ export async function searchCompanies(config, supabase, criteria = {}, options =
     variantSkips: fetchResult.variantSkips,
     rejectedVariants: fetchResult.rejectedVariants,
     searchErrors: fetchResult.searchErrors,
+    ...(held.length ? { held } : {}),
     scanned: totalScanned,
     companies,
   };

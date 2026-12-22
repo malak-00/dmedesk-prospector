@@ -182,11 +182,20 @@ test('a lead that said no on a call is left out and counted, unless it is asked 
   assert.deepEqual([names(shown).includes('BRAVO'), shown.excludedAsSaidNo], [true, 0]);
   assert.equal(shown.companies.find((c) => c.name === 'BRAVO').lastCall.result, 'Not interested');
   assert.ok(names(await ask({ lookupText: 'bravo' })).includes('BRAVO'), 'a lookup finds it');
+  assert.equal(plain.held, undefined, 'an ordinary search does not list claimed leads');
   assert.equal((await ask({}, { data: null, error: { message: 'timeout', code: '57014' } })).companies.length, 3, 'the search still works when the notes cannot be read');
 });
 
+test('a lookup of a claimed business says who has it instead of finding nothing', async () => {
+  const db = fakeDb({ search_providers_v2: async () => ({ data: [dbOrder[0]], error: null }) },
+    { leads: { data: [{ npi: '1000000001', claimed_by: 'user-2', status: 'voicemail', status_updated_at: '2026-12-01', is_disconnected: false }], error: null }, app_users: { data: [{ id: 'user-2', display_name: 'Ana' }], error: null } });
+  const result = await searchCompanies(dmedesk, db, { lookupText: 'alpha', limit: 20, source: 'dmedesk' }, { userId: 'user-1' });
+  assert.equal(result.companies.length, 0);
+  assert.deepEqual(result.held, [{ npi: '1000000001', name: 'ALPHA', city: 'Miami', state: 'FL', by: 'Ana', mine: false, status: 'voicemail', at: '2026-12-01', disconnected: false }]);
+});
+
 test('a search over more pairs than it can read at once still brings back the number asked for', async () => {
-  // 50 states x 2 specialties = 100 queries; only 26 are read per search (a request may make 50 in all). Taking one lead from each gave too few.
+  // 50 states x 2 specialties = 100 queries; only 24 are read per search (a request may make 50 in all). Taking one lead from each gave too few.
   const states = Array.from({ length: 50 }, (_, i) => `S${String(i).padStart(2, '0')}`);
   const codes = ['332B00000X', '335E00000X'];
   const db = fakeDb({
@@ -203,7 +212,7 @@ test('a search over more pairs than it can read at once still brings back the nu
       states, taxonomyDescriptions: ['DME', 'Prosthetics'], taxonomyCodes: codes, limit: 50, source: 'dmedesk', variantSkips, excludeNpis: seen,
     }, { userId: 'user-1', clientProvidedVariantSkips: click > 0 });
     assert.equal(result.companies.length, 50);
-    assert.equal(new Set(result.companies.map((c) => c.address.state)).size, 13, 'still a mix of every state that was read');
+    assert.equal(new Set(result.companies.map((c) => c.address.state)).size, 12, 'still a mix of every state that was read');
     result.companies.forEach((c) => seen.push(String(c.npi)));
     variantSkips = result.variantSkips;
   }

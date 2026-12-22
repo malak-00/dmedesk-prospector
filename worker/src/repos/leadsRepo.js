@@ -133,14 +133,34 @@ function companyToLeadRow(company, session, { status, isDisconnected }) {
 // returning it. Disconnected rows still are, claimed or not.
 export async function getClaimedNpisAmong(supabase, npis) {
   const candidates = [...new Set((npis || []).map(String).filter(Boolean))];
-  if (candidates.length === 0) return new Set();
-  const { data, error } = await supabase
-    .from("leads")
-    .select("npi")
-    .or("claimed_by.not.is.null,is_disconnected.is.true")
-    .in("npi", candidates);
-  if (error) throw httpError(500, "Failed to load claimed NPIs: " + error.message);
-  return new Set((data || []).map((row) => String(row.npi)));
+  const out = new Set();
+  // In lots: around 1,500 at once makes an address too long to send, and a failed check lets claimed leads through.
+  for (let i = 0; i < candidates.length; i += 800) {
+    const { data, error } = await supabase
+      .from("leads")
+      .select("npi")
+      .or("claimed_by.not.is.null,is_disconnected.is.true")
+      .in("npi", candidates.slice(i, i + 800));
+    if (error) throw httpError(500, "Failed to load claimed NPIs: " + error.message);
+    (data || []).forEach((row) => out.add(String(row.npi)));
+  }
+  return out;
+}
+
+// npi -> { userId, by, status, at, disconnected }: who holds each of these leads, for a lookup.
+export async function getHoldersAmong(supabase, npis) {
+  const { data, error } = await supabase.from("leads").select("npi, claimed_by, status, status_updated_at, claimed_at, is_disconnected").in("npi", (npis || []).map(String));
+  if (error) throw httpError(500, "Failed to load who holds these leads: " + error.message);
+  const rows = (data || []).filter((r) => r.claimed_by || r.is_disconnected);
+  const ids = [...new Set(rows.map((r) => r.claimed_by).filter(Boolean))];
+  const names = new Map();
+  if (ids.length) {
+    const users = await supabase.from("app_users").select("id, display_name").in("id", ids);
+    (users.data || []).forEach((u) => names.set(u.id, u.display_name));
+  }
+  return new Map(rows.map((r) => [String(r.npi), {
+    userId: r.claimed_by, by: names.get(r.claimed_by) || "", status: r.status || "", at: r.status_updated_at || r.claimed_at || null, disconnected: Boolean(r.is_disconnected),
+  }]));
 }
 
 // Which of these search candidates belong to an identity group that someone

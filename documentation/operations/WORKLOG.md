@@ -1,5 +1,26 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22 — Faster searches, and empty searches that say why (NOT DEPLOYED)
+
+**Objective.** In the last 21 days 165 of 727 searches came back empty, and in 95 of those the next search was the same one again. The page said "No leads matched" even when the rep had already seen every lead, or a teammate had the business they looked up. From December 15 to 22 the middle search of each day took 3.5 to 5.6 seconds.
+
+**Actions Completed.**
+
+- **Empty searches say why** (`docs/emptysearch.js`). Nothing matches, already seen (with the numbers), or none left. The ways out are buttons in the table: take off a filter (with how many leads that adds), or "Show them again", which starts that one search from the top. The same suggestions no longer show twice.
+- **Looking up a claimed business says who has it**, its status and when, instead of "nothing found". Your own lead has an "Open" button. A business held through another location, or in Disconnected, says so. At most 10 are named. It is still not offered as a lead.
+- **Faster searches** (`worker/src/services/companyService.js`). About 14 database steps ran one after another. The ones that don't need each other now run side by side.
+- **Claimed leads slipping through.** In a read-only test of a very broad search (about 1,700 leads checked at once) the claimed check failed, most likely because the address was too long, and the search carried on as if none were claimed. It now asks in lots of 800. No search in the last 21 days was that broad, and claiming such a lead was still refused.
+- A search reads at most 24 state and specialty pairs at a time (was 26), to stay under 50 database requests.
+- The "Remove the ZIP filter" suggestion did nothing when clicked. Fixed.
+
+**Checks.** The old and new code ran the same searches on production data with every write refused, and gave identical leads: 1 state 4.3 s to 1.9 s, 6 pairs 4.0 s to 2.2 s, 12 pairs 7.7 s to 3.4 s, and one with no gain (3.1 s to 3.2 s). These were single runs from this computer, not from Cloudflare. Worker tests 558 pass (6 new). Screens were checked in a local preview with invented records, 320 to 1920 px, light and dark. Not checked in the signed-in app.
+
+**Database / System Result.** No SQL to run. No production data changed.
+
+**Safety Status.** Not deployed. Which leads can be claimed, and by whom, is unchanged.
+
+**Still to do.** Owner's OK to publish: Worker first, then the site.
+
 ## 2026-12-22 — Call results in one tap, the last call shown on every lead, and a list to try again
 
 **Objective.** Over 60 days, 7,709 unclaimed businesses were called and 5,243 of them have no result saved. 795 times someone called a business another rep had called in the last 7 days. 1,167 unclaimed businesses that got a voicemail, no answer or hang-up were never tried again. The owner asked for three changes to fix this.
