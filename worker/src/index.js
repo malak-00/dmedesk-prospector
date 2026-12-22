@@ -723,7 +723,7 @@ app.post("/admin/call-log/import", async (c) => {
 // Claimed leads nobody has touched for a while, and handing them back to Prospect (admins).
 app.get("/admin/stale-leads", async (c) => {
   requireAdmin(c.get("session"));
-  return c.json(ok(await adminRepo.getStaleLeads(supabaseFor(c), { days: c.req.query("days") })));
+  return c.json(ok(await adminRepo.getStaleLeads(supabaseFor(c), { days: c.req.query("days"), all: c.req.query("all") === "1" })));
 });
 app.post("/admin/stale-leads/hand-back", async (c) => {
   const session = c.get("session");

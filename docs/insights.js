@@ -168,7 +168,7 @@
       [healthCount(), "app problem needs a look", "app problems need a look", "Open app health", "admin", "health"],
     ].filter(([n]) => n > 0).slice(0, 3);
     if (!list.length) return `<p class="ins-note ins-allgood">Nothing needs you right now.</p>`;
-    return `<ul class="do-next">${list.map(([n, one, many, label, page, section]) => `<li><b>${num(n)}</b><span>${n === 1 ? one : many}</span><button type="button" class="link-btn" ${page ? `data-goto="${page}" data-section="${section}"` : `data-ins-only="${section}"`}>${label}</button></li>`).join("")}</ul>`;
+    return `<ul class="do-next">${list.map(([n, one, many, label, page, section]) => `<li><b>${num(n)}</b><span>${n === 1 ? one : many}</span><button type="button" class="link-btn" ${page ? `data-goto="${page}" data-section="${section}"${section === "stale" ? ' data-pick="never"' : ""}` : `data-ins-only="${section}"`}>${label}</button></li>`).join("")}</ul>`;
   }
 
   function columns(d) {
@@ -432,7 +432,7 @@
     return card("Claimed but never called", table(
       [{ label: "Lead" }, { label: "Claimed by" }, { label: "Waiting", num: 1 }],
       list.slice(0, 5).map((l) => [esc(rowName(l.company)), esc(l.rep), some(l.days, "day")]),
-    ), `<button type="button" class="link-btn" data-goto="admin" data-section="stale">Open old leads</button>`);
+    ), `<button type="button" class="link-btn" data-goto="admin" data-section="stale" data-pick="never">Open old leads</button>`);
   }
 
   function leadsTab(d) {

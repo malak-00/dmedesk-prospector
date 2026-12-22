@@ -1565,6 +1565,7 @@ document.addEventListener("click", (e) => {
   const view = link.dataset.goto;
   const section = link.dataset.section || "";
   switchView(view);
+  if (link.dataset.pick) window.dmeStale?.pick(link.dataset.pick);
   if (view === "admin" && section) window.dmeAdmin?.open(section);
   if (view === "insights" && section) window.dmeInsights?.openTab?.(section);
 });

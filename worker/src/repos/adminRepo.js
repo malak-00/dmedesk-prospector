@@ -7,7 +7,7 @@ import { buildFunnel } from "../lib/funnel.js";
 import { buildOwnershipEvidence } from "../lib/ownershipEvidence.js";
 import { buildInsights } from "../lib/insights.js";
 import { createNote } from "./buddyRepo.js";
-import { buildStaleList, pickHandBack, cleanDays, HAND_BACK_CAP } from "../lib/staleLeads.js";
+import { buildStaleList, pickHandBack, cleanDays, lastTaps, HAND_BACK_CAP } from "../lib/staleLeads.js";
 import { cleanStatus, isJunkStatus, normalizeStatus, statusCleanupRows, CANONICAL_STATUSES } from "../lib/statuses.js";
 import { toLeadDTO } from "./leadsRepo.js";
 import { isTimeout } from "../services/searchInsights.js";
@@ -1098,7 +1098,7 @@ export async function getInsights(supabase, systemInfo, { days = 28 } = {}) {
   const nameById = new Map(users.map((u) => [u.id, u.display_name || u.username]));
 
   const problems = [];
-  const [claimEvents, taps, leads, suggestionRows, badNumbers, searches, matchReviews, providerChanges, sentNotes, eventsProbe, callRecords, intel, winRows] = await Promise.all([
+  const [claimEvents, taps, leads, suggestionRows, badNumbers, searches, matchReviews, providerChanges, sentNotes, eventsProbe, callRecords, intel, winRows, lastTapOf] = await Promise.all([
     tryRows(() => supabase.from("lead_ownership_events").select("event_type, to_user_id, created_at", { count: "exact" }).eq("event_type", "claimed").gte("created_at", since), "claim history", true, problems),
     tryRows(() => supabase.from("call_taps").select("user_id, npi, tapped_at", { count: "exact" }).gte("tapped_at", since), "phone taps", true, problems),
     tryRows(() => supabase.from("leads").select("npi, company_name, claimed_by, claimed_at, is_disconnected, notes, reminder_at, meeting_at, status, status_updated_at, specialty, state", { count: "exact" }).not("claimed_by", "is", null), "leads", true, problems),
@@ -1115,6 +1115,8 @@ export async function getInsights(supabase, systemInfo, { days = 28 } = {}) {
     tryRows(() => supabase.from("lead_intel").select("npi, objection, current_biller", { count: "exact" }).or("objection.not.is.null,current_biller.not.is.null"), "call intel", false, problems),
     // sql/056; without it this is empty and Insights simply shows nothing for it.
     tryRows(() => supabase.from("lead_intel").select("npi, win_reason", { count: "exact" }).not("win_reason", "is", null), "win reasons", false, []),
+    // Taps from before the period, so a lead called back then is not "never called". Null without sql/069.
+    claimedLastTaps(supabase),
   ]);
   // 'not_installed' = sql/046 isn't there (the dashboard says events aren't being collected yet); 'failed' = it is, but
   // could not be read just now (the dashboard says so, instead of showing "no errors"); 'ok' otherwise.
@@ -1140,7 +1142,7 @@ export async function getInsights(supabase, systemInfo, { days = 28 } = {}) {
     users, claimEvents, taps, leads, badNumbers, searches,
     suggestions: suggestionRows.map((s) => ({ ...s, submitted_by_name: nameById.get(s.submitted_by) || "" })),
     queues: { matchReviews, providerChanges },
-    system: systemInfo, days: span, events: appEvents, intel, winRows, callRecords,
+    system: systemInfo, days: span, events: appEvents, intel, winRows, callRecords, lastTapOf,
   });
   out.problems = problems;
   out.eventsStatus = eventsStatus;
@@ -1173,21 +1175,85 @@ const STALE_COLUMNS = "id, npi, company_name, state, specialty, claimed_by, clai
 
 async function staleRows(supabase, extra) {
   return fetchAllRows(() => {
-    let q = supabase.from("leads").select(STALE_COLUMNS).not("claimed_by", "is", null).eq("is_disconnected", false);
+    let q = supabase.from("leads").select(STALE_COLUMNS, { count: "exact" }).not("claimed_by", "is", null).eq("is_disconnected", false);
     if (extra) q = extra(q);
     return q;
   }, "claimed leads", true);
 }
 
 async function userNames(supabase) {
-  const res = await supabase.from("app_users").select("id, display_name, username");
-  return new Map((res.data || []).map((u) => [u.id, u.display_name || u.username]));
+  return (await ownersNow(supabase)).names;
 }
 
-export async function getStaleLeads(supabase, { days, now = Date.now() } = {}) {
+// Everyone's name, and whose account is turned off (sql/026; nobody's without it).
+async function ownersNow(supabase) {
+  let res = await supabase.from("app_users").select("id, display_name, username, disabled_at");
+  if (res.error) res = await supabase.from("app_users").select("id, display_name, username");
+  const people = res.data || [];
+  return { names: new Map(people.map((u) => [u.id, u.display_name || u.username])), off: new Set(people.filter((u) => u.disabled_at).map((u) => u.id)) };
+}
+
+// When each of these leads' numbers was last tapped. Taps need sql/029; without them only the call log counts.
+// Every claimed lead's last tap, in one request (sql/069), or null when that isn't installed.
+async function claimedLastTaps(supabase) {
+  try {
+    const { data, error } = await supabase.rpc("claimed_lead_last_taps");
+    return error || !data ? null : new Map(Object.entries(data));
+  } catch {
+    return null;
+  }
+}
+
+const TAP_CHUNK = 400;
+async function tapsOn(supabase, npis) {
+  const chunks = [];
+  for (let i = 0; i < npis.length; i += TAP_CHUNK) chunks.push(npis.slice(i, i + TAP_CHUNK));
+  const read = (chunk) => fetchAllRows(() => supabase.from("call_taps").select("npi, tapped_at", { count: "exact" }).in("npi", chunk), "phone taps", true);
+  try {
+    return lastTaps((await Promise.all(chunks.map(read))).flat());
+  } catch (err) {
+    console.log("[adminRepo] old leads: phone taps unavailable: " + err.message);
+    return new Map();
+  }
+}
+
+// Requests to the database one action may spend on writing. A Worker call is allowed 50 in all on the free plan, and
+// each lead with a call log needs its own. What does not fit is sent back as `remaining`, and the page asks again.
+const WRITE_BUDGET = 36;
+const ID_CHUNK = 100;
+
+// The writes that put `entry(row)` on top of each lead's call log: one for each lead that has a log, and one for up to
+// 100 leads with an empty log and the same entry. extra: other columns to set at the same time.
+function noteWrites(supabase, rows, entry, extra = {}, guard = (q) => q) {
+  const writes = [];
+  const bare = new Map();
+  for (const row of rows) {
+    const line = entry(row);
+    if (row.notes) {
+      const old = String(row.notes).trim();
+      writes.push({ rows: [row], run: () => guard(supabase.from("leads").update({ ...extra, notes: old ? `${line}\n${old}` : line }, { count: "exact" }).eq("id", row.id), row) });
+    } else {
+      const key = `${row.claimed_by}|${line}`;
+      bare.set(key, [...(bare.get(key) || []), row]);
+    }
+  }
+  for (const same of bare.values()) {
+    for (let i = 0; i < same.length; i += ID_CHUNK) {
+      const part = same.slice(i, i + ID_CHUNK);
+      // Only while the log is still empty: a note written a moment ago is never replaced.
+      writes.push({ rows: part, run: () => guard(supabase.from("leads").update({ ...extra, notes: entry(part[0]) }, { count: "exact" }).in("id", part.map((r) => r.id)).or('notes.is.null,notes.eq.""'), part[0]) });
+    }
+  }
+  return writes;
+}
+
+// all: every old lead, so the page's numbers and its list are the same leads. Without it, the first LIST_CAP.
+export async function getStaleLeads(supabase, { days, all = false, now = Date.now() } = {}) {
   const span = cleanDays(days);
-  const [rows, names] = await Promise.all([staleRows(supabase), userNames(supabase)]);
-  return buildStaleList(rows, names, now, span);
+  const [rows, { names, off }] = await Promise.all([staleRows(supabase), ownersNow(supabase)]);
+  const cap = all ? Infinity : undefined;
+  const maybe = buildStaleList(rows, names, now, span, { cap: Infinity }).items.map((i) => i.npi);
+  return buildStaleList(rows, names, now, span, { taps: (await claimedLastTaps(supabase)) || await tapsOn(supabase, maybe), off, cap });
 }
 
 // Returns the ticked stale leads to Prospect, using the same release function a rep's own "Return to Prospect" uses
@@ -1199,8 +1265,8 @@ export async function handBackStaleLeads(supabase, session, { npis, days } = {},
   if (!list.length) throw httpError(400, "Tick at least one lead.");
   if (list.length > HAND_BACK_CAP) throw httpError(400, `Hand back up to ${HAND_BACK_CAP} leads at a time.`);
   const span = cleanDays(days);
-  const [rows, names] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase)]);
-  const { byOwner, kept } = pickHandBack(rows, list, names, now, span);
+  const [rows, names, taps] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase), tapsOn(supabase, list)]);
+  const { byOwner, kept } = pickHandBack(rows, list, names, now, span, taps);
 
   let returned = 0;
   const events = [];
@@ -1252,8 +1318,8 @@ export async function reassignStaleLeads(supabase, session, { npis, toUserId, da
   if (target.data.disabled_at) throw httpError(400, "That account is disabled. Choose someone active.");
 
   const span = cleanDays(days);
-  const [rows, names] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase)]);
-  const { byOwner, kept } = pickHandBack(rows, list, names, now, span);
+  const [rows, names, taps] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase), tapsOn(supabase, list)]);
+  const { byOwner, kept } = pickHandBack(rows, list, names, now, span, taps);
   const stale = new Set([...byOwner.values()].flat());
   const eligible = rows.filter((r) => stale.has(String(r.npi)) && r.claimed_by !== toUserId);
   const toName = target.data.display_name || target.data.username;
@@ -1268,9 +1334,16 @@ export async function reassignStaleLeads(supabase, session, { npis, toUserId, da
 
   const adminName = session.displayName || session.username || "An admin";
   const stamp = new Date(now).toISOString().slice(0, 16).replace("T", " ");
+  const entry = (row) => `${stamp} — ${adminName}: Reassigned by ${adminName} from ${names.get(row.claimed_by) || "the previous owner"}. It had been quiet for ${span}+ days.`;
   let reassigned = 0;
+  let alsoMoved = 0; // leads of the same businesses that were not ticked
   let skipped = 0;
+  let spent = 0;
+  const remaining = [];
   for (const [groupId, groupRows] of byGroup) {
+    const cost = 1 + noteWrites(supabase, groupRows, entry).length;
+    if (spent && spent + cost > WRITE_BUDGET) { remaining.push(...groupRows.map((r) => String(r.npi))); continue; }
+    spent += cost;
     const res = await supabase.rpc("resolve_ownership_conflict", {
       p_group_id: groupId, p_to_user_id: toUserId, p_approved_by: session.id,
       p_reason: `Reassigned by an admin: no activity for ${span}+ days`,
@@ -1284,15 +1357,13 @@ export async function reassignStaleLeads(supabase, session, { npis, toUserId, da
     const moved = new Set(((res.data && res.data.moved) || []).map((m) => String(m.npi)));
     reassigned += moved.size;
     skipped += ((res.data && res.data.skipped) || []).length;
-    for (const row of groupRows.filter((r) => moved.has(String(r.npi)))) {
-      const was = names.get(row.claimed_by) || "the previous owner";
-      const entry = `${stamp} — ${adminName}: Reassigned by ${adminName} from ${was}. It had been quiet for ${span}+ days.`;
-      const notes = String(row.notes || "").trim() ? `${entry}\n${String(row.notes).trim()}` : entry;
-      const upd = await supabase.from("leads").update({ notes }).eq("id", row.id);
+    alsoMoved += [...moved].filter((npi) => !stale.has(npi)).length;
+    for (const write of noteWrites(supabase, groupRows.filter((r) => moved.has(String(r.npi))), entry)) {
+      const upd = await write.run();
       if (upd.error) console.log("[adminRepo] reassign note not written: " + upd.error.message);
     }
   }
-  return { reassigned, leftAlone: kept + (stale.size - eligible.length), noGroup, skipped, to: toName };
+  return { reassigned, alsoMoved, leftAlone: kept + (stale.size - eligible.length), noGroup, skipped, to: toName, ...(remaining.length ? { remaining } : {}) };
 }
 
 // Sends the ticked stale leads to Disconnected, the same state a rep's own "Move to Disconnected" gives (is_disconnected,
@@ -1303,20 +1374,24 @@ export async function disconnectStaleLeads(supabase, session, { npis, days } = {
   if (!list.length) throw httpError(400, "Tick at least one lead.");
   if (list.length > HAND_BACK_CAP) throw httpError(400, `Send up to ${HAND_BACK_CAP} leads at a time.`);
   const span = cleanDays(days);
-  const [rows, names] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase)]);
-  const { byOwner, kept } = pickHandBack(rows, list, names, now, span);
+  const [rows, names, taps] = await Promise.all([staleRows(supabase, (q) => q.in("npi", list)), userNames(supabase), tapsOn(supabase, list)]);
+  const { byOwner, kept } = pickHandBack(rows, list, names, now, span, taps);
   const stale = new Set([...byOwner.values()].flat());
   const adminName = session.displayName || session.username || "An admin";
   const stamp = new Date(now).toISOString().slice(0, 16).replace("T", " ");
+  const writes = noteWrites(supabase, rows.filter((r) => stale.has(String(r.npi))),
+    () => `${stamp} — ${adminName}: Disconnected by ${adminName}. No activity for ${span}+ days.`,
+    { is_disconnected: true, status: "disconnected", status_updated_by: session.id, status_updated_at: new Date(now).toISOString() },
+    (q, row) => q.eq("is_disconnected", false).eq("claimed_by", row.claimed_by));
   let disconnected = 0;
-  for (const row of rows.filter((r) => stale.has(String(r.npi)))) {
-    const entry = `${stamp} — ${adminName}: Disconnected by ${adminName}. No activity for ${span}+ days.`;
-    const notes = String(row.notes || "").trim() ? `${entry}\n${String(row.notes).trim()}` : entry;
-    const upd = await supabase.from("leads")
-      .update({ is_disconnected: true, status: "disconnected", status_updated_by: session.id, status_updated_at: new Date(now).toISOString(), notes })
-      .eq("id", row.id).eq("is_disconnected", false).eq("claimed_by", row.claimed_by);
+  let changedSince = 0;
+  for (const write of writes.slice(0, WRITE_BUDGET)) {
+    const upd = await write.run();
     if (upd.error) throw httpError(500, "Failed to disconnect a lead: " + upd.error.message);
-    disconnected += 1;
+    const n = Number.isFinite(upd.count) ? upd.count : write.rows.length;
+    disconnected += n;
+    changedSince += write.rows.length - n;
   }
-  return { disconnected, leftAlone: kept };
+  const remaining = writes.slice(WRITE_BUDGET).flatMap((w) => w.rows.map((r) => String(r.npi)));
+  return { disconnected, leftAlone: kept + changedSince, ...(remaining.length ? { remaining } : {}) };
 }

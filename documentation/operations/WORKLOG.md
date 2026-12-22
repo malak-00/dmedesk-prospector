@@ -1,5 +1,32 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22 — Old leads: numbers that add up, four groups with a next step, and safe big batches (preview, not deployed)
+
+**Author.** Caro (with Claude).
+
+**Objective.** Make Admin › Old leads smarter and its numbers match, on the page and with Insights.
+
+**What was wrong (measured read-only on live data, counts only).**
+
+- The title counted every old lead (4,305 at 30+ days) but the server sent the first 400, so the status, state and specialty counts covered 400 and the rep counts covered all.
+- A tap on a lead's phone number did not count as activity: 18 leads tapped in the last 30 days were listed as untouched.
+- Insights read only the taps of the chosen period, so 327 leads called before it were "never called" (3,840 instead of 3,513). Its suggested notes to reps used the same count.
+- "Give" and "Disconnected" made one database request per lead, up to 200, against the free plan's 50 per call. A big batch could stop partway with some leads already changed.
+
+**Actions Completed.**
+
+- `worker/src/lib/staleLeads.js`: every old lead is in exactly one group: worth saving (interest, callback, meeting, contract), never called, called without luck, not worth calling (wrong number, not eligible). Also sent: last contact, calls, business size, and whether the owner's account is off. "Never called" is one rule shared with `insights.js`.
+- `worker/src/repos/adminRepo.js`: `GET /admin/stale-leads?all=1` sends every old lead; without it (pages opened earlier) still 400. Give and Disconnected write leads with an empty call log 100 at a time, spend at most 36 writing requests, and return the rest as `remaining`; the page asks again. A bulk write never replaces a note written a moment ago.
+- Taps count as activity in Today's "Going cold" and the "Quiet" tag in Claimed too (`leadView.js`, `leadsRepo.js`).
+- `sql/069_claimed_lead_last_taps.sql` (new, NOT run): one read-only function. Old leads works without it; Insights needs it to match.
+- `docs/stale.js`: group tiles that add up to All, each with its suggested action; every filter counts what you get by choosing it; accounts turned off are pointed out; Last contact column; "Tick all" and progress for any number; the question before acting says how many leads worth saving are included and how many others of the same businesses move. `docs/insights.js` and `docs/app.js`: "Open old leads" opens Never called at 14+ days, the number it was pressed on.
+
+**Checks.** Worker tests 527 OK (7 new). New code run read-only on live data (writes refused): 18 requests, about 3 s; at 14+ days 246 + 605 + 3,513 + 23 = 4,387. sql/069 run twice on a throwaway local PostgreSQL with invented rows. Preview clicks, light and dark, widths 320 to 1920.
+
+**Database / System Result.** None yet. sql/069 has to be run by hand.
+
+**Safety Status.** Not committed, not deployed. Every action still asks first and checks each lead again on the server. Going live: Worker deploy, `docs/` push, then sql/069.
+
 ## 2026-12-22 — Ownership shows what each person has done, and Changes has one clear button
 
 **Author.** Caro (with Claude).

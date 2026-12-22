@@ -90,9 +90,9 @@ const isNew = (l) => !l.status || String(l.status).toLowerCase() === "new";
 const t = (iso) => Date.parse(iso) || 0;
 const meetingEnd = (l) => t(l.meetingAt) + (Number(l.meetingDurationMin) || 30) * 60000;
 
-// The most recent thing that happened on a lead: its status stamp, claim, or newest call-log line.
+// The most recent thing that happened on a lead: its status stamp, claim, newest call-log line, or a tap on its number.
 export function lastActivityMs(lead) {
-  let latest = Math.max(t(lead.lastUpdated), t(lead.claimedAt));
+  let latest = Math.max(t(lead.lastUpdated), t(lead.claimedAt), t(lead.lastTapAt));
   for (const line of parseNoteLines(lead.notes)) {
     const at = Date.parse(`${line.date}T${line.time}:00Z`);
     if (at > latest) latest = at;
@@ -166,7 +166,10 @@ export function buildTodayView(leads, opts) {
   const callbacks = leads.filter((l) => l.reminderAt && t(l.reminderAt) <= endOfDayMs && !reviewing.has(l.npi)).sort((a, b) => t(a.reminderAt) - t(b.reminderAt));
   const queued = new Set(callbacks.map((l) => l.npi));
   const firstCalls = leads.filter((l) => isNew(l) && !String(l.notes || "").trim() && !l.meetingAt && !queued.has(l.npi));
+  const tappedAt = new Map();
+  for (const tap of opts.taps || []) if (t(tap.tapped_at) > t(tappedAt.get(String(tap.npi)))) tappedAt.set(String(tap.npi), tap.tapped_at);
   const stale = leads
+    .map((l) => (tappedAt.has(String(l.npi)) ? { ...l, lastTapAt: tappedAt.get(String(l.npi)) } : l))
     .filter((l) => isStale(l, nowMs, staleDays) && !queued.has(l.npi) && !reviewing.has(l.npi))
     .map((l) => ({ lead: l, last: lastActivityMs(l) }))
     .sort((a, b) => a.last - b.last);

@@ -10,6 +10,8 @@ import { buildStateHeat } from "./stateHeat.js";
 import { billerCounts, objectionCounts, winReasonCounts } from "./intel.js";
 import { summarizeCallRecords } from "./callLog.js";
 import { FEATURES } from "./events.js";
+import { isStale } from "./leadView.js";
+import { quietInput } from "./staleLeads.js";
 import { allCallEvents, BOOKED_STATUS, HELD_STATUS, noteKind, parseNoteLines, tapsToLines, WON_STATUS } from "./teamActivity.js";
 
 const DAY_MS = 86_400_000;
@@ -22,7 +24,7 @@ const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 export function buildInsights({
   users = [], claimEvents = [], taps = [], leads = [], suggestions = [], badNumbers = [], searches = [],
-  queues = {}, system = null, days = 28, now = new Date(), events = null, intel = [], winRows = [], callRecords = [],
+  queues = {}, system = null, days = 28, now = new Date(), events = null, intel = [], winRows = [], callRecords = [], lastTapOf = null,
 } = {}) {
   const span = Math.min(Math.max(Math.round(Number(days)) || 28, 7), 90);
   const nowMs = now.getTime();
@@ -134,9 +136,11 @@ export function buildInsights({
       .map((x) => Date.parse(`${x.date}T${x.time}:00Z`)).filter(Boolean);
     if (firstTap.has(String(l.npi))) contactAts.push(firstTap.get(String(l.npi)));
     const claimedAt = Date.parse(l.claimed_at) || 0;
-    const touched = contactAts.length > 0 || (l.status && String(l.status).trim().toLowerCase() !== "new");
+    const lastTap = (lastTapOf && lastTapOf.get(String(l.npi))) || ""; // whenever it was, not only in this period
+    const touched = contactAts.length > 0 || Boolean(lastTap) || (l.status && String(l.status).trim().toLowerCase() !== "new");
     const person = people.get(l.claimed_by);
-    if (!touched && claimedAt && claimedAt < stuckCutoff) {
+    // The same rule as the Old leads page (staleLeads.js), so "never called" is one number in both places.
+    if (!touched && claimedAt && claimedAt < stuckCutoff && isStale(quietInput(l, lastTap), nowMs, STALE_DAYS)) {
       neverContacted += 1;
       if (person) person.neverContacted += 1;
       stuck.push({ company: companyOf(l), rep: person ? person.name : "", days: Math.floor((nowMs - claimedAt) / DAY_MS) });

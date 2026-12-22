@@ -14,6 +14,7 @@ import { noteKind, parseNoteLines } from "../lib/teamActivity.js";
 import { classifyResult } from "../lib/bestTimes.js";
 import { SORTS, buildTodayView, chunkIntoGroupPages, quietDaysOf } from "../lib/leadView.js";
 import { cleanStatus, isJunkStatus, normalizeStatus, statusOptions } from "../lib/statuses.js";
+import { lastTaps } from "../lib/staleLeads.js";
 import { announceWin } from "./buddyRepo.js";
 
 const DEFAULT_STATUSES = ["new", "called", "voicemail", "interested", "not interested", "do not call"];
@@ -1183,6 +1184,7 @@ async function listClaimedPageGrouped(supabase, session, params) {
   await attachProviderChanges(supabase, leads, session.id);
   await attachEnumerationDates(supabase, leads);
   await attachMedicareFlags(supabase, leads);
+  await countTapsAsActivity(supabase, leads);
   return {
     leads, total: keys.length, page: pageNumber, pageSize: params.pageSize,
     pages: Math.max(1, pages.length), groups, grouped: true, counts, statuses,
@@ -1206,8 +1208,21 @@ export async function listClaimedPage(supabase, session, params) {
   await attachProviderChanges(supabase, leads, session.id);
   await attachEnumerationDates(supabase, leads);
   await attachMedicareFlags(supabase, leads);
+  await countTapsAsActivity(supabase, leads);
   const total = count ?? leads.length;
   return { leads, total, page: params.page, pageSize: params.pageSize, pages: Math.max(1, Math.ceil(total / params.pageSize)), counts, statuses };
+}
+
+// A lead whose number was tapped since its last note is not as quiet as its call log says: the "Quiet 21d" chip then
+// matches Today and the admins' Old leads. Best-effort; taps need sql/029.
+async function countTapsAsActivity(supabase, leads, nowMs = Date.now()) {
+  const quiet = leads.filter((l) => l.quietDays >= 3);
+  if (!quiet.length) return;
+  const { data, error } = await supabase.from("call_taps").select("npi, tapped_at").in("npi", quiet.map((l) => String(l.npi)))
+    .gte("tapped_at", new Date(nowMs - Math.max(...quiet.map((l) => l.quietDays + 1)) * 86_400_000).toISOString()).order("tapped_at", { ascending: false }).limit(1000);
+  if (error) return;
+  const last = lastTaps(data || []);
+  quiet.forEach((l) => { if (last.has(String(l.npi))) l.quietDays = Math.min(l.quietDays, Math.max(0, Math.floor((nowMs - Date.parse(last.get(String(l.npi)))) / 86_400_000))); });
 }
 
 // Leads whose Medicare billing CMS has revoked (sql/063), for the red badge, and those listed in a Medicare

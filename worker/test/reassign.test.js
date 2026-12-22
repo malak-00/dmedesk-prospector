@@ -40,7 +40,7 @@ function fakeDb(rows, { target = { id: 'u2', display_name: 'Ben', disabled_at: n
       const q = {
         select() { return q; }, not() { return q; }, order() { return q; },
         eq(col, v) { if (col === 'id') eqId = v; return q; },
-        in(_c, vals) { filter = vals; return q; },
+        in(_c, vals) { filter = vals; return q; }, or() { return q; },
         maybeSingle: async () => ({ data: target, error: null }),
         range: async (from) => ({ data: from === 0 ? (filter ? rows.filter((r) => filter.includes(r.npi)) : rows) : [], error: null }),
         update(patch) { log.updates.push({ patch, get id() { return eqId; } }); return q; },
@@ -64,6 +64,33 @@ test('reassigning moves stale leads through the sanctioned function and leaves a
   assert.equal(out.to, 'Ben');
   assert.equal(db.log.updates.length, 1);
   assert.match(db.log.updates[0].patch.notes, /Boss: Reassigned by Boss from Ana\./);
+});
+
+test('a big batch stops within what one Worker call may do, and hands back the rest', async () => {
+  const { disconnectStaleLeads } = await import('../src/repos/adminRepo.js');
+  const noted = Array.from({ length: 60 }, (_, i) => row(String(100 + i), { notes: `${day(45).slice(0, 10)} 10:00 — Ana: Voicemail` }));
+  const bare = Array.from({ length: 90 }, (_, i) => row(String(500 + i)));
+  const npis = [...noted, ...bare].map((r) => r.npi);
+
+  const db = fakeDb([...noted, ...bare]);
+  const out = await disconnectStaleLeads(db, { id: 'admin1', displayName: 'Boss' }, { npis, days: 30 }, NOW);
+  assert.ok(db.log.updates.length <= 40);
+  assert.equal(out.disconnected + out.remaining.length, 150);
+
+  const empty = fakeDb(bare); // leads with no call log share one write
+  assert.deepEqual(await disconnectStaleLeads(empty, { id: 'admin1', displayName: 'Boss' }, { npis: bare.map((r) => r.npi), days: 30 }, NOW), { disconnected: 90, leftAlone: 0 });
+  assert.equal(empty.log.updates.length, 1);
+
+  const move = fakeDb([...noted, ...bare]);
+  const moved = await reassignStaleLeads(move, { id: 'admin1', displayName: 'Boss' }, { npis, toUserId: 'u2', days: 30 }, NOW);
+  assert.ok(move.log.updates.length + move.log.rpc.length <= 40);
+  assert.equal(moved.reassigned + moved.remaining.length, 150);
+});
+
+test('leads of the same business that were not ticked are counted apart', async () => {
+  const rows = [row('1', { group_id: 'g' }), row('2', { group_id: 'g', status_updated_at: day(1) })];
+  const out = await reassignStaleLeads(fakeDb(rows), { id: 'admin1', displayName: 'Boss' }, { npis: ['1'], toUserId: 'u2', days: 30 }, NOW);
+  assert.deepEqual([out.reassigned, out.alsoMoved], [2, 1]);
 });
 
 test('reassigning needs leads and a live target', async () => {

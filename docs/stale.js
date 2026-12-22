@@ -1,7 +1,8 @@
-/* Old leads (Admin tab): claimed leads nobody has touched for a while, so an admin can hand them back to Prospect or give them to another rep.
-   Stale means what it means on a rep's Today screen: quiet for N days, no meeting or callback coming up, not won, lost or refused.
-   GET admin/stale-leads lists them; POST admin/stale-leads/hand-back returns the ticked ones using the same release
-   function a rep's own "Return to Prospect" uses, so the lead's history stays and anyone can claim it again.
+/* Old leads (Admin tab): claimed leads nobody has touched for a while, so an admin can hand them back to Prospect, give them to another
+   rep, or send them to Disconnected.
+   Old means what it means on a rep's Today screen: quiet for N days, no meeting or callback coming up, not won, lost or refused.
+   GET admin/stale-leads?days=14&all=1 sends every one of them, so every number here is counted from the leads you can see: each filter,
+   group and age says how many leads you get by choosing it. The actions check each lead again on the server before touching it.
    Loaded after admin.js, which shows this panel when "Old leads" is chosen. */
 (function () {
   "use strict";
@@ -16,7 +17,18 @@
   let data = null;
   let loading = false;
   let error = "";
-  const filters = { rep: "", status: "", state: "", specialty: "", q: "" };
+  const filters = { pile: "", rep: "", status: "", state: "", specialty: "", q: "" };
+  const OFF = "off"; // the Rep filter's "accounts turned off"
+  const PAGE = 100;
+  let shown = PAGE; // rows drawn; ticking and counting always cover every match
+  let progress = "";
+  // How far a lead got decides what to do with it. The server puts each lead in exactly one.
+  const PILES = {
+    warm: { name: "Worth saving", title: (n) => `${n} worth saving`, hint: "Interested, follow-up or meeting", why: "They showed interest, asked for a call or had a meeting. Give them to someone who will call.", act: "reassign" },
+    never: { name: "Never called", title: (n) => `${n} never called`, hint: "Claimed, then nothing", why: "Someone claimed these and nobody called. Put them back so anyone can claim them.", act: "hand-back" },
+    tried: { name: "No luck yet", title: (n) => `${n} called without luck`, hint: "Voicemail, no answer", why: "Someone tried and got nowhere. Put them back, or give them to another rep for a fresh try.", act: "hand-back" },
+    dead: { name: "Not worth calling", title: (n) => `${n} not worth calling`, hint: "Wrong number, not a fit", why: "The number is wrong or they are not a fit. Send them to Disconnected so nobody calls again.", act: "disconnect" },
+  };
   let sortKey = "quiet";
   let sortDir = "desc";
   let busy = false;
@@ -28,31 +40,60 @@
   const num = (n) => Number(n || 0).toLocaleString();
   const esc = (s) => escapeHtml(String(s ?? ""));
   const norm = (v) => String(v ?? "").trim().toLowerCase();
-  const VALUE = { name: (i) => norm(i.name), rep: (i) => norm(i.rep), status: (i) => norm(i.status), state: (i) => norm(i.state), specialty: (i) => norm(i.specialty), quiet: (i) => i.quietDays };
+  const VALUE = { last: (i) => (i.last ? i.last.at : ""), name: (i) => norm(i.name), rep: (i) => norm(i.rep), status: (i) => norm(i.status), state: (i) => norm(i.state), specialty: (i) => norm(i.specialty), quiet: (i) => i.quietDays };
   // Each filter matches the column's exact value; the search box matches the company name or NPI.
+  const TEST = {
+    pile: (i) => i.pile === filters.pile,
+    rep: (i) => (filters.rep === OFF ? isOff(i) : i.repId === filters.rep),
+    status: (i) => norm(i.status) === filters.status,
+    state: (i) => norm(i.state) === filters.state,
+    specialty: (i) => norm(i.specialty) === filters.specialty,
+    q: (i) => norm(i.name).includes(norm(filters.q)) || i.npi.includes(norm(filters.q)),
+  };
+  const isOff = (i) => Boolean(data.reps.find((r) => r.repId === i.repId)?.off);
+  // Leads matching every choice made, or every one but `except`: that is what a list of choices counts.
+  function matching(except = "") {
+    const on = Object.keys(TEST).filter((k) => filters[k] && k !== except);
+    return ((data && data.items) || []).filter((i) => (except === "days" || i.quietDays >= days) && on.every((k) => TEST[k](i)));
+  }
   function visible() {
-    const q = norm(filters.q);
-    const list = ((data && data.items) || []).filter((i) =>
-      (!filters.rep || i.repId === filters.rep) && (!filters.status || norm(i.status) === filters.status) &&
-      (!filters.state || norm(i.state) === filters.state) && (!filters.specialty || norm(i.specialty) === filters.specialty) &&
-      (!q || norm(i.name).includes(q) || i.npi.includes(q)));
     const get = VALUE[sortKey] || VALUE.quiet;
     const sign = sortDir === "asc" ? 1 : -1;
-    return list.sort((a, b) => {
+    return matching().sort((a, b) => {
       const x = get(a), y = get(b);
       return (x < y ? -1 : x > y ? 1 : 0) * sign || VALUE.name(a).localeCompare(VALUE.name(b));
     });
   }
-  // The values a column holds across every stale lead, with how many leads have each, for its filter list.
   function valuesOf(field) {
     const counts = new Map();
-    for (const i of (data && data.items) || []) {
+    for (const i of matching(field)) {
       const v = String(i[field] ?? "").trim();
-      if (v) counts.set(norm(v), { label: v, count: (counts.get(norm(v))?.count || 0) + 1 });
+      if (v) counts.set(norm(v), { label: counts.get(norm(v))?.label || v, count: (counts.get(norm(v))?.count || 0) + 1 });
     }
+    if (filters[field] && !counts.has(filters[field])) counts.set(filters[field], { label: filters[field], count: 0 }); // the choice made stays in the list
     return [...counts.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label));
   }
   const filterSelect = (key, label, field) => `<label class="inline-field"><span>${label}</span><select data-stale-filter="${key}"><option value="">All</option>${valuesOf(field).map(([v, o]) => `<option value="${esc(v)}"${filters[key] === v ? " selected" : ""}>${esc(o.label)} (${num(o.count)})</option>`).join("")}</select></label>`;
+  function repSelect() {
+    const rows = matching("rep");
+    const counts = new Map();
+    rows.forEach((i) => counts.set(i.repId, (counts.get(i.repId) || 0) + 1));
+    const reps = data.reps.filter((r) => counts.has(r.repId) || r.repId === filters.rep);
+    const off = rows.filter(isOff).length;
+    return `<label class="inline-field"><span>Rep</span><select data-stale-filter="rep"><option value="">All</option>${off || filters.rep === OFF ? `<option value="${OFF}"${filters.rep === OFF ? " selected" : ""}>Accounts turned off (${num(off)})</option>` : ""}${reps.map((r) => `<option value="${esc(r.repId)}"${r.repId === filters.rep ? " selected" : ""}>${esc(r.rep)}${r.off ? ", account off" : ""} (${num(counts.get(r.repId) || 0)})</option>`).join("")}</select></label>`;
+  }
+  // The four groups, and All: their numbers always add up to All.
+  function pileButtons() {
+    const rows = matching("pile");
+    const count = (key) => rows.filter((i) => i.pile === key).length;
+    const tile = (key, name, hint, n) => `<button type="button" class="old-pile${filters.pile === key ? " is-on" : ""}" data-stale-pile="${key}" aria-pressed="${filters.pile === key}"><b>${num(n)}</b><span>${name}</span><small>${hint}</small></button>`;
+    return `<div class="old-piles" role="group" aria-label="Kind of lead">${tile("", "All", "Every old lead", rows.length)}${Object.entries(PILES).map(([key, p]) => tile(key, p.name, p.hint, count(key))).join("")}</div>`;
+  }
+  function lastCell(i) {
+    if (!i.last) return i.pile === "never" ? "Never called" : "—";
+    const due = i.callbackAt && Date.parse(i.callbackAt) < Date.now() ? `Callback was due ${rowDate(i.callbackAt)}` : "";
+    return `${esc(i.last.text)}<div class="cell-sub">${esc([rowDate(i.last.at), i.last.calls > 1 ? `${i.last.calls} calls` : "", due].filter(Boolean).join(" · "))}</div>`;
+  }
   const sortTh = (key, label, cls = "") => `<th${cls ? ` class="${cls}"` : ""} aria-sort="${sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}"><button type="button" class="sort-btn${sortKey === key ? " is-on" : ""}" data-stale-sort="${key}" title="Sort by ${label}">${label}${sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}</button></th>`;
 
   async function load() {
@@ -61,7 +102,7 @@
     error = "";
     render();
     try {
-      const [list, people] = await Promise.all([apiGet("admin/stale-leads", { days }), users.length ? null : apiGet("admin/users").catch(() => null)]);
+      const [list, people] = await Promise.all([apiGet("admin/stale-leads", { days: RANGES[0], all: 1 }), users.length ? null : apiGet("admin/users").catch(() => null)]);
       data = list;
       if (people && people.users) users = people.users.filter((u) => !u.disabled);
       const still = new Set(data.items.map((i) => i.npi));
@@ -80,117 +121,143 @@
     } else if (!data) {
       body = `<div class="team-state"><span class="spinner"></span> Looking for quiet leads…</div>`;
     } else if (!data.total) {
-      body = `<div class="team-state">Every claimed lead has been worked in the last ${num(days)} days.</div>`;
+      body = `<div class="team-state">Every claimed lead has been worked in the last ${num(RANGES[0])} days.</div>`;
     } else {
       const list = visible();
       const chosen = list.filter((i) => picked.has(i.npi));
       const allOn = list.length > 0 && chosen.length === list.length;
-      const filtered = Object.values(filters).some(Boolean);
+      const filtered = Object.entries(filters).some(([k, v]) => v && k !== "pile");
+      const pile = PILES[filters.pile];
+      const n = list.length;
+      const main = pile ? pile.act : "hand-back";
+      const btn = (act, label, ready, title) => `<button type="button" class="btn ${main === act ? "btn-primary" : "btn-ghost"} btn-small" data-stale="${act}"${ready && !busy ? "" : " disabled"}${title ? ` title="${title}"` : ""}>${label}</button>`;
+      const old = new Map();
+      matching("rep").forEach((i) => old.set(i.repId, (old.get(i.repId) || 0) + 1));
+      const off = matching("rep").filter(isOff).length;
       body = `
+        ${pileButtons()}
         <div class="ins-card stale-card">
-        <div class="card-head"><h3>${num(data.total)} lead${data.total === 1 ? "" : "s"} nobody has touched ${window.helpTip("Claimed leads with no activity for the time chosen above, and no callback or meeting coming up. Notes and history always stay with the lead, whatever you choose here.", "old leads")}</h3>${list.length !== data.total ? `<span class="card-aside">${num(list.length)} shown</span>` : ""}</div>
+        <div class="card-head"><h3>${pile ? pile.title(num(n)) : `${num(n)} old lead${n === 1 ? "" : "s"}`} ${window.helpTip("Claimed leads with no call, note or status change for the time chosen above, and no callback or meeting coming up. Onboarded, not interested and do-not-call leads are left out. Every number on this page is how many leads you get by choosing it. Notes and history always stay with the lead.", "old leads")}</h3></div>
+        ${pile ? `<p class="old-why">${pile.why}</p>` : ""}
+        ${off && filters.rep !== OFF ? `<div class="old-off"><span><b>${num(off)}</b> of these belong to people whose account is turned off, so nobody will call them.</span><button type="button" class="btn btn-ghost btn-small" data-stale="off">Show them</button></div>` : ""}
         <div class="stale-bar">
           <label class="search-pill">${SEARCH_ICON}<input type="search" data-stale-filter="q" placeholder="Company or NPI" value="${esc(filters.q)}" aria-label="Search company or NPI"></label>
-          <label class="inline-field"><span>Rep</span><select data-stale-filter="rep"><option value="">All</option>${data.reps.map((r) => `<option value="${esc(r.repId)}"${r.repId === filters.rep ? " selected" : ""}>${esc(r.rep)} (${num(r.count)})</option>`).join("")}</select></label>
-          ${filterSelect("status", "Status", "status")}${filterSelect("state", "State", "state")}${filterSelect("specialty", "Specialty", "specialty")}
-          ${filtered ? `<button type="button" class="link-btn" data-stale="clear-filters">Clear filters</button>` : ""}
+          ${repSelect()}${filterSelect("status", "Status", "status")}${filterSelect("state", "State", "state")}${filterSelect("specialty", "Specialty", "specialty")}
+          ${filtered ? `<button type="button" class="btn btn-ghost btn-small" data-stale="clear-filters">Clear filters</button>` : ""}
         </div>
         <div class="stale-bar stale-acts${chosen.length ? " is-on" : ""}">
-          <span class="stale-picked"><b>${num(chosen.length)}</b> ticked</span>
-          <label class="inline-field"><span>Give to</span><select data-stale="target"><option value="">Choose a rep…</option>${users.map((u) => `<option value="${esc(u.id)}"${u.id === targetId ? " selected" : ""}>${esc(u.displayName || u.username)}</option>`).join("")}</select></label>
-          <button type="button" class="btn btn-ghost btn-small" data-stale="reassign"${chosen.length && targetId && !busy ? "" : " disabled"} title="Moves the business to that rep. Notes and history stay, and a note records who moved it.">Give</button>
-          <button type="button" class="btn btn-ghost btn-small" data-stale="disconnect"${chosen.length && !busy ? "" : " disabled"} title="For leads that can't be reached or aren't worth calling. They leave the rep's Claimed list and go to Disconnected.">Disconnected</button>
-          <button type="button" class="btn btn-primary btn-small" data-stale="hand-back"${chosen.length && !busy ? "" : " disabled"}>${busy ? "Working…" : "Put back in Prospect"}</button>
+          <span class="stale-picked" aria-live="polite">${busy ? esc(progress) : `<b>${num(chosen.length)}</b> ticked`}</span>
+          ${allOn || !n || busy ? "" : `<button type="button" class="btn btn-ghost btn-small" data-stale="tick-all">Tick all ${num(n)}</button>`}
+          <label class="inline-field"><span>Give to</span><select data-stale="target"><option value="">Choose a rep…</option>${users.map((u) => `<option value="${esc(u.id)}"${u.id === targetId ? " selected" : ""}>${esc(u.displayName || u.username)}${old.get(u.id) ? ` (has ${num(old.get(u.id))} old)` : ""}</option>`).join("")}</select></label>
+          ${btn("reassign", "Give", chosen.length && targetId, "Moves the business to that rep. Notes and history stay, and a note records who moved it.")}
+          <span class="stale-end">${btn("disconnect", "Send to Disconnected", chosen.length, "For leads that can't be reached or aren't worth calling. They leave the rep's Claimed list.")}${btn("hand-back", "Put back in Prospect", chosen.length, "They leave the rep's Claimed list, and anyone can claim them again.")}</span>
         </div>
         <div class="ins-table-wrap"><table class="ins-table stale-table"><thead><tr>
-          <th class="cell-check"><input type="checkbox" data-stale="all" aria-label="Tick every lead shown"${allOn ? " checked" : ""}></th>
-          ${sortTh("name", "Company")}${sortTh("rep", "Rep")}${sortTh("status", "Status")}${sortTh("state", "State")}${sortTh("specialty", "Specialty")}${sortTh("quiet", "Quiet", "num")}</tr></thead><tbody>${list.length ? list.map((i) => `
+          <th class="cell-check"><input type="checkbox" data-stale="all" aria-label="Tick all ${num(n)}"${allOn ? " checked" : ""}></th>
+          ${sortTh("name", "Company")}${sortTh("rep", "Rep")}${sortTh("status", "Status")}${sortTh("last", "Last contact")}${sortTh("state", "State")}${sortTh("specialty", "Specialty")}${sortTh("quiet", "Quiet", "num")}</tr></thead><tbody>${n ? list.slice(0, shown).map((i) => `
           <tr${picked.has(i.npi) ? ' class="is-picked"' : ""}><td class="cell-check"><input type="checkbox" data-stale-npi="${esc(i.npi)}" aria-label="Tick ${esc(i.name)}"${picked.has(i.npi) ? " checked" : ""}></td>
             <td class="cell-name" title="NPI ${esc(i.npi)}">${esc(rowName(i.name))}</td>
-            <td data-label="Rep">${esc(i.rep)}</td><td data-label="Status"><span class="cap">${esc(i.status)}</span></td><td data-label="State">${esc(i.state)}</td><td data-label="Specialty">${esc(i.specialty)}</td>
-            <td data-label="Quiet" class="num">${num(i.quietDays)} days</td></tr>`).join("") : `<tr class="empty-row"><td colspan="7">No leads match these filters.</td></tr>`}</tbody></table></div></div>`;
+            <td data-label="Rep">${esc(i.rep)}${isOff(i) ? '<div class="cell-sub">Account off</div>' : ""}</td><td data-label="Status"><span class="cap">${esc(i.status)}</span></td><td data-label="Last contact" class="cell-last">${lastCell(i)}</td><td data-label="State">${esc(i.state)}</td><td data-label="Specialty">${esc(i.specialty)}</td>
+            <td data-label="Quiet" class="num">${num(i.quietDays)} days</td></tr>`).join("") : `<tr class="empty-row"><td colspan="8">No leads match these choices.</td></tr>`}</tbody></table></div>
+        ${n > shown ? `<div class="old-more"><span>Showing ${num(shown)} of ${num(n)}</span><button type="button" class="btn btn-ghost btn-small" data-stale="more">Show ${num(Math.min(PAGE, n - shown))} more</button></div>` : ""}</div>`;
     }
     panel.innerHTML = `
       <div class="ins-head">
         <h2 class="ins-title">Old leads</h2>
         <div class="ins-tools">
-          <label class="inline-field"><span>Untouched for</span><select data-stale="days">${RANGES.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${n}+ days</option>`).join("")}</select></label>
+          <label class="inline-field"><span>Untouched for</span><select data-stale="days">${(() => { const rows = data ? matching("days") : []; return RANGES.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${n}+ days${data ? ` (${num(rows.filter((i) => i.quietDays >= n).length)})` : ""}</option>`).join(""); })()}</select></label>
           <button type="button" class="btn btn-ghost" data-stale="reload"${loading ? " disabled" : ""}>${loading ? "Refreshing…" : "Refresh"}</button>
         </div>
       </div>
       <div class="team-body">${body}</div>`;
   }
 
-  async function handBack() {
-    const chosen = visible().filter((i) => picked.has(i.npi));
-    if (!chosen.length || busy) return;
-    const reps = new Set(chosen.map((i) => i.rep)).size;
-    if (!confirm(`Put ${chosen.length} lead${chosen.length === 1 ? "" : "s"} from ${reps} rep${reps === 1 ? "" : "s"} back in Prospect?\n\nThey leave the rep's Claimed list. Notes and history stay with the lead, and anyone can claim it again.`)) return;
-    busy = true;
-    render();
-    try {
-      const out = await apiPost("admin/stale-leads/hand-back", { npis: chosen.map((i) => i.npi), days });
-      showToast(`Put back ${num(out.returned)} lead${out.returned === 1 ? "" : "s"}${out.leftAlone ? `. ${num(out.leftAlone)} had been worked since, so they stayed` : ""}`);
-      picked.clear();
-      state.claimedLoaded = false; // the Claimed views are stale now
-    } catch (err) {
-      showToast(err.message, true);
+  // Sends the ticked leads in lots the server can take, and keeps going until all are done or something fails.
+  // together: leads of one business stay in the same lot, because they move together.
+  async function run(path, chosen, { extra = {}, doing, together = false }, count) {
+    const lots = [];
+    const groups = new Map();
+    chosen.forEach((i) => { const key = together && i.biz ? `b${i.biz}` : i.npi; groups.set(key, [...(groups.get(key) || []), i.npi]); });
+    for (const npis of groups.values()) {
+      const lot = lots[lots.length - 1];
+      if (lot && lot.length + npis.length <= 200) lot.push(...npis);
+      else for (let k = 0; k < npis.length; k += 200) lots.push(npis.slice(k, k + 200));
     }
+    const sum = {};
+    let failed = "";
+    let handled = 0;
+    busy = true;
+    const say = () => { progress = `${doing} ${num(handled)} of ${num(chosen.length)}…`; render(); };
+    say();
+    while (lots.length) {
+      const lot = lots.shift();
+      try {
+        const out = await apiPost(path, { npis: lot, days, ...extra });
+        const rest = out.remaining || [];
+        if (rest.length >= lot.length) throw new Error("The server could not take these leads. Try fewer.");
+        if (rest.length) lots.unshift(rest);
+        handled += lot.length - rest.length;
+        Object.entries(out).forEach(([k, v]) => { if (typeof v === "number") sum[k] = (sum[k] || 0) + v; });
+        say();
+      } catch (err) {
+        failed = err.message;
+        break;
+      }
+    }
+    const text = count(sum);
+    showToast(failed ? `Stopped after ${num(handled)} of ${num(chosen.length)}: ${failed}${handled ? ` ${text}` : ""}` : text, Boolean(failed));
+    picked.clear();
+    state.claimedLoaded = false; // the Claimed views are stale now
     busy = false;
     data = null;
     load();
   }
+  const leads = (n) => `${num(n || 0)} lead${n === 1 ? "" : "s"}`;
+  const worked = (n) => (n ? ` ${num(n)} had been worked since, so they stayed.` : "");
 
-  async function disconnect() {
-    const chosen = visible().filter((i) => picked.has(i.npi));
-    if (!chosen.length || busy) return;
-    if (!confirm(`Send ${chosen.length} lead${chosen.length === 1 ? "" : "s"} to Disconnected?\n\nThey leave the rep's Claimed list and are marked disconnected, so nobody is asked to call them. Notes and history stay with the lead.`)) return;
-    busy = true;
-    render();
-    try {
-      const out = await apiPost("admin/stale-leads/disconnect", { npis: chosen.map((i) => i.npi), days });
-      showToast(`Sent ${num(out.disconnected)} lead${out.disconnected === 1 ? "" : "s"} to Disconnected${out.leftAlone ? `. ${num(out.leftAlone)} had been worked since, so they stayed` : ""}`);
-      picked.clear();
-      state.claimedLoaded = false;
-    } catch (err) {
-      showToast(err.message, true);
-    }
-    busy = false;
-    data = null;
-    load();
+  function handBack(chosen) {
+    const reps = new Set(chosen.map((i) => i.repId)).size;
+    const warm = chosen.filter((i) => i.pile === "warm").length;
+    if (!confirm(`Put ${leads(chosen.length)} from ${reps} rep${reps === 1 ? "" : "s"} back in Prospect?${warm ? `\n\n${num(warm)} of them ${warm === 1 ? "is" : "are"} worth saving: they showed interest, asked for a call or had a meeting.` : ""}\n\nThey leave the rep's Claimed list. Notes and history stay with the lead, and anyone can claim it again.`)) return;
+    run("admin/stale-leads/hand-back", chosen, { doing: "Putting back" }, (s) => `Put back ${leads(s.returned)}.${worked(s.leftAlone)}`);
   }
 
-  async function reassign() {
-    const chosen = visible().filter((i) => picked.has(i.npi));
+  function disconnect(chosen) {
+    const warm = chosen.filter((i) => i.pile === "warm").length;
+    if (!confirm(`Send ${leads(chosen.length)} to Disconnected?${warm ? `\n\n${num(warm)} of them ${warm === 1 ? "is" : "are"} worth saving: they showed interest, asked for a call or had a meeting.` : ""}\n\nThey leave the rep's Claimed list and are marked disconnected, so nobody is asked to call them. Notes and history stay with the lead.`)) return;
+    run("admin/stale-leads/disconnect", chosen, { doing: "Sending" }, (s) => `Sent ${leads(s.disconnected)} to Disconnected.${worked(s.leftAlone)}`);
+  }
+
+  function reassign(chosen) {
     const who = users.find((u) => u.id === targetId);
-    if (!chosen.length || !who || busy) return;
+    if (!who) return;
     const name = who.displayName || who.username;
-    if (!confirm(`Give ${chosen.length} lead${chosen.length === 1 ? "" : "s"} to ${name}?
-
-The whole business moves with each lead, so a business is never split between two reps. Notes and history stay, and a note records who moved it. It will not count as ${name}'s own calls.`)) return;
-    busy = true;
-    render();
-    try {
-      const out = await apiPost("admin/stale-leads/reassign", { npis: chosen.map((i) => i.npi), toUserId: targetId, days });
-      const left = out.leftAlone + out.noGroup + out.skipped;
-      showToast(`Gave ${num(out.reassigned)} lead${out.reassigned === 1 ? "" : "s"} to ${out.to}${left ? `. ${num(left)} stayed where they were (worked since, already theirs, or not part of a business group)` : ""}`);
-      picked.clear();
-      state.claimedLoaded = false;
-    } catch (err) {
-      showToast(err.message, true);
-    }
-    busy = false;
-    data = null;
-    load();
+    const sizes = new Map(chosen.filter((i) => i.biz).map((i) => [i.biz, i.bizSize]));
+    const others = [...sizes.values()].reduce((a, b) => a + b, 0) - chosen.filter((i) => i.biz).length;
+    if (!confirm(`Give ${leads(chosen.length)} to ${name}?\n\n${others > 0 ? `Up to ${num(others)} more lead${others === 1 ? "" : "s"} of the same businesses ${others === 1 ? "moves" : "move"} too, so a business is never split between two reps.` : "Nothing else moves with them."} Notes and history stay, and a note records who moved it. It will not count as ${name}'s own calls.`)) return;
+    run("admin/stale-leads/reassign", chosen, { extra: { toUserId: targetId }, doing: "Giving", together: true }, (s) => {
+      const left = (s.leftAlone || 0) + (s.noGroup || 0) + (s.skipped || 0);
+      return `Gave ${leads(s.reassigned)} to ${name}${s.alsoMoved ? `, ${num(s.alsoMoved)} of them from the same businesses` : ""}.${left ? ` ${num(left)} stayed where they were (worked since, already theirs, or not part of a business group).` : ""}`;
+    });
   }
 
   panel.addEventListener("click", (e) => {
     const act = e.target.closest("[data-stale]")?.dataset.stale;
+    const go = { "hand-back": handBack, reassign, disconnect }[act];
     if (act === "reload") load();
-    else if (act === "hand-back") handBack();
-    else if (act === "reassign") reassign();
-    else if (act === "disconnect") disconnect();
-    else if (act === "clear-filters") { Object.keys(filters).forEach((k) => { filters[k] = ""; }); render(); }
+    else if (go) { const chosen = visible().filter((i) => picked.has(i.npi)); if (chosen.length && !busy) go(chosen); }
+    else if (act === "clear-filters") { Object.keys(filters).forEach((k) => { if (k !== "pile") filters[k] = ""; }); shown = PAGE; render(); }
+    else if (act === "off") { filters.rep = OFF; shown = PAGE; render(); }
+    else if (act === "tick-all") { visible().forEach((i) => picked.add(i.npi)); render(); }
+    else if (act === "more") { shown += PAGE; render(); }
+    const pile = e.target.closest("[data-stale-pile]");
+    if (pile) {
+      filters.pile = pile.dataset.stalePile;
+      filters.status = ""; // each group has its own statuses
+      shown = PAGE;
+      render();
+      panel.querySelector(`[data-stale-pile="${filters.pile}"]`)?.focus();
+    }
     const sort = e.target.closest("[data-stale-sort]")?.dataset.staleSort;
     if (sort) {
       sortDir = sort === sortKey ? (sortDir === "asc" ? "desc" : "asc") : (sort === "quiet" ? "desc" : "asc");
@@ -204,14 +271,14 @@ The whole business moves with each lead, so a business is never split between tw
     if (t.matches('[data-stale="days"]')) {
       days = Number(t.value) || 30;
       try { localStorage.setItem(DAYS_KEY, String(days)); } catch { /* not remembered */ }
-      picked.clear();
-      data = null;
-      load();
+      shown = PAGE;
+      render();
     } else if (t.matches('[data-stale="target"]')) {
       targetId = t.value;
       render();
     } else if (t.matches("[data-stale-filter]")) {
       filters[t.dataset.staleFilter] = t.value;
+      shown = PAGE;
       render();
     } else if (t.matches('[data-stale="all"]')) {
       visible().forEach((i) => (t.checked ? picked.add(i.npi) : picked.delete(i.npi)));
@@ -223,7 +290,9 @@ The whole business moves with each lead, so a business is never split between tw
   });
 
   // Shown (or reloaded) when the admin chooses "Old leads".
-  window.dmeHooks.onStaleShown = () => load();
+  window.dmeHooks.onStaleShown = () => { if (!busy) load(); };
+  // A link that means one group, such as Insights' "never called" (14+ days, like its number).
+  window.dmeStale = { pick: (pile) => { Object.keys(filters).forEach((k) => { filters[k] = ""; }); filters.pile = PILES[pile] ? pile : ""; days = RANGES[0]; shown = PAGE; } };
   const previousSignedOut = window.dmeHooks.onSignedOut;
   window.dmeHooks.onSignedOut = () => {
     previousSignedOut?.();
