@@ -1,4 +1,4 @@
-/* Door 31: New Year's Eve at the window. You with your pet beside you, a countdown, then everyone jumps and
+/* Door 31: New Year's Eve at the window. The curtains stay closed for a countdown, then open on you with your pet beside you: you jump and
    fireworks go off over the town with the new year written in sparks; the rest of the team turns up for the ending. Tap the sky to set off more. The sky is a canvas; the room and the people are an svg over it.
    Sound is off until someone turns it on. */
 (() => {
@@ -29,28 +29,31 @@
   // One person, feet at x, y; h is the height of a 510-pixel painting. Without a painting: their round profile picture in a hat.
   function figure(who, x, y, h, i) {
     const ch = paintedAs(who);
-    if (!ch) return `<g transform="translate(${x} ${y}) scale(${((h / 510) * 1.35).toFixed(4)})"><g class="xm-ny-who" style="--i:${i}"><circle cy="-88" r="86" fill="#e8b84a" stroke="#4a2a18" stroke-width="3"/>${A.face(A.person(who), 0, -88, 78)}${HAT}</g></g>`;
+    if (!ch) return `<g transform="translate(${x} ${y}) scale(${((h / 510) * (i ? 0.95 : 1.35)).toFixed(4)})"><g class="xm-ny-who" style="--i:${i}"><circle cy="-88" r="86" fill="#e8b84a" stroke="#4a2a18" stroke-width="3"/>${A.face(A.person(who), 0, -88, 78)}${HAT}</g></g>`;
     const pose = (name) => { const [w, ht, tx, ty] = PARTY[ch][name]; return `<g class="xm-ny-${name}" transform="translate(${-w / 2} ${-ht})"><image href="${A.charImg(ch, `newyear-${name}`)}" width="${w}" height="${ht}"/><g transform="translate(${tx} ${ty})">${FIZZ}</g></g>`; };
     return `<g transform="translate(${x} ${y}) scale(${(h / 510).toFixed(4)})"><g class="xm-ny-who" style="--i:${i}">${pose("stand")}${pose("jump")}</g></g>`;
   }
-  // The rest of the team, who turn up at the end: painted people first, each once. Two beside you, the others up on the windowsill, so their pets show.
-  const SPOTS = [[96, 502, 192], [440, 502, 192], [180, 385, 172], [320, 385, 172], [78, 385, 172], [482, 385, 172], [22, 508, 92], [540, 508, 92], [22, 456, 92], [540, 456, 92]];
+  // The ending: the whole team side by side in one line, you in the middle. Painted people first, each once; anyone
+  // without a painting stands at an end of the line as a round picture, which takes less room.
   const LEFT = new Set(["norman", "jason"]); // painted before, but no longer on the team (Caro, 22 December)
-  function matesSvg(who) {
+  function lineUp(who) {
     const all = ((window.dmeAvatars && window.dmeAvatars.list && window.dmeAvatars.list()) || []).filter((p) => !/\((integration|system|bot)\)/i.test(String(p.name || ""))); // people only
     const mine = A.characterOf(who); const myId = A.person(who).userId || (who && who.userId); const seen = new Set(mine ? [mine] : []);
-    const rest = all.map((p) => ({ p, ch: A.characterOf(p) })).filter(({ p, ch }) => { if (p.userId === myId || LEFT.has(ch) || (ch && seen.has(ch))) return false; if (ch) seen.add(ch); return true; })
-      .sort((a, b) => Boolean(b.ch) - Boolean(a.ch));
-    // Someone without a painting never takes a full-size spot, so the round pictures stay at the edges.
-    const drawn = rest.filter((m) => paintedAs(m.p)).slice(0, 6); const round = rest.filter((m) => !paintedAs(m.p)).slice(0, 4);
-    const placed = [...drawn.map((m, i) => [m, SPOTS[i]]), ...round.map((m, i) => [m, SPOTS[6 + i]])];
-    return placed.map(([{ p }, spot], i) => ({ y: spot[1], svg: `<g class="xm-ny-mate" style="--i:${i}">${figure(p, ...spot, i + 1)}</g>` })).sort((a, b) => a.y - b.y).map((m) => m.svg).join("");
+    const rest = all.map((p) => ({ p, ch: A.characterOf(p) })).filter(({ p, ch }) => { if (p.userId === myId || LEFT.has(ch) || (ch && seen.has(ch))) return false; if (ch) seen.add(ch); return true; }).map((m) => m.p);
+    const left = []; const right = []; // filled from the middle outwards
+    [...rest.filter(paintedAs), ...rest.filter((p) => !paintedAs(p))].forEach((p, i) => (i % 2 ? left : right).push(p));
+    const row = [...left.reverse(), null, ...right]; // null is you
+    const room = (p) => (p && !paintedAs(p) ? 0.66 : 1);
+    const step = Math.min(80, 516 / row.reduce((n, p) => n + room(p), 0)); const h = step * 2.5;
+    let x = 280 - (row.reduce((n, p) => n + room(p), 0) * step) / 2; let me = 280; let order = 0;
+    const mates = row.map((p) => { const cx = x + (room(p) * step) / 2; x += room(p) * step; if (!p) { me = cx; return "ME"; } order += 1; const flat = !paintedAs(p); return `<g class="xm-ny-mate${flat ? " is-round" : ""}" style="--i:${order}">${figure(p, +(cx + (flat && cx > 280 ? 9 : 0)).toFixed(1), 500, h, order)}</g>`; });
+    const rounds = mates.filter((m) => m.includes("is-round\"")); const drawn = mates.filter((m) => !m.includes("is-round\"")).reverse();
+    return { mates: [...drawn, ...rounds], me, k: (h * 1.06) / 312 }; // painted people drawn right to left, so each pet sits in front of the next person; round pictures last, on top
   }
-  // At the end the view pulls back: you get smaller, on the same spot of the rug, to make room for everyone.
-  const PULLED = "translate(280 500) scale(0.67) translate(-280 -500)";
 
   function roomSvg(who, first) {
-    const me = `<g class="xm-ny-zoom"><ellipse cx="280" cy="499" rx="104" ry="8" fill="#1d0709" opacity=".4"/>${figure(who, 280, 500, 312, 0)}</g>`;
+    const line = lineUp(who); // at the end the view pulls back: you get smaller and take your place in the line
+    const me = `<g class="xm-ny-zoom" style="--x:${(line.me - 280).toFixed(1)}px;--k:${line.k.toFixed(3)}" data-place="translate(${line.me.toFixed(1)} 500) scale(${line.k.toFixed(3)}) translate(-280 -500)"><ellipse cx="280" cy="499" rx="104" ry="8" fill="#1d0709" opacity=".4"/>${figure(who, 280, 500, 312, 0)}</g>`;
     // The painted bulbs on the string, the lantern and the tree, glowing a little brighter in turn.
     const lights = [[58, 15, 9], [75, 30, 9], [104, 28, 9], [134, 27, 9], [168, 21, 10], [189, 33, 9], [212, 28, 9], [240, 19, 9], [262, 31, 9], [301, 20, 9], [323, 32, 9], [352, 20, 9], [380, 31, 9], [402, 18, 9], [429, 29, 9], [459, 33, 9], [499, 33, 9], [516, 17, 9], [541, 32, 9], [18, 320, 22], [544, 303, 9], [553, 323, 9], [527, 346, 9], [544, 385, 9], [530, 346, 8]];
     const glow = lights.map(([x, y, r], i) => `<circle class="xm-ny-bulb" style="animation-delay:-${((i * 0.83) % 2.6).toFixed(2)}s" cx="${x}" cy="${y}" r="${r * 1.7}" fill="url(#nySpark)"/>`).join("");
@@ -59,21 +62,21 @@
         <clipPath id="nyHat"><path d="M84 0 H184 V70 L160 84 L198 206 L250 240 V296 H6 V240 L58 206 L96 84 L84 70 Z"/></clipPath>
         <radialGradient id="nySpark"><stop offset="0" stop-color="#fff3c4" stop-opacity=".85"/><stop offset=".45" stop-color="#ffc54d" stop-opacity=".4"/><stop offset="1" stop-color="#ffb02e" stop-opacity="0"/></radialGradient></defs>
       <image href="avatar/advent/scene/newyear-room.webp" width="${S}" height="${S}"/>${glow}
-      ${matesSvg(who)}${me}
+      ${line.mates.map((m) => (m === "ME" ? me : m)).join("")}
       <g class="xm-ny-banner"><path d="M84 516 L62 529 L84 548 H476 L498 529 L476 516 Z" fill="#101a45" stroke="#0a0f29" stroke-width="2"/><rect x="100" y="509" width="360" height="41" rx="9" fill="#1c2a68" stroke="#e8b84a" stroke-width="2.5"/>
         <text x="280" y="537" text-anchor="middle" font-size="${label.length > 26 ? 18 : 22}" font-weight="800" fill="#ffe3a0" font-family="Inter, system-ui, 'Segoe UI', sans-serif">${esc(label)}</text></g>
-      <g class="xm-ny-bye"><text x="280" y="172" text-anchor="middle" font-size="27" font-weight="700" fill="#fff1c9" stroke="#0a1030" stroke-width="6" stroke-linejoin="round" paint-order="stroke" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive">See you next year, love you <tspan fill="#ff7f8e">&#9829;</tspan></text></g></svg>`;
+      <g class="xm-ny-bye"><text x="280" y="182" text-anchor="middle" font-size="30" font-weight="700" fill="#fff1c9" stroke="#0a1030" stroke-width="6" stroke-linejoin="round" paint-order="stroke" font-family="'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive">See you next year, love you <tspan fill="#ff7f8e">&#9829;</tspan></text></g></svg>`;
   }
   // Readies a copy of the room for the downloaded picture: the ending, everyone in the air.
   function stillRoom(svg) {
     svg.querySelectorAll(".xm-ny-stand").forEach((n) => n.remove());
-    svg.querySelectorAll(".xm-ny-zoom").forEach((n) => n.setAttribute("transform", PULLED));
+    svg.querySelectorAll(".xm-ny-zoom").forEach((n) => n.setAttribute("transform", n.dataset.place));
     svg.querySelectorAll(".xm-ny-fizz").forEach((n) => { n.setAttribute("stroke", "#fff0b8"); n.setAttribute("stroke-width", "2.4"); n.setAttribute("stroke-linecap", "round"); });
   }
 
   const html = (who) => {
     const first = String((who && who.name) || A.person(who).name || "you").split(" ")[0];
-    return `<div class="xm-ny" data-ny><canvas class="xm-ny-sky" width="${S}" height="${S}"></canvas>${roomSvg(who, first)}<b class="xm-ny-flash" aria-hidden="true"></b><b class="xm-ny-count" aria-hidden="true"></b>
+    return `<div class="xm-ny" data-ny><canvas class="xm-ny-sky" width="${S}" height="${S}"></canvas>${roomSvg(who, first)}<b class="xm-ny-flash" aria-hidden="true"></b><b class="xm-ny-drape" aria-hidden="true"></b><b class="xm-ny-drape is-right" aria-hidden="true"></b><b class="xm-ny-count" aria-hidden="true"></b>
       <button type="button" class="xm-ny-tap" aria-label="Set off a firework"></button><div class="xm-ny-hint" aria-hidden="true">Tap the sky for fireworks</div></div>`;
   };
 
@@ -145,7 +148,7 @@
     function barrage(n, gap) { for (let i = 0; i < n; i++) later(i * gap, () => launch(rnd(125, 440), rnd(75, 205))); }
 
     function midnight() {
-      show = true; count.textContent = ""; el.classList.add("is-lit"); cheer();
+      show = true; count.textContent = ""; el.classList.add("is-lit"); later(450, cheer);
       launch(135, 120, "willow"); launch(430, 120, "round"); later(250, () => launch(280, 90, "heart"));
       later(1000, () => { letters = { age: 0 }; glows.push({ x: 280, y: 90, colour: "#ffd76a", age: 0 }); boom(); });
       later(1900, () => { launch(170, 185, "paw"); launch(400, 185, "paw"); }); later(2500, () => barrage(14, 230));
@@ -156,13 +159,13 @@
     // The ending: the year moves up to make room, the team turns up, and the last line appears.
     function goodbye() {
       closing = true; nextCheer = 11; el.classList.add("is-closing");
-      later(2600, () => { launch(250, 215, "heart"); launch(410, 200, "round"); cheer(); });
+      later(2600, () => { launch(280, 245, "heart"); launch(150, 225, "round"); launch(410, 225, "round"); cheer(); });
     }
     function play() {
       timers.forEach(clearTimeout); timers = []; rockets = []; sparks = []; glows = []; letters = null; show = false; closing = false; taps = 0; kindAt = 0;
       el.classList.remove("is-lit", "is-closing", "is-cheer"); hint.classList.remove("is-on");
-      [5, 4, 3, 2, 1].forEach((n, i) => later(700 + i * 900, () => { count.textContent = n; count.classList.remove("is-in"); void count.offsetWidth; count.classList.add("is-in"); tick(); }));
-      later(5200, midnight);
+      [5, 4, 3, 2, 1].forEach((n, i) => later(1000 + i * 900, () => { count.textContent = n; count.classList.remove("is-in"); void count.offsetWidth; count.classList.add("is-in"); tick(); }));
+      later(5500, midnight);
     }
 
     function draw(dt, t) {
@@ -225,7 +228,7 @@
 
     // One finished moment: the year lit, a few bursts open. For the downloaded picture, and for people who prefer no motion.
     function pose() {
-      rockets = []; sparks = []; glows = []; burst(125, 105, "round", "#8fd3ff"); burst(442, 105, "round", "#f7a8e0"); burst(250, 218, "heart", "#ff7f8e"); burst(405, 205, "round", "#ffd76a");
+      rockets = []; sparks = []; glows = []; burst(125, 105, "round", "#8fd3ff"); burst(442, 105, "round", "#f7a8e0"); burst(280, 250, "heart", "#ff7f8e"); burst(155, 235, "round", "#ffd76a"); burst(405, 235, "round", "#b9f29b");
       for (let i = 0; i < 16; i++) draw(0.04, 1); letters = { age: 2 }; closing = true; draw(0.001, 1);
     }
     async function picture(roomImage) {
