@@ -1,5 +1,36 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Swamp week finale back to the synthesised tune
+
+**Author.** Caro (with Claude).
+
+**Objective.** Remove the YouTube player from the finale, which Caro found annoying, and go back to the synthesised music.
+
+**Actions Completed.**
+- `docs/swamp.js` (v9):
+  - The YouTube player and its window are removed.
+  - The finale again plays the original synthesised hoedown (Web Audio, no sound file, about 30 seconds, volume 0.18). It starts with the finale, with nothing on screen for it.
+  - The credits window has "Stop the music" and "Bye, ogres". If the music was held back (a call, a phone click in the last 10 minutes, or the browser waiting for a click) or has stopped, the button reads "Play the music", and clicking it plays the tune, even during a call, because the person chose it. A browser with no sound support gets only "Bye, ogres".
+  - The music stops when call mode opens, the tab is hidden, Escape is pressed, the credits close, or the memes are switched off in Caro's panel.
+  - Once the credits have rolled, the team picture and its download link still take their place.
+  - The credits now list "The Swamp Hoedown (made up for today)" under Music.
+- `docs/index.html`: `swamp.js` v9 only. There is no `APP_BUILD` change and no extra F5: pages already on build 6 have had the encore, and older pages are already asked to press F5, which loads v9.
+- Built and pushed from a clean copy of `origin/main`. Another session's unpushed local commit stays out.
+
+**Checks.** `node --check` passes. jsdom: 155 checks, all passing. The music checks use a stand-in audio engine and cover:
+- the tune starting with the finale, with no player window or video;
+- its length, volume and washboard;
+- Stop and Play in the credits, Bye, and Escape during the finale;
+- a phone click (no music, then a click plays it), a browser holding the sound back, and no sound support;
+- call mode or a hidden tab stopping the tune, and the Caro switch;
+- the picture after the credits, and the encore timing.
+
+The tune was not listened to here, and nothing was checked in a browser.
+
+**Database / System Result.** No SQL, no data change, no Worker change.
+
+**Safety Status.** Frontend only. The scheduled removal on 24 December still covers it.
+
 ## 2026-12-22: Swamp week finale encore from 10:15 PM
 
 **Author.** Caro (with Claude).

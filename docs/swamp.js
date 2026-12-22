@@ -12,9 +12,9 @@
      Caro turning green for a few minutes and saying so; or, rarely (at most once in 45 minutes), a huge Shrek face
      that drops its jaw while a little ogre pops out of its mouth and waves. A click or Escape sends him away.
    - Finale: on 22 December from 10:15 PM Cairo time (an encore: it first ran from 10 PM), every character at once
-     to "All Star" (the official video in a YouTube player, see "finale music"), then the credits, then the
+     to an original swampy tune played by the browser (see "finale music"), then the credits, then the
      team-as-ogres picture to download, then it stops on that computer. The music never starts during a call, and
-     its window has a button to stop it.
+     the credits have a button to stop it.
    - Today only, the team picture on Home and Today shows the team as ogres.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in, and pop-ups also wait while
    someone is typing. The walker, peekaboo and rain never take clicks. Nothing is sent or saved anywhere except the
@@ -74,7 +74,7 @@
     ["b", "Swamp week is over"], ["", "Thanks for surviving."], ["", "The ogres have left the building."],
     ["b", "Starring"], ["", "Shrek"], ["", "Shrekowski"], ["", "Wazowski (against his will)"], ["", "The legendary golden ogre"],
     ["", "Big Shrek and the little ogre inside"], ["", "Caro (a bit green)"], ["", "Several onions"],
-    ["b", "Music"], ["", "All Star, by Smash Mouth"],
+    ["b", "Music"], ["", "The Swamp Hoedown (made up for today)"],
     ["b", "Special thanks"], ["", "Everyone who pressed F5"], ["", "Everyone who clicked Keep ogre"],
     ["b", "Happy holidays from the swamp"],
   ];
@@ -220,15 +220,9 @@
   background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 45%,transparent 60%);background-size:250% 100%;
   animation:swampShine 1.6s linear infinite}
 .swamp-win.is-credits{width:min(360px,calc(100vw - 16px))}
-.swamp-win.is-radio{z-index:10001;width:min(400px,calc(100vw - 16px));max-height:calc(100vh - 8px);overflow:auto}
 .swamp-team{margin:0;display:flex;flex-direction:column;gap:6px;animation:swampIn .4s ease-out}
 .swamp-team img{display:block;width:100%;height:auto;background:#fff;border:2px solid;border-color:#404040 #fff #fff #404040;-webkit-user-drag:none}
 .swamp-dl{align-self:center;color:#000080;font-weight:700}
-.swamp-side{display:flex;flex-direction:column;align-items:center;gap:6px}
-.swamp-tube{position:relative;box-sizing:border-box;width:204px;height:204px;padding:8px;display:flex;align-items:center;justify-content:center;
-  text-align:center;background:#000;color:#f5c518;border:2px solid;border-color:#404040 #fff #fff #404040}
-.swamp-tube iframe{position:absolute;inset:0;width:200px;height:200px;border:0}
-.swamp-now{font-size:11px;text-align:center}
 .swamp-credits{position:relative;height:180px;overflow:hidden;background:#000;color:#f5c518;text-align:center;
   border:2px solid;border-color:#404040 #fff #fff #404040}
 .swamp-roll{position:absolute;left:0;right:0;top:100%;font:13px/1.6 Tahoma,sans-serif;animation:swampRoll 16s linear forwards}
@@ -650,74 +644,214 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
 
   /* ---------- finale music ---------- */
 
-  // "All Star" by Smash Mouth: the official video on SmashMouthVEVO's YouTube channel, which allows embedding, played
-  // in a YouTube player inside the finale's window (YouTube needs the player visible). No song file is kept here.
-  // It does not start while call mode is open or within 10 minutes of clicking a phone number (as Caro does): the
-  // window offers "Play the music" instead. It stops when call mode opens, the tab is hidden, "Stop the music" is
-  // clicked, or the window closes (its X, "Bye, ogres", Escape, or the switch in Caro's panel).
-  // The player is kept at YouTube's smallest allowed size (200 x 200).
-  const VIDEO = "L_jWHffIx5E";
-  const PLAYER = `https://www.youtube-nocookie.com/embed/${VIDEO}?autoplay=1&playsinline=1&rel=0`;
+  // An original, made-up swampy hoedown (not a real song), played by the browser's own synthesiser: a kazoo-like
+  // tune, an oom-pah tuba, banjo chords and a washboard. No sound file. About 30 seconds at a modest volume.
+  // It does not start while call mode is open or within 10 minutes of clicking a phone number (as Caro does), and it
+  // stops when call mode opens, the tab is hidden, Escape is pressed, the credits close or "Stop the music" is clicked.
+  const MUSIC_VOLUME = 0.18;
+  const TEMPO = 132;
+  const PASSES = 2;
   const PHONE_QUIET_MS = 10 * MIN;
+  const TUNE = [ // [note, beats], "-" a rest: 8 bars of 4 beats
+    ["D4", 0.5], ["G4", 0.5], ["B4", 0.5], ["G4", 0.5], ["D5", 1], ["B4", 1],
+    ["C5", 0.5], ["B4", 0.5], ["A4", 0.5], ["G4", 0.5], ["A4", 1.5], ["-", 0.5],
+    ["E5", 0.5], ["E5", 0.5], ["D5", 0.5], ["C5", 0.5], ["E5", 1], ["G5", 1],
+    ["D5", 0.5], ["B4", 0.5], ["G4", 0.5], ["B4", 0.5], ["D5", 1.5], ["-", 0.5],
+    ["A4", 0.5], ["A4", 0.5], ["B4", 0.5], ["C5", 0.5], ["D5", 1], ["F#5", 1],
+    ["E5", 0.5], ["D5", 0.5], ["C5", 0.5], ["E5", 0.5], ["G5", 1], ["E5", 1],
+    ["D5", 1], ["B4", 0.5], ["G4", 0.5], ["A4", 1], ["F#4", 1],
+    ["G4", 1], ["D4", 0.5], ["G4", 0.5], ["G4", 2],
+  ];
+  const BARS = ["G", "G", "C", "G", "D", "C", "GD", "G"]; // the chord of each bar; "GD" is G, then D halfway through
+  const TRIAD = { G: ["G3", "B3", "D4"], C: ["C4", "E4", "G4"], D: ["F#3", "A3", "D4"] };
+  const BASS = { G: ["G2", "D3"], C: ["C3", "G2"], D: ["D3", "A2"] };
   let phoneUntil = 0;
-  let music = null; // the finale's window, while it is open: { win, play, stop, playing, credits }
+  let tune = null; // the tune, while it plays
+  let creditsRefresh = null; // redraws the credits' music button when the tune starts or stops
 
   document.addEventListener("click", (e) => {
     if (e.target.closest && e.target.closest('a[href^="tel:"]')) phoneUntil = Date.now() + PHONE_QUIET_MS;
   }, true);
   const onCall = () => root.classList.contains("call-open") || Date.now() < phoneUntil;
+  const canPlay = () => !!(window.AudioContext || window.webkitAudioContext);
+  const refresh = () => { if (creditsRefresh) creditsRefresh(); };
 
-  // The finale's window: the music player first, the credits added below it later. Null if it cannot open.
-  function popRadio(autoplay = true) {
-    if (music) return music;
-    const win = makeWindow("is-credits is-radio");
-    if (!win) return null;
-    setTitle(win, "swamp_radio.exe");
-    const body = win.querySelector(".swamp-body");
-    body.innerHTML = '<div class="swamp-side"><div class="swamp-tube"></div><div class="swamp-now">Now playing: All Star, by Smash Mouth</div></div>';
-    const tube = body.querySelector(".swamp-tube");
-    let watch = 0;
-    let rolled = false;
-    const playing = () => !!tube.querySelector("iframe");
-    const buttons = () => setButtons(win, [playing() ? "Stop the music" : "Play the music"].concat(rolled ? ["Bye, ogres"] : []));
-    const stop = (note = "Music stopped.") => {
-      clearInterval(watch);
-      tube.textContent = note;
-      buttons();
+  function hz(name) {
+    const m = /^([A-G])(#?)(\d)$/.exec(name);
+    const semis = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
+    return 440 * Math.pow(2, (semis + (Number(m[3]) + 1) * 12 - 69) / 12);
+  }
+
+  // Starts the tune; returns its handle, or null when there is no sound to play (no audio support, a call).
+  // force: someone clicked "Play the music", so a call does not hold it back.
+  function playTune(force = false) {
+    if (tune) return tune;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || (!force && onCall())) return null;
+    let ctx;
+    try { ctx = new Ctx(); } catch { return null; }
+    const beat = 60 / TEMPO;
+    const t0 = ctx.currentTime + 0.15;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(MUSIC_VOLUME, t0 + 0.3);
+    master.connect(ctx.destination);
+
+    const tone = (type, name, at, dur, level, { cutoff = 0, band = false, wobble = false, pluck = false } = {}) => {
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      const f = hz(name);
+      osc.type = type;
+      osc.frequency.setValueAtTime(f, at);
+      let last = osc;
+      if (cutoff) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = band ? "bandpass" : "lowpass";
+        filter.frequency.setValueAtTime(cutoff, at);
+        filter.Q.setValueAtTime(band ? 1.6 : 0.7, at);
+        osc.connect(filter);
+        last = filter;
+      }
+      last.connect(amp);
+      amp.connect(master);
+      amp.gain.setValueAtTime(0.0001, at);
+      if (pluck) {
+        amp.gain.exponentialRampToValueAtTime(level, at + 0.005);
+        amp.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      } else {
+        amp.gain.linearRampToValueAtTime(level, at + 0.02);
+        amp.gain.setValueAtTime(level, at + Math.max(0.03, dur - 0.06));
+        amp.gain.linearRampToValueAtTime(0.0001, at + dur);
+      }
+      if (wobble) { // the kazoo's wobble
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.frequency.setValueAtTime(5.5, at);
+        depth.gain.setValueAtTime(f * 0.006, at);
+        lfo.connect(depth);
+        depth.connect(osc.frequency);
+        lfo.start(at);
+        lfo.stop(at + dur + 0.05);
+      }
+      osc.start(at);
+      osc.stop(at + dur + 0.05);
     };
-    const play = () => {
-      if (playing()) return;
-      tube.textContent = "";
-      const frame = document.createElement("iframe");
-      frame.title = "All Star by Smash Mouth (YouTube)";
-      frame.allow = "autoplay; encrypted-media; picture-in-picture";
-      frame.referrerPolicy = "strict-origin-when-cross-origin"; // YouTube's player needs to know which site shows it
-      frame.src = PLAYER;
-      tube.append(frame);
-      clearInterval(watch);
-      watch = setInterval(() => { if (root.classList.contains("call-open") || document.hidden) stop(); }, 500);
-      buttons();
+
+    const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.05), ctx.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const scrape = (at, level) => { // the washboard
+      const src = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const amp = ctx.createGain();
+      src.buffer = noise;
+      filter.type = "highpass";
+      filter.frequency.setValueAtTime(4500, at);
+      amp.gain.setValueAtTime(level, at);
+      amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
+      src.connect(filter);
+      filter.connect(amp);
+      amp.connect(master);
+      src.start(at);
+      src.stop(at + 0.05);
     };
-    const credits = () => {
-      if (rolled) return;
-      rolled = true;
-      setTitle(win, "SWAMP WEEK - THE END");
-      const box = document.createElement("div");
-      box.className = "swamp-credits";
-      box.innerHTML = '<div class="swamp-roll"></div>';
-      const roll = box.querySelector(".swamp-roll");
-      CREDITS.forEach(([tag, line]) => {
-        const el = document.createElement(tag || "div");
-        el.textContent = line;
-        roll.append(el);
+
+    const passBeats = BARS.length * 4;
+    for (let pass = 0; pass < PASSES; pass++) {
+      const passAt = t0 + pass * passBeats * beat;
+      let at = passAt;
+      TUNE.forEach(([name, beats]) => {
+        if (name !== "-") tone("sawtooth", name, at, beats * beat * 0.9, 0.32, { cutoff: 1500, band: true, wobble: true });
+        at += beats * beat;
       });
-      body.append(box);
-      buttons();
-      place(win, (window.innerWidth - win.offsetWidth) / 2, (window.innerHeight - win.offsetHeight) / 2);
-      setTimeout(() => team(box), ROLL_MS);
+      BARS.forEach((bar, i) => {
+        for (let b = 0; b < 4; b++) {
+          const chord = bar.length > 1 ? bar[b < 2 ? 0 : 1] : bar;
+          const beatAt = passAt + (i * 4 + b) * beat;
+          if (b % 2 === 0) tone("sawtooth", BASS[chord][b === 0 || chord !== bar[0] ? 0 : 1], beatAt, beat * 0.8, 0.45, { cutoff: 420 }); // oom
+          else TRIAD[chord].forEach((n) => tone("square", n, beatAt, beat * 0.6, 0.06, { cutoff: 2600, pluck: true })); // pah
+          scrape(beatAt + beat / 2, 0.12);
+          if (b % 2 === 1) scrape(beatAt, 0.07);
+        }
+      });
+    }
+    const endAt = t0 + PASSES * passBeats * beat; // a last strum and a kazoo flourish
+    ["G2", "G3", "B3", "D4", "G4"].forEach((n, i) => tone(i ? "square" : "sawtooth", n, endAt + i * 0.03, 1.6, i ? 0.07 : 0.45, { cutoff: i ? 2600 : 420, pluck: true }));
+    tone("sawtooth", "G5", endAt, 1.2, 0.28, { cutoff: 1500, band: true, wobble: true });
+    const length = endAt + 1.7 - ctx.currentTime;
+
+    let stopped = false;
+    let endTimer = 0;
+    const armEnd = () => { if (!endTimer && !stopped && ctx.state === "running") endTimer = setTimeout(() => handle.stop(), (length + 0.3) * 1000); };
+    const watch = setInterval(() => { if (root.classList.contains("call-open") || document.hidden) handle.stop(); }, 500);
+    const handle = {
+      stop() {
+        if (stopped) return;
+        stopped = true;
+        clearInterval(watch);
+        clearTimeout(endTimer);
+        if (tune === handle) tune = null;
+        refresh();
+        try {
+          const now = ctx.currentTime;
+          master.gain.cancelScheduledValues(now);
+          master.gain.setValueAtTime(master.gain.value, now);
+          master.gain.linearRampToValueAtTime(0, now + 0.3);
+        } catch { /* it closes anyway */ }
+        setTimeout(() => { try { Promise.resolve(ctx.close()).catch(() => {}); } catch { /* already closed */ } }, 400);
+      },
+      blocked: () => ctx.state !== "running", // the browser plays sound only after a click on the page
+      play() { try { Promise.resolve(ctx.resume()).then(() => { armEnd(); refresh(); }, () => {}); } catch { /* still held back */ } },
     };
-    // Once the credits have rolled, the team-as-ogres picture takes their place, with a link to download it.
-    const team = (box) => {
+    ctx.onstatechange = () => { armEnd(); refresh(); };
+    tune = handle;
+    if (ctx.state !== "running") handle.play();
+    armEnd();
+    return handle;
+  }
+
+  // The credits, with a button for the music (stop it, or play it if it was held back or has finished). Once they
+  // have rolled, the team-as-ogres picture takes their place, with a link to download it.
+  function popCredits() {
+    const win = makeWindow("is-credits");
+    if (!win) return null;
+    setTitle(win, "SWAMP WEEK - THE END");
+    const body = win.querySelector(".swamp-body");
+    body.innerHTML = '<div class="swamp-credits"><div class="swamp-roll"></div></div>';
+    const box = body.querySelector(".swamp-credits");
+    const roll = box.querySelector(".swamp-roll");
+    CREDITS.forEach(([tag, line]) => {
+      const el = document.createElement(tag || "div");
+      el.textContent = line;
+      roll.append(el);
+    });
+    const buttons = () => {
+      const label = tune && !tune.blocked() ? "Stop the music" : "Play the music";
+      setButtons(win, canPlay() ? [label, "Bye, ogres"] : ["Bye, ogres"]);
+    };
+    creditsRefresh = buttons;
+    win.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.swampButton === "Stop the music") {
+        if (tune) tune.stop();
+        buttons();
+      } else if (b.dataset.swampButton === "Play the music") {
+        if (tune) tune.play();
+        else playTune(true);
+        setButtons(win, ["Stop the music", "Bye, ogres"]);
+      } else {
+        closeWin(win); // the X or "Bye, ogres"
+      }
+    });
+    onClose.set(win, () => {
+      if (creditsRefresh === buttons) creditsRefresh = null;
+      if (tune) tune.stop();
+    });
+    buttons();
+    show(win, 0, 0);
+    place(win, (window.innerWidth - win.offsetWidth) / 2, (window.innerHeight - win.offsetHeight) / 2);
+    setTimeout(() => {
       if (!win.isConnected || !box.isConnected) return;
       const fig = document.createElement("figure");
       fig.className = "swamp-team";
@@ -726,25 +860,8 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
       fig.querySelector(".swamp-dl").href = TEAM_PIC;
       box.replaceWith(fig);
       place(win, (window.innerWidth - win.offsetWidth) / 2, (window.innerHeight - win.offsetHeight) / 2);
-    };
-    win.addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      if (b.dataset.swampButton === "Stop the music") stop();
-      else if (b.dataset.swampButton === "Play the music") play();
-      else closeWin(win); // the X or "Bye, ogres"
-    });
-    const handle = { win, play, stop, playing, credits };
-    onClose.set(win, () => {
-      clearInterval(watch);
-      if (music === handle) music = null;
-    });
-    music = handle;
-    if (autoplay && !onCall()) play();
-    else stop(autoplay ? "Music held back: you may be on a call." : "");
-    show(win, 0, 0);
-    place(win, (window.innerWidth - win.offsetWidth) / 2, (window.innerHeight - win.offsetHeight) / 2);
-    return handle;
+    }, ROLL_MS);
+    return win;
   }
 
   /* ---------- finale ---------- */
@@ -761,9 +878,9 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
   }
   const finaleDue = () => { const now = cairoNow(); return now.day === FINALE_DAY && now.minutes >= FINALE_FROM; };
 
-  // Every character at once, to "All Star": the music window, a pop-up for every picture, stickers, the walkers,
-  // peekaboo, onion rain, green Caro and big Shrek with the little ogre in his mouth. Then the credits roll under the
-  // video and Caro says goodbye. For real (not a ?swamp=finale preview) it is remembered on this computer and
+  // Every character at once, to the swamp hoedown: a pop-up for every picture, stickers, the walkers, peekaboo,
+  // onion rain, green Caro and big Shrek with the little ogre in his mouth. Then the credits roll, Caro says goodbye,
+  // and the team picture comes last. For real (not a ?swamp=finale preview) it is remembered on this computer and
   // everything stops.
   function finale(preview = false) {
     if (!preview) {
@@ -774,7 +891,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     injectStyles();
     [...open].forEach(closeWin);
     if (bigClose) bigClose();
-    popRadio(true);
+    playTune();
     const moving = !reducedMotion();
     const at = (ms, fn) => setTimeout(() => { if (!switchedOff()) fn(); }, ms);
     rain(60);
@@ -790,10 +907,9 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     at(5200, () => rain(40));
     if (moving) at(BIG_AT, bigShrek);
     setTimeout(() => {
-      [...open].forEach((w) => { if (!music || w !== music.win) closeWin(w); });
+      [...open].forEach(closeWin);
       stickers.slice().forEach(peel);
-      const radio = music || popRadio(false);
-      if (radio) radio.credits();
+      popCredits();
       const buddy = window.dmeBuddy;
       if (buddy && typeof buddy.say === "function") {
         try {
@@ -900,6 +1016,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     stickers.forEach((s) => s.el.remove());
     stickers = [];
     if (bigClose) bigClose();
+    if (tune) tune.stop();
     document.querySelectorAll(".swamp-walker, .swamp-peek, .swamp-rain, .swamp-big").forEach((el) => el.remove());
     root.classList.remove("swamp-infected");
   }
@@ -908,6 +1025,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
     if (e.key === "Escape") {
       if (open.size) [...open].forEach(closeWin);
       if (bigClose) bigClose();
+      if (tune) tune.stop();
     } else {
       lastKey = Date.now();
     }
@@ -961,7 +1079,7 @@ html.call-open .swamp-sticker,html.call-open .swamp-walker,html.call-open .swamp
       rain: () => rain(),
       caro: () => infectCaro(),
       big: () => bigShrek(),
-      music: () => popRadio(true),
+      music: () => playTune(),
       finale: () => finale(true),
     };
     setTimeout(previews[ask] || (() => pop()), 1500);
