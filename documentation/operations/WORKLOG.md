@@ -1,5 +1,24 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Swamp week finale encore from 10:15 PM
+
+**Author.** Caro (with Claude).
+
+**Objective.** Play the finale once more tonight, from 10:15 PM.
+
+**Actions Completed.**
+- `docs/swamp.js` (v8): the finale runs again from 10:15 PM Cairo time. It now remembers itself under a new key, `dmeSwampFinale2`, so computers that had the 10 PM finale get it once more. Caro's goodbye uses a new key, `swamp-finale-2`, so she says it again. Everything else is unchanged: every character, "All Star" in the YouTube player, the credits, then the team picture.
+- Reaching open tabs: `APP_BUILD` goes from 5 to 6 (`docs/app.js` v106), and `MIN_APP_BUILD` goes from 5 to 6 in the Worker, frontend first. A page loaded after the deploy plays the encore within 30 seconds.
+- `docs/index.html`: `swamp.js` v8, `app.js` v106.
+- Caro asked for the MP3 a third time, saying it is her own sound. The file was again not used. It is named "Smash Mouth - All Star (Lyrics)", and its tags show only an ffmpeg conversion from a downloaded video (Lavf, isom/avc1), with no other artist or recording details. Anything in `docs/` can be downloaded from the public site.
+- Built and pushed from a clean copy of `origin/main`. Another session's unpushed local commit (`f29d19e`, door 31) stays out.
+
+**Checks.** `node --check` passes. jsdom: 153 checks, all passing. New and updated checks cover the encore at 10:10 PM (not yet), at 10:20 PM, and on a computer that had the 10 PM finale. Worker tests: 587 of 587. Not checked in a browser.
+
+**Database / System Result.** No SQL and no data change. The Worker change is one number.
+
+**Safety Status.** The encore is once per computer. A page that has not reloaded keeps whatever it had until the Worker asks for F5 at its next search or sign-in.
+
 ## 2026-12-22: Swamp week finale: the ogre team picture comes at the end of the credits
 
 **Author.** Caro (with Claude).
