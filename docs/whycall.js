@@ -88,6 +88,18 @@
     };
   }
 
+  // What the supplier billed Medicare for (sql/070), as one tag: "CGM · O&P". No tag says nothing: CMS leaves out small numbers.
+  const PRODUCTS = { cgm: ["CGM", "CGM"], ort: ["O&P", "orthotics & prosthetics"], lymph: ["Lymphedema", "lymphedema"] };
+  function productsTag(products) {
+    const known = (Array.isArray(products) ? products : []).filter((p) => p && Object.prototype.hasOwnProperty.call(PRODUCTS, p.product));
+    if (!known.length) return null;
+    const each = known.map((p) => {
+      const pct = Math.round(p.share * 100);
+      return `${PRODUCTS[p.product][1]}: about ${money(p.payment)}, ${pct < 1 ? "under 1" : pct}% of what Medicare paid them`;
+    });
+    return { text: known.map((p) => PRODUCTS[p.product][0]).join(" \u00b7 "), title: `Billed Medicare in ${known[0].year} for ${each.join("; ")}` };
+  }
+
   function entityItem(isOrganization) {
     if (isOrganization === true) return { key: "entity", tone: "high", label: "Type", text: "Company (NPI-2)", title: "Registered as an organization" };
     if (isOrganization === false) {
@@ -245,7 +257,7 @@
     return out;
   }
 
-  const api = { buildWhyCall, describeMix, describeTrend, describeTraits, describeEnrollment, describeShifts, describeTouch, describeStatePattern, revokedItem, advantageItem, noMedicareOnRecord, money };
+  const api = { buildWhyCall, describeMix, describeTrend, describeTraits, describeEnrollment, describeShifts, describeTouch, describeStatePattern, revokedItem, advantageItem, productsTag, noMedicareOnRecord, money };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   root.dmeWhyCall = api;
 
@@ -259,6 +271,10 @@
   root.dmeHooks.advantageBadge = (listings) => {
     const it = advantageItem(listings);
     return it ? ` <span class="advantage-badge" title="${esc(`${it.text}. ${it.title}`)}">Medicare Advantage</span>` : "";
+  };
+  root.dmeHooks.productsBadge = (products) => {
+    const it = productsTag(products);
+    return it ? ` <span class="products-badge" title="${esc(it.title)}">${esc(it.text)}</span>` : "";
   };
   root.dmeHooks.revokedBadge = (revocation) => {
     const it = revokedItem(revocation);

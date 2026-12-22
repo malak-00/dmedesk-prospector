@@ -242,6 +242,22 @@ under 80% of the insurer's current one is refused. A staged run is applied with
 `apply-run --run <id>` or closed with `abort-run --run <id> --reason "..."`.
 Install `sql/066_ma_network_listings.sql` first.
 
+### What suppliers bill Medicare for
+
+```powershell
+python -m nppes_ingest.supplier_products --dry-run    # read + count, writes nothing
+python -m nppes_ingest.supplier_products --apply
+```
+
+Adds up CMS's yearly "by Supplier and Service" file per product (CGM, orthotics
+& prosthetics, lymphedema) for the suppliers we hold, stages the result, then
+`apply_supplier_products()` makes `supplier_products` match. Run it once a year,
+when CMS publishes a new year; an older year, or a list under 80% of the current
+one, is refused. CMS limits how fast it can be read, so waits are normal. The
+products are those of `VERTICALS` in `worker/src/lib/productMix.js`: change both,
+and `tests/product_codes.json`, together. Install `sql/070_supplier_products.sql`
+first.
+
 ### What happens to claimed leads
 
 Applying a release updates `npi_records` and records every changed field in
@@ -365,6 +381,7 @@ nppes_ingest/
   medicare.py        CMS DMEPOS by-Supplier loader (python -m nppes_ingest.medicare)
   revocations.py     CMS revoked-supplier loader (python -m nppes_ingest.revocations)
   ma_networks.py     Medicare Advantage network loader (python -m nppes_ingest.ma_networks)
+  supplier_products.py  What suppliers bill Medicare for (python -m nppes_ingest.supplier_products)
   mapping.py         NPPES headers -> staging columns
   normalize.py       canonical values (phone, name, dates, postal)
   supabase_rest.py   minimal PostgREST client (stdlib only)
@@ -377,5 +394,6 @@ tests/
   test_medicare.py   Medicare loader suite
   test_revocations.py  Revoked-supplier loader suite
   test_ma_networks.py  Medicare Advantage loader suite
+  test_supplier_products.py  Supplier products loader suite
   fixtures/          small NPPES-shaped CSVs
 ```

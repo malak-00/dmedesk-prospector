@@ -32,6 +32,7 @@ import * as searchProgressRepo from "../repos/searchProgressRepo.js";
 import * as leadShownRepo from "../repos/leadShownRepo.js";
 import { revocationsAmong } from "../repos/revocationsRepo.js";
 import { maListingsAmong } from "../repos/maListingsRepo.js";
+import { supplierProductsAmong } from "../repos/supplierProductsRepo.js";
 import * as ProviderSource from "./providerSource.js";
 import * as taxonomiesRepo from "../repos/taxonomiesRepo.js";
 import { isLookup, usesAdvancedSearch } from "../lib/searchFilters.js";
@@ -671,6 +672,7 @@ export async function searchCompanies(config, supabase, criteria = {}, options =
   const start = (load) => { const p = load(); p.catch(() => {}); return p; }; // a failure is handled where it is read
   const loads = {
     advantage: start(() => maListingsAmong(supabase, npis)),
+    products: start(() => supplierProductsAmong(supabase, npis)),
     descriptions: start(async () => (codes.length ? taxonomiesRepo.getDescriptionsByCodes(supabase, codes) : new Map())),
     prior: start(async () => leadsRepo.getPriorContactAmong(supabase, allNpis)),
     notes: start(async () => annotationsRepo.summaryAmong(supabase, allNpis, options.userId)),
@@ -684,6 +686,8 @@ export async function searchCompanies(config, supabase, criteria = {}, options =
   ]);
   const listings = await loads.advantage;
   companies = companies.map((company) => (listings.has(String(company.npi)) ? Object.assign({}, company, { medicareAdvantage: listings.get(String(company.npi)) }) : company));
+  const products = await loads.products;
+  companies = companies.map((company) => (products.has(String(company.npi)) ? Object.assign({}, company, { products: products.get(String(company.npi)) }) : company));
   companies = await attachTaxonomyDescriptionsSafe(loads.descriptions, companies);
   companies = await attachPriorContactSafe(loads.prior, companies);
   companies = await attachAnnotationsSafe(loads.notes, companies);

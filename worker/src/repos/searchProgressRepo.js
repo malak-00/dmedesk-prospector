@@ -35,6 +35,7 @@ export function fingerprint(criteria = {}) {
   if (criteria.activeMedicare) advanced.activeMedicare = true;
   if (criteria.noMedicareBilling) advanced.noMedicareBilling = true;
   if (criteria.medicareAdvantage) advanced.medicareAdvantage = true;
+  if (criteria.products && criteria.products.length) advanced.products = normalizeList(criteria.products);
   if (criteria.newSupplier) advanced.newSupplier = true;
   if (criteria.establishedSupplier) advanced.establishedSupplier = true;
   if (criteria.untouched) advanced.untouched = true;

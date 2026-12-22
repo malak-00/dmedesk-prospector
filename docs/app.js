@@ -1798,7 +1798,9 @@ function medicareSummary(medicare) {
 // one params[key] assignment per checked box, each overwriting the last, so
 // they're pulled out via getAll() and sent as a single comma-joined value
 // instead.
-const MULTI_VALUE_FIELDS = ["states", "taxonomyDescriptions", "lastUpdatedYears"];
+const MULTI_VALUE_FIELDS = ["states", "taxonomyDescriptions", "lastUpdatedYears", "products"];
+// These boxes sit above the results, outside the form itself, so form.querySelectorAll would miss them.
+const productBoxes = () => [...els.form.elements].filter((el) => el.name === "products");
 
 function buildSearchParams(formData) {
   const params = {};
@@ -1825,8 +1827,8 @@ function buildSearchParams(formData) {
 // filters are dropped for them. Phone, ZIP and name-by-owner need the DME Desk
 // provider table (sql/021); without it a name still works the old way.
 const LOOKUP_IGNORED_PARAMS = ["nameContainsTerms", "excludeKeywords", "states", "taxonomyDescriptions", "lastUpdatedYears", "city", "minMedicareClaims",
-  "hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection", "showRevoked", "showSaidNo"];
-const ADVANCED_PARAMS = ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection"];
+  "hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "products", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection", "showRevoked", "showSaidNo"];
+const ADVANCED_PARAMS = ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "products", "zip", "sortBy", "newSupplier", "establishedSupplier", "untouched", "tag", "objection"];
 
 function isNpiLookupValue(value) {
   return /^\d{10}$/.test(String(value || "").trim());
@@ -1844,6 +1846,11 @@ function noMedicareAvailable() {
 // The "Medicare Advantage" filter needs sql/066 and at least one insurer loaded.
 function medicareAdvantageAvailable() {
   return searchAdvancedAvailable() && Boolean(state.searchCaps.medicareAdvantage);
+}
+
+// The "Products" filter needs sql/070 and its first load.
+function productsAvailable() {
+  return searchAdvancedAvailable() && Boolean(state.searchCaps.products);
 }
 
 // What kind of lookup is this text? { type: "none" | "npi" | "phone" | "zip" | "name", value }
@@ -1865,6 +1872,7 @@ function applyLookupField(params) {
   if (!searchAdvancedAvailable()) ADVANCED_PARAMS.forEach((key) => { delete params[key]; });
   if (!noMedicareAvailable()) delete params.noMedicareBilling;
   if (!medicareAdvantageAvailable()) delete params.medicareAdvantage;
+  if (!productsAvailable()) delete params.products;
 
   const lookup = classifyLookup(params.npi);
   if (lookup.type === "none") { delete params.npi; return params; }
@@ -1960,6 +1968,7 @@ function restoreSearchFormState() {
     updateStateSummary();
   }
   restoreTaxonomySelectionFromSession();
+  if (Array.isArray(values.products)) productBoxes().forEach((cb) => { cb.checked = values.products.includes(cb.value); });
   if (Array.isArray(values.lastUpdatedYears)) {
     yearOptionsContainer.querySelectorAll('input[name="lastUpdatedYears"]').forEach((cb) => {
       cb.checked = values.lastUpdatedYears.includes(cb.value);
@@ -2424,6 +2433,7 @@ function prospectTags(company, index) {
   return [
     window.dmeHooks.revokedBadge?.(company.medicareRevocation),
     window.dmeHooks.advantageBadge?.(company.medicareAdvantage),
+    window.dmeHooks.productsBadge?.(company.products),
     priorContactBadgeHtml(company.priorContact),
     newSupplierTag(company.enumerationDate),
     locationsBadge(company.locations),
@@ -2436,6 +2446,7 @@ function claimedTags(lead, index) {
   return [
     window.dmeHooks.revokedBadge?.(lead.medicareRevocation),
     window.dmeHooks.advantageBadge?.(lead.medicareAdvantage),
+    window.dmeHooks.productsBadge?.(lead.products),
     providerChangeBadge(lead.providerChange),
     quietChip(lead),
     newSupplierTag(lead.enumerationDate),
@@ -5610,6 +5621,8 @@ function renderFilterChips() {
   if (form.elements.activeMedicare && form.elements.activeMedicare.checked) chips.push({ key: "activeMedicare", label: "Active Medicare biller" });
   if (form.elements.noMedicareBilling && form.elements.noMedicareBilling.checked) chips.push({ key: "noMedicareBilling", label: "No Medicare billing on record" });
   if (form.elements.medicareAdvantage && form.elements.medicareAdvantage.checked) chips.push({ key: "medicareAdvantage", label: "Medicare Advantage" });
+  const products = productBoxes().filter((cb) => cb.checked).map((cb) => cb.nextElementSibling?.textContent || cb.value);
+  if (products.length) chips.push({ key: "products", label: `Bills Medicare for: ${products.join(" or ")}` });
   if (form.elements.newSupplier && form.elements.newSupplier.checked) chips.push({ key: "newSupplier", label: "New supplier" });
   if (form.elements.establishedSupplier && form.elements.establishedSupplier.checked) chips.push({ key: "establishedSupplier", label: "Established supplier" });
   if (form.elements.untouched && form.elements.untouched.checked) chips.push({ key: "untouched", label: "Nobody has contacted" });
@@ -5638,6 +5651,7 @@ function removeFilterChip(key, quiet = false) {
   const form = els.form;
   if (["npi", "city", "minMedicareClaims"].includes(key)) form.elements[key].value = "";
   else if (["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked", "showSaidNo"].includes(key)) form.elements[key].checked = false;
+  else if (key === "products") productBoxes().forEach((cb) => { cb.checked = false; });
   else if (key === "tag" || key === "objection") form.elements[key].value = "";
   else if (key === "states") document.getElementById("stateClearBtn").click();
   else if (key === "taxonomy") document.getElementById("taxonomyClearBtn").click();
@@ -5651,7 +5665,7 @@ document.getElementById("filterChips").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-chip]");
   if (btn) removeFilterChip(btn.dataset.chip);
 });
-// "No Medicare billing" contradicts the two filters that ask for billing: the one touched last wins. On the document,
+// "No Medicare billing" contradicts the filters that ask for billing: the one touched last wins. On the document,
 // in the capture phase, because these boxes sit outside the form and the chips must be drawn after this has run.
 document.addEventListener("change", (e) => {
   const f = els.form.elements;
@@ -5659,7 +5673,8 @@ document.addEventListener("change", (e) => {
   if (e.target === f.noMedicareBilling && f.noMedicareBilling.checked) {
     f.activeMedicare.checked = false;
     f.minMedicareClaims.value = "";
-  } else if ((e.target === f.activeMedicare && f.activeMedicare.checked) || (e.target === f.minMedicareClaims && Number(f.minMedicareClaims.value) > 0)) {
+    productBoxes().forEach((cb) => { cb.checked = false; });
+  } else if ((e.target === f.activeMedicare && f.activeMedicare.checked) || (e.target.name === "products" && e.target.checked) || (e.target === f.minMedicareClaims && Number(f.minMedicareClaims.value) > 0)) {
     f.noMedicareBilling.checked = false;
   }
 }, true);
@@ -5714,7 +5729,7 @@ applyNavRail();
 
 // Which "remove this" chip action undoes each suggestion the server offers.
 const RELAX_TO_CHIP = {
-  hasPhone: "hasPhone", hasDecisionMaker: "hasDecisionMaker", activeMedicare: "activeMedicare", noMedicareBilling: "noMedicareBilling", medicareAdvantage: "medicareAdvantage",
+  hasPhone: "hasPhone", hasDecisionMaker: "hasDecisionMaker", activeMedicare: "activeMedicare", noMedicareBilling: "noMedicareBilling", medicareAdvantage: "medicareAdvantage", products: "products",
   newSupplier: "newSupplier", establishedSupplier: "establishedSupplier", untouched: "untouched", tag: "tag", objection: "objection",
   minMedicareClaims: "minMedicareClaims", lastUpdatedYears: "years", zip: "npi", city: "city", nameContains: "nameContains", taxonomy: "taxonomy",
 };
@@ -5744,6 +5759,8 @@ function applySearchCaps() {
   if (noMedicare) noMedicare.hidden = !noMedicareAvailable(); // sql/065
   const advantage = document.getElementById("medicareAdvantageFilter");
   if (advantage) advantage.hidden = !medicareAdvantageAvailable(); // sql/066
+  const products = document.getElementById("productsFilter");
+  if (products) products.hidden = !productsAvailable(); // sql/070
   document.getElementById("territoryBtn").hidden = !on;
   document.getElementById("availability").hidden = true;
   document.getElementById("quickPicks").hidden = true;
@@ -6241,6 +6258,7 @@ function savedSearchSummary(values) {
 // defaults first, or the new search would inherit whatever was set before.
 function resetAdvancedFields() {
   ["hasPhone", "hasDecisionMaker", "activeMedicare", "noMedicareBilling", "medicareAdvantage", "newSupplier", "establishedSupplier", "untouched", "showRevoked", "showSaidNo"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].checked = false; });
+  productBoxes().forEach((cb) => { cb.checked = false; });
   ["tag", "objection"].forEach((name) => { if (els.form.elements[name]) els.form.elements[name].value = ""; });
   if (els.form.elements.sortBy) els.form.elements.sortBy.value = "";
 }

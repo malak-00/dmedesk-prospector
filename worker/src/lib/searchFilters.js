@@ -5,6 +5,8 @@
 // one-click "quick picks". No I/O here, so it is unit tested on its own.
 
 export const SORT_OPTIONS = ["medicare", "updated", "name"];
+// What a supplier bills Medicare for (sql/070): the keys of VERTICALS in productMix.js, with the words reps see.
+export const PRODUCT_FILTERS = { cgm: "CGM", ort: "orthotics & prosthetics", lymph: "lymphedema" };
 export const OBJECTION_FILTERS = ["price", "in-house", "happy with current", "bad timing", "not the decision maker", "no need", "other"];
 
 const truthy = (value) => value === true || value === "true" || value === "on" || value === "1";
@@ -19,6 +21,10 @@ export function readAdvancedCriteria(q) {
   if (truthy(q("activeMedicare"))) out.activeMedicare = true;
   if (truthy(q("noMedicareBilling"))) out.noMedicareBilling = true; // sql/065; the opposite of activeMedicare
   if (truthy(q("medicareAdvantage"))) out.medicareAdvantage = true; // sql/066
+  // Any of these products (sql/070), always in the same order so one choice is one search. Unknown names are dropped.
+  const wanted = String(q("products") || "").toLowerCase().split(",").map((v) => v.trim());
+  const products = Object.keys(PRODUCT_FILTERS).filter((key) => wanted.includes(key));
+  if (products.length) out.products = products;
   // What the team knows (sql/052). Only a lower-case word or two is ever sent on.
   if (truthy(q("newSupplier"))) out.newSupplier = true;
   if (truthy(q("establishedSupplier"))) out.establishedSupplier = true;
@@ -56,6 +62,7 @@ export function readAdvancedCriteria(q) {
 export function usesAdvancedSearch(criteria = {}) {
   return Boolean(
     criteria.hasPhone || criteria.hasDecisionMaker || criteria.activeMedicare || criteria.noMedicareBilling || criteria.medicareAdvantage ||
+    (criteria.products && criteria.products.length) ||
     criteria.newSupplier || criteria.establishedSupplier || criteria.untouched || criteria.tag || criteria.objection ||
     criteria.zip || criteria.sortBy || criteria.lookupText || criteria.lookupPhone
   );
@@ -98,6 +105,7 @@ export function toFilterPayload(criteria = {}, { collapsed = false } = {}) {
     activeMedicare: criteria.activeMedicare || undefined,
     noMedicareBilling: criteria.noMedicareBilling || undefined,
     medicareAdvantage: criteria.medicareAdvantage || undefined,
+    products: terms(criteria.products),
     newSupplier: criteria.newSupplier || undefined,
     establishedSupplier: criteria.establishedSupplier || undefined,
     untouched: criteria.untouched || undefined,
@@ -133,6 +141,7 @@ const RELAXATIONS = [
   { key: "activeMedicare", active: (c) => c.activeMedicare, label: () => "Include providers with no Medicare activity", drop: { activeMedicare: undefined } },
   { key: "noMedicareBilling", active: (c) => c.noMedicareBilling, label: () => "Include suppliers that bill Medicare", drop: { noMedicareBilling: undefined } },
   { key: "medicareAdvantage", active: (c) => c.medicareAdvantage, label: () => "Include suppliers with no Medicare Advantage listing", drop: { medicareAdvantage: undefined } },
+  { key: "products", active: (c) => c.products && c.products.length, label: (c) => `Don't require Medicare billing for ${c.products.map((p) => PRODUCT_FILTERS[p] || p).join(" or ")}`, drop: { products: undefined } },
   { key: "newSupplier", active: (c) => c.newSupplier, label: () => "Include suppliers that are not new", drop: { newSupplier: undefined } },
   { key: "establishedSupplier", active: (c) => c.establishedSupplier, label: () => "Include suppliers that are not long established", drop: { establishedSupplier: undefined } },
   { key: "untouched", active: (c) => c.untouched, label: () => "Include leads the team has already touched", drop: { untouched: undefined } },

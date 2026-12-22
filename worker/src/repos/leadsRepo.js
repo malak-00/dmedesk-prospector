@@ -7,6 +7,7 @@ import { createCompany } from "../lib/companyModel.js";
 import { enumerationDatesFor } from "./enumerationRepo.js";
 import { revocationsAmong } from "./revocationsRepo.js";
 import { maListingsAmong } from "./maListingsRepo.js";
+import { supplierProductsAmong } from "./supplierProductsRepo.js";
 import { classifyRole } from "../lib/roleClassifier.js";
 import { findUserByUsernameExact } from "../lib/users.js";
 import { normalizeMeetingInput } from "../lib/meetings.js";
@@ -1278,10 +1279,11 @@ async function countTapsAsActivity(supabase, leads, nowMs = Date.now()) {
 }
 
 // Leads whose Medicare billing CMS has revoked (sql/063), for the red badge, and those listed in a Medicare
-// Advantage network (sql/066). Nothing is attached without those files.
+// Advantage network (sql/066), and what each bills Medicare for (sql/070). Nothing is attached without those files.
 async function attachMedicareFlags(supabase, leads) {
   const npis = leads.map((l) => l.npi);
-  const [found, listings] = await Promise.all([revocationsAmong(supabase, npis), maListingsAmong(supabase, npis)]);
+  const [found, listings, products] = await Promise.all([revocationsAmong(supabase, npis), maListingsAmong(supabase, npis), supplierProductsAmong(supabase, npis)]);
+  leads.forEach((l) => { if (products.has(String(l.npi))) l.products = products.get(String(l.npi)); });
   leads.forEach((l) => { if (listings.has(String(l.npi))) l.medicareAdvantage = listings.get(String(l.npi)); });
   leads.forEach((l) => { if (found.has(String(l.npi))) l.medicareRevocation = found.get(String(l.npi)); });
 }

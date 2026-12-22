@@ -45,6 +45,22 @@ Another session had unfinished product-filter work open in this folder (`docs/ap
 
 The scheduled removal on 24 December still covers everything, because all the new files are in `docs/swamp/` or `swamp.js`.
 
+## 2026-12-22: Product filter built, Medicare bidding label planned (not live yet)
+
+**Objective.** Find what else can be added to leads, plan the best of it, and build the first step: search by what a supplier bills Medicare for.
+
+**Actions Completed.**
+- **Plan:** [`PRODUCT_FILTER_AND_BIDDING_PLAN.md`](../plans/PRODUCT_FILTER_AND_BIDDING_PLAN.md). Phase 1 product filter, 2 a label for Medicare's Round 2028 bidding, 3 other business names and phones. CMS's full code list for the bidding round could not be opened; phase 2 waits for it.
+- **Database file:** `sql/070_supplier_products.sql` (two tables, an apply function, one more optional filter).
+- **Loader:** `scripts/nppes_ingest/supplier_products.py`, from CMS's yearly supplier-and-service file. Refuses a cut-off or overlapping read.
+- **App:** a "Products" menu in Prospect (CGM, orthotics & prosthetics, lymphedema) and a tag on leads in Prospect and Claimed. Both stay hidden until the data is loaded.
+
+**Database / System Result.** Production only read. sql/070 not run, nothing loaded, nothing deployed. Tests: Worker 577 of 577, loaders 138 of 138, sql/070 on a local in-memory database, Worker bundle builds. A dry run on the real CMS file took about 3 minutes and gives 8,221 rows for 7,807 suppliers: CGM 3,000, orthotics & prosthetics 4,898, lymphedema 323, the same as the plan. Not checked in a browser.
+
+**Safety Status.** Safe. No lead, claim or existing data is changed by any of it.
+
+**Still to do.** Run sql/070, load, deploy, push, then check in a browser.
+
 ## 2026-12-22: Dead numbers crossed out, next steps planned in one go, first calls by business, a quick estimate, and View leads back in sight
 
 **Objective.** Build the four improvements the user chose, and bring back seeing each rep's claimed leads, which the user reported as gone.
