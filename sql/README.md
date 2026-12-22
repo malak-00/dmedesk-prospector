@@ -61,6 +61,7 @@ Required manual sequence:
 068_group_lookup_index.sql (index so the "Merge all eligible" count reads far less from disk; run after 001)
 069_claimed_lead_last_taps.sql (Insights and Old leads agree on "never called": every claimed lead's last phone tap in one request; run after 029)
 070_supplier_products.sql (what suppliers bill Medicare for: filter and tag; replaces the sql/066 wrapper; run after 016 and 066)
+071_power_hours.sql           (Power hour: calling together with one team total; run after 029 and 049)
 ```
 
 **Outstanding: `017` and `018`.** The bundle described next always holds
@@ -148,6 +149,7 @@ in `003`); save their output with the run.
 | `068_group_lookup_index.sql` | Creates `idx_lead_group_members_npi_group` (npi, with group_id; about 3.5 MB) so `registry_merge_preview()` and `registry_merge_next_batch()` stop reading the whole membership table. No table, function or data changed; rerun-safe; blocks claims and merges for seconds while it builds. **Also run the separate `vacuum` line in the file, or there may be no gain** | **Run 2026-12-21 by the user, with the vacuum line; the count then took 1.3 to 7.5 s on production** |
 | `069_claimed_lead_last_taps.sql` | Adds the read-only function `claimed_lead_last_taps()` (service_role only). No table, view or data touched; rerun-safe. Without it Old leads reads the taps itself and Insights counts leads called before the chosen period as never called. |
 | `070_supplier_products.sql` | Creates `supplier_products` and `supplier_products_staging` (RLS on, service role only) and `apply_supplier_products(run)`; replaces `provider_filter_sql(jsonb)` with sql/066's version plus the optional key `products`. No existing data touched; rerun-safe. About 8,000 rows. **If sql/052, sql/065 or sql/066 is ever run again, run this after it** | **Run 2026-12-22 by the user.** Tested on a local in-memory PostgreSQL (PGlite) first |
+| `071_power_hours.sql` | Creates `power_hours` and `power_hour_members` (RLS on, service role only). Changes nothing existing. Without it the app shows no power hour. | Rerun-safe |
 
 ## Notes on individual files
 

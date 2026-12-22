@@ -3419,18 +3419,16 @@ function reminderCellHtml(lead) {
     + (lead.meetingAt ? whenHtml(lead.meetingAt, "calendar", meetingIsPast(lead) ? "" : "when-meeting", meetingIsPast(lead) ? "Past meeting" : "Booked meeting") : "");
 }
 
-function meetingMailto(lead) {
-  const when = formatMeeting(lead.meetingAt);
-  const subject = `Meeting with ${getSession()?.displayName || "our team"}: ${when}`;
-  const body = `Hi${lead.contactName ? " " + lead.contactName.split(" ")[0] : ""},\n\nConfirming our meeting on ${when} (${lead.meetingDurationMin || 30} minutes).\n\nTalk soon,\n${getSession()?.displayName || ""}`;
-  return `mailto:${encodeURIComponent(lead.meetingEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
+// Opens the follow-up email (followmail.js). With a meeting booked, it confirms the time on the supplier's clock.
+const emailButtonHtml = (lead) => `<button type="button" class="text-action" data-write-email="${escapeHtml(lead.npi)}">Write an email</button>`;
+
+const CALL_NOTE_BOX = '<textarea class="call-note" rows="2" placeholder="Add a note about the call…" aria-label="Call note"></textarea>';
 
 // The Meeting section of the work-mode card.
 function meetingSectionHtml(lead, index) {
   if (!lead.meetingAt) {
     return `<span class="muted-note">Nothing booked</span>
-      <div class="callback-actions"><button type="button" class="text-action" data-meeting-open="${index}">Book a meeting</button></div>`;
+      <div class="callback-actions"><button type="button" class="text-action" data-meeting-open="${index}">Book a meeting</button>${emailButtonHtml(lead)}</div>`;
   }
   const past = meetingIsPast(lead);
   const remind = lead.meetingRemindBeforeMin ? `Reminder ${REMIND_BEFORE_LABELS[lead.meetingRemindBeforeMin] || lead.meetingRemindBeforeMin + " min"} before` : "No reminder";
@@ -3441,7 +3439,7 @@ function meetingSectionHtml(lead, index) {
     ${lead.meetingOpenerNotes ? `<div class="opener-notes"><div class="opener-label">Your opener</div><div class="opener-text">${escapeHtml(lead.meetingOpenerNotes)}</div></div>` : ""}
     <div class="callback-actions">
       <button type="button" class="text-action" data-meeting-open="${index}">${past ? "Book next" : "Edit"}</button>
-      ${lead.meetingEmail ? `<a class="text-action" href="${meetingMailto(lead)}">Email confirmation</a>` : ""}
+      ${emailButtonHtml(lead)}
       <button type="button" class="text-action" data-meeting-cancel="${index}">Cancel meeting</button>
     </div>`;
 }
@@ -4373,7 +4371,7 @@ function claimedDetailRowHtml(lead, index) {
                 <button type="button" class="choice-chip choice-chip-add" data-add-status title="Add a new status">+ New</button>
               </div>
               <div class="muted-note chip-hint">Picking a result also updates the lead's status${lead.status ? ` (now: ${escapeHtml(lead.status)})` : ""}.</div>
-              <textarea class="call-note" rows="2" placeholder="Add a note about the call…" aria-label="Call note"></textarea>
+              ${window.dmeHooks.voiceField?.(CALL_NOTE_BOX) ?? CALL_NOTE_BOX}
               <div class="call-log-foot">
                 <div class="chip-row" role="group" aria-label="Remind me">
                   <span class="muted-note">Remind me</span>

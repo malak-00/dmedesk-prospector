@@ -474,12 +474,12 @@
       work = `<div class="detail-block cm-card">
         <h4>Log this call</h4>
         <div class="cm-chips">${chipsHtml(callResultStatuses(), "cm-status", run.status)}</div>
-        <textarea class="cm-note" rows="3" maxlength="500" placeholder="Add a note (optional)" aria-label="Note about this call">${escapeHtml(run.note)}</textarea>
+        ${voiced(`<textarea class="cm-note" rows="3" maxlength="500" placeholder="Add a note (optional)" aria-label="Note about this call">${escapeHtml(run.note)}</textarea>`)}
         <div class="cm-label">Call back</div>
         <div class="cm-chips">
           ${CALLBACK_CHOICES.map((o) => `<button type="button" class="choice-chip cm-remind${String(o.days) === run.remind ? " active" : ""}" data-value="${o.days}">${o.label}</button>`).join("")}
         </div>
-        <div class="cm-more"><button type="button" class="text-action" data-cm="meeting">${uiIcon("calendar")} ${item.meetingAt && !meetingIsPast(item) ? "Edit meeting" : "Book a meeting"}</button></div>
+        <div class="cm-more"><button type="button" class="text-action" data-cm="meeting">${uiIcon("calendar")} ${item.meetingAt && !meetingIsPast(item) ? "Edit meeting" : "Book a meeting"}</button>${EMAIL_BTN}</div>
       </div>
       ${hooks.annotationsBlock ? `<div class="detail-block cm-card"><details class="cm-fold cm-fold-bare" data-fold="notes"${run.open.notes ? " open" : ""}>
           <summary>${hooks.annotationsLabel?.(npi) || "Team notes"}</summary>
@@ -494,7 +494,8 @@
         <h4>Team notes <small>seen by everyone \u00b7 doesn't claim</small></h4>
         <div class="cm-label">How did it go?</div>
         <div class="cm-chips">${prospectResults().map((value) => `<button type="button" class="choice-chip cm-status${value === "disconnected" ? " is-danger" : ""}${value === run.status ? " active" : ""}" data-value="${escapeHtml(value)}">${escapeHtml(capital(value))}</button>`).join("")}</div>
-        <textarea class="cm-note" rows="3" maxlength="480" placeholder="Add a note for the team (optional)" aria-label="Note for the team">${escapeHtml(run.note)}</textarea>
+        ${voiced(`<textarea class="cm-note" rows="3" maxlength="480" placeholder="Add a note for the team (optional)" aria-label="Note for the team">${escapeHtml(run.note)}</textarea>`)}
+        <div class="cm-more">${EMAIL_BTN}</div>
         ${hooks.annotationsBlock ? hooks.annotationsBlock(npi, { compact: true, noForm: true }) : ""}
       </div>`;
       foot = `<button type="button" class="btn btn-ghost" data-cm="back" ${run.pos === 0 ? "disabled" : ""} title="Previous lead (\u2190)">Back</button>
@@ -535,6 +536,14 @@
       hooks.whyCallOpened?.(nextCompany);
       hooks.annotationsOpened?.(nextCompany.npi, false);
     }
+  }
+
+  const voiced = (html) => (window.dmeHooks.voiceField ? window.dmeHooks.voiceField(html) : html);
+  const EMAIL_BTN = '<button type="button" class="text-action" data-cm="email" title="A follow-up email, ready to check and send">Write an email</button>';
+  // The callback day picked on this screen goes in the email, though it isn't saved yet.
+  function writeEmail() {
+    const lead = run.queue[run.pos];
+    window.dmeMail?.open(lead, run.mode === "claimed" && /^([1-9]\d*|mon)$/.test(run.remind) ? { callAt: window.dmeRemind.iso(run.remind) } : {});
   }
 
   // Opens or closes the call brief panel. While it is open it follows the lead on screen.
@@ -803,6 +812,7 @@
       else if (act === "shuffle") setShuffle(true);
       else if (act === "inorder") setShuffle(false);
       else if (act === "meeting") bookMeeting();
+      else if (act === "email") writeEmail();
       else if (act === "redo") redoSkipped();
       else if (act === "badnum") flagBad(cm.dataset.number, cm.dataset.reason);
       else if (act === "unbad") unflagBad(cm.dataset.number);

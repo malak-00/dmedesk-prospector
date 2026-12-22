@@ -1,5 +1,20 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-22: Follow-up email, spoken notes and power hour (NOT DEPLOYED)
+
+**Objective.** Three new things the user chose: make it quick to follow up a good call by email, make notes quicker than typing, and give the team something to do together.
+
+**Actions Completed.**
+- **Follow-up email** (`docs/followmail.js`): "Write an email" in the call bar, call mode and an opened claimed lead. It fills in the name, the business, the callback day or meeting, and the topics the rep ticks. The rep checks it and opens it in Gmail or a mail app, or copies it. The app sends nothing and saves nothing on the lead. Call notes are never put in the email. The sign-off is kept in the browser.
+- It replaces "Email confirmation", which gave the meeting in the rep's own time. The new one uses the supplier's time zone, by state.
+- **Spoken notes** (`docs/voicenote.js`): a "Speak" button on the call note boxes. Uses the browser's own speech recognition, so the sound may go to Google or Microsoft; the first use says so and asks. Browsers without it show no button.
+- **Power hour** (`docs/powerhour.js`, `worker/src/lib/powerHour.js`, `worker/src/repos/powerHourRepo.js`, `GET` and `POST /power-hour`): 45 minutes, one at a time, anyone can start or join, one team total and no ranking. It ends early when everyone has left. Calls and results are counted from the existing records, only while a person was in it.
+- Picked buttons in pop-up windows can be read in dark mode again.
+
+**Database / System Result.** New file `sql/071_power_hours.sql`, NOT RUN: two small tables, nothing existing changed. Until it is run, power hour stays hidden and the rest works. Worker tests: 587 pass. Sizes 320 to 1920, light and dark, checked in a local preview with invented records. Spoken notes were checked with a pretend microphone only.
+
+**Safety Status.** Built in a separate copy (branch `email-voice-power`). Not deployed. No live data changed.
+
 ## 2026-12-22: Swamp week finale gets music
 
 **Author.** Caro (with Claude).

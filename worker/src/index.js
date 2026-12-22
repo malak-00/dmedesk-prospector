@@ -45,6 +45,7 @@ import * as lastTouchRepo from "./repos/lastTouchRepo.js";
 import * as statePatternRepo from "./repos/statePatternRepo.js";
 import * as followUpRepo from "./repos/followUpRepo.js";
 import * as goalsRepo from "./repos/goalsRepo.js";
+import { changePowerHour, getPowerHour } from "./repos/powerHourRepo.js";
 import * as callLogRepo from "./repos/callLogRepo.js";
 import { runWeeklyDigest, sendDigestNow } from "./services/digest.js";
 import { prettyNumber } from "./lib/badNumbers.js";
@@ -726,6 +727,13 @@ app.post("/admin/insights/nudge", async (c) => {
   requireSuperAdmin(session);
   const body = await c.req.json().catch(() => ({}));
   return c.json(ok(await adminRepo.sendNudge(supabaseFor(c), session, body)));
+});
+
+// Power hour (sql/071): calling together for 45 minutes with one team total. Body: { action: start | join | leave }.
+app.get("/power-hour", async (c) => c.json(ok(await getPowerHour(supabaseFor(c), c.get("session")))));
+app.post("/power-hour", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await changePowerHour(supabaseFor(c), c.get("session"), body.action)));
 });
 
 // The team's weekly goals (sql/051): admins read and set them; Home shows progress.

@@ -90,11 +90,15 @@
     if (now.step === "saved") {
       title = `Saved: ${now.result}`;
       body = '<button type="button" class="reason-opt" data-call-change>Change</button>';
+    } else if (now.step === "set") {
+      title = `Call back ${new Date(now.callAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`;
+      body = '<button type="button" class="reason-opt is-main" data-call-email title="A follow-up email, ready to check and send">Write an email</button>';
     } else if (now.step === "when") {
       title = "When should you call back?";
       const d = root.dmeRemind;
       body = d.CHOICES.filter((c) => c.token !== "h2").map((c) => `<button type="button" class="reason-opt" data-call-when="${c.token}" title="${esc(d.describe(c.token))}">${esc(c.label)}</button>`).join("")
-        + '<button type="button" class="reason-opt is-main" data-call-claim title="Make this lead yours. It moves to your Claimed leads.">Claim this lead</button>';
+        + '<button type="button" class="reason-opt is-main" data-call-claim title="Make this lead yours. It moves to your Claimed leads.">Claim this lead</button>'
+        + '<button type="button" class="reason-opt" data-call-email title="A follow-up email, ready to check and send">Write an email</button>';
     }
     bar.setAttribute("aria-label", `${title} ${name}`);
     bar.innerHTML = `<span class="reason-title">${esc(title)} <small>${esc(name)}</small></span>${x}${body}`;
@@ -155,9 +159,14 @@
   async function setDay(token) {
     const d = new Date(root.dmeRemind.iso(token));
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    await apiPost("leads/intel", { npi: String(now.company.npi), fields: { followUpAt: day } });
+    const entry = now;
+    await apiPost("leads/intel", { npi: String(entry.company.npi), fields: { followUpAt: day } });
     showToast(`It comes up in Today on ${d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`);
-    next();
+    if (now !== entry) return; // the next number was tapped meanwhile
+    Object.assign(entry, { step: "set", callAt: d.toISOString() });
+    draw();
+    clearTimeout(timer);
+    timer = setTimeout(next, 8000);
   }
 
   async function claim() {
@@ -171,6 +180,7 @@
     const hit = (name) => e.target.closest(`[data-call-${name}]`);
     if (hit("close")) { waiting.length = 0; show(null); return; }
     if (hit("more")) { now.more = true; draw(); return; }
+    if (hit("email")) { const { company, callAt, step } = now; root.dmeMail?.open(company, { callAt }); if (step === "set") next(); return; }
     if (hit("change")) { clearTimeout(timer); Object.assign(now, { step: "ask", was: now.result, more: false }); draw(); return; }
     const result = hit("result");
     const when = hit("when");

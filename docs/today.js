@@ -481,7 +481,7 @@
 
   function sideHtml(b, ins) {
     const card = (title, body) => `<section class="today-card side-card"><header class="today-card-head"><h3>${title}</h3></header><div class="side-body">${body}</div></section>`;
-    return (window.dmeAdvent?.todayCardHtml?.() || "") + goalCardHtml(ins) + card("Your pipeline", pipelineHtml()) + card("Coming up", comingUpHtml()) + (window.dmeBest?.cardHtml?.() || "") + (window.dmeBuddyFun?.todayCardHtml?.() || "") + card("Recent activity", activityHtml());
+    return (window.dmeAdvent?.todayCardHtml?.() || "") + goalCardHtml(ins) + (window.dmePower?.cardHtml() || "") + card("Your pipeline", pipelineHtml()) + card("Coming up", comingUpHtml()) + (window.dmeBest?.cardHtml?.() || "") + (window.dmeBuddyFun?.todayCardHtml?.() || "") + card("Recent activity", activityHtml());
   }
 
   function updateBadge() {
@@ -670,8 +670,8 @@
       <div class="cm-label">Call back</div>
       <div class="cm-chips">${OUTCOME_CALLBACKS.map((c) =>
         `<button type="button" class="choice-chip${outcome.days === c.days ? " active" : ""}" data-oc-days="${c.days}">${c.label}</button>`).join("")}</div>
-      <label class="field"><span>Note <em class="field-optional">optional</em></span>
-        <textarea id="outcomeNote" rows="2" maxlength="500" placeholder="${outcome.kind === "held" ? "What happened, what they need next" : "Anything worth remembering"}"></textarea></label>
+      <div class="field"><label for="outcomeNote"><span>Note <em class="field-optional">optional</em></span></label>
+        ${((box) => window.dmeHooks.voiceField?.(box) ?? box)(`<textarea id="outcomeNote" rows="2" maxlength="500" placeholder="${outcome.kind === "held" ? "What happened, what they need next" : "Anything worth remembering"}"></textarea>`)}</div>
       <div class="suggestion-actions reminder-actions">
         <button type="button" class="btn btn-ghost" data-outcome-cancel>Close</button>
         <button type="button" class="btn btn-primary" data-outcome-save ${outcome.busy ? "disabled" : ""}>Save</button>

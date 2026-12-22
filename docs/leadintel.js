@@ -69,6 +69,7 @@
   }
 
   hooks.intelBlock = (npi) => (npi ? `<div class="intel" data-intel-npi="${esc(npi)}"><div class="intel-body">${bodyHtml(String(npi))}</div></div>` : "");
+  hooks.intelOf = (npi) => data.get(String(npi)) || null;
   hooks.intelOpened = (npi, fresh = true) => { if (npi) load(String(npi), fresh); };
 
   async function save(box, el) {
