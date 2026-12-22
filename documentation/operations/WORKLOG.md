@@ -16,6 +16,14 @@
 
 **Database / System Result.** No SQL and no data change. The Worker change is one number.
 
+**Deployed 2026-12-22, about 10:29 PM.** Pushed as `26fa776`. At 22:28 the live site was confirmed serving `swamp.js` v10 (10:30 PM, synthesised tune) and `app.js` v107 with `APP_BUILD` 7. Then the Worker was deployed from the same clean copy (587 of 587 tests): version `e7893984-cfef-40e7-af8e-af8c2b8b2558`. Checked with empty sign-ins only:
+- `/health` answers.
+- Sign-ins from build-6 and build-5 pages get the "press F5" answer. The first check, straight after the deploy, still got the old answer; about 20 seconds later the new one was in place.
+- A build-7 page and a request with no Origin go on to the normal sign-in.
+- Search without sign-in is refused.
+
+Not checked in a browser.
+
 **Safety Status.** It plays once per computer. A page that has not reloaded keeps whatever it had until the Worker asks for F5 at its next search or sign-in.
 
 ## 2026-12-22: Swamp week finale back to the synthesised tune
