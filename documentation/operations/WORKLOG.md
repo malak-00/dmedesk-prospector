@@ -1,5 +1,58 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Michael Jackson day round 5: the team dancing with him, Ben and Kaity alone for their parts, a nicer card for Kaity, their pop-ups after the concert, and ?mj=status
+
+### Objective
+
+Caro's fifth round, before the 8:50 PM concert:
+- Use her new pictures of six of the team dancing in their MJ outfits, so they dance with him in the finale.
+- In the dedications, only Ben (then only Kaity) on stage, in her new pictures of them.
+- Make Kaity's card better.
+- Ben's and Kaity's pop-ups only after the concert, not now.
+- Jasmine gets no pop-ups.
+
+### Actions Completed
+
+- **Pictures** (`docs/mj/`, cut from Caro's white-background sheets with sharp, checked by eye; 4 poses each, about 15 to 25 KB a pose):
+  - `dance-<id>-1..4.webp` for `curly` (Thriller jacket), `ben` (Bad jacket), `hijab` (Smooth Criminal suit), `cap` (gold military jacket), `blue` (Beat It jacket), `kaity` (red military jacket).
+  - `stage-ben-1..4.webp` (crown and the 22 cake, blowing out the candles, cheering, dancing) and `stage-kaity-1..4.webp` (waving, hugging a "Thank you!" card, blowing a kiss, walking off with a suitcase).
+- **The finale** (`docs/mj.js`):
+  - Two of the team dance on either side of him in each of the first three acts: Thriller with `curly` and Ben, Billie Jean with `hijab` and `cap`, Black or White with `blue` and Kaity. Act 4 keeps the pharaoh Caro.
+  - The dedications have only them on stage: Ben's four pictures, a second each (balloons and the Happy Birthday tune as before), then Kaity's, ending on her walking off with her suitcase (hearts falling as before). Him, Caro and the separate cake are no longer on stage for these.
+- **Kaity's card:**
+  - Pink and gold, with flowers in the corners and a script title, "Last day, best day".
+  - Kaity herself on it, waving, hugging her card and blowing a kiss, with hearts floating up.
+  - The signatures are in different colours and tilts, as if each person signed. "Sign the card" writes the agent's name in, with a heart.
+  - "Wave goodbye": she picks up her suitcase and walks off the card, then the card waves and goes.
+- **Ben's and Kaity's pop-ups after the concert:**
+  - Before the concert, no more birthday cake or Kaity's card. The first pop-up is still the team picture; the 5% they had goes to the dress-code check and the dance-off (outfit 5%, dance-off 7%).
+  - After the concert, 4 seconds after the agent closes the ticket (or 30 seconds after a page opens once the concert is over there):
+    - Ben's cake, with Caro's shout-out 9 seconds later;
+    - then Kaity's card, once Ben's is closed.
+  - Each comes once per computer, under new keys (`dmeMjBenAfter`, `dmeMjKaityAfter`, `dmeMjShoutAfter`), because the old ones are already "seen" on computers that had them this afternoon. On a call, while typing or dialing, they wait and try again a minute later.
+- **Jasmine:**
+  - The prank can't be seen from the server: the Worker doesn't record which version a page runs or its settings. So there are two fixes.
+  - The day is now judged by Cairo's calendar, not the computer's own date, so a computer set to another time zone still gets it.
+  - `?mj=status` shows on any computer what's holding the pop-ups back: app version, the computer's time and Cairo time, whether it's the day, past 3:30 PM, switched off in Caro's menu (the switch is swamp week's, so switching off the Shrek memes yesterday also switches off today's), signed in, call mode, concert already seen. If they're switched off, a "Switch them on" button turns them back on.
+- **Release:** `APP_BUILD` 14 in `docs/app.js`, `app.js?v=115` and `mj.js?v=8` in `docs/index.html`, and `MIN_APP_BUILD` 14 in `worker/src/lib/appBuild.js` (deployed after the frontend), so open pages reload into this version at their next search or sign-in.
+- **Checks:**
+  - `mj.js` in jsdom: 367 checks, all passing, run twice. Covered: the team dancers in each act (and none in Act 4), the solo dedications, Kaity's card (her pictures, the hearts, signing, walking off, closing), no birthday or card before the concert, after the ticket and after a reload (once each, the shout-out, waiting on a call, computers that had them this afternoon), and `?mj=status` (switched off and switched back on, another day, all clear).
+  - The swamp check: all passing.
+  - Worker tests (`node --test` in `worker/`): 598 passing.
+- **Deploy:** Frontend first, then the Worker (filled in after the deploy).
+
+### Database / System Result
+
+- No database, schema or Supabase change. No Worker logic change beyond `MIN_APP_BUILD`.
+- New `localStorage` keys on agents' computers (harmless, unused after today): `dmeMjBenAfter`, `dmeMjKaityAfter`, `dmeMjShoutAfter`.
+
+### Safety Status
+
+- Nothing is sent anywhere. `?mj=status` only reads this computer's own settings and shows them; its one button does what Caro's menu switch does.
+- The pop-ups after the concert follow the same rules as the others (not on a call, while typing or within 5 minutes of dialing; Escape and Caro's switch stop them).
+- Not checked in a browser: Caro to try the preview links.
+- All of it stops working at the end of 23 December (Cairo), with the rest of `docs/mj.js`.
+
 ## 2026-12-23: Michael Jackson day round 4: the MJ team picture on Home, the team in the bow, Ben's 22 cake, Ben and Kaity on stage, and four new surprises
 
 ### Objective

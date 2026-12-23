@@ -65,9 +65,13 @@
   const DAY_FROM = new Date(2026, 11, 23).getTime(); // the start of 23 December, local time
   const DAY_ENDS = new Date(2026, 11, 24).getTime();
   const PREVIEW_FROM = new Date(2026, 11, 22).getTime(); // ?mj= previews work the evening before too
-  const live = () => Date.now() >= DAY_FROM && Date.now() < DAY_ENDS;
+  // The day by Cairo's calendar, whatever time zone the computer is set to (by the computer's own date if it can't tell).
+  const cairoDate = () => {
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now())); } catch { return ""; }
+  };
+  const live = () => { const d = cairoDate(); return d ? d === "2026-12-23" : Date.now() >= DAY_FROM && Date.now() < DAY_ENDS; };
   const ask = new URLSearchParams(window.location.search).get("mj");
-  if (!live() && !(ask && Date.now() >= PREVIEW_FROM && Date.now() < DAY_ENDS)) return;
+  if (!live() && ask !== "status" && !(ask && Date.now() >= PREVIEW_FROM && Date.now() < DAY_ENDS)) return;
 
   // The four poses on each song's picture (docs/mj/<song>.webp, 1344 x 756, see-through), left to right: each pose's
   // outline as x,y pairs in the picture's pixels, cut around a neighbour's hand or foot where they reach over.
@@ -201,6 +205,24 @@
     ["blue", [[174, 340], [168, 309], [159, 290], [129, 326]]],
   ].map(([id, sizes]) => [id, frames("bow-" + id, sizes)]));
   const BOW_ROW = ["hijab", "curly", "kaity", "mj", "caro", "ben", "cap", "blue"]; // left to right
+  // The six of them dancing in their Michael Jackson outfits (Caro's pictures, four poses each): two beside him in
+  // each of the first three acts.
+  const TEAM_DANCE = Object.fromEntries([
+    ["blue", [[160, 340], [151, 308], [137, 290], [167, 325]]],
+    ["hijab", [[155, 310], [119, 308], [232, 300], [132, 340]]],
+    ["curly", [[147, 340], [151, 315], [186, 314], [133, 327]]],
+    ["cap", [[133, 340], [137, 325], [151, 335], [214, 339]]],
+    ["kaity", [[152, 310], [118, 340], [127, 309], [191, 309]]],
+    ["ben", [[146, 339], [156, 340], [178, 337], [171, 338]]],
+  ].map(([id, sizes]) => [id, frames("dance-" + id, sizes)]));
+  const ACT_TEAM = { thriller: ["curly", "ben"], billiejean: ["hijab", "cap"], bw: ["blue", "kaity"] }; // his left, his right
+  // Ben and Kaity on their own for their dedications (Caro's pictures): Ben with his crown and the cake, blowing out
+  // the candles, cheering, dancing; Kaity waving, hugging her card, blowing a kiss, walking off with her suitcase.
+  const STAGE = {
+    ben: frames("stage-ben", [[149, 340], [143, 327], [192, 338], [151, 331]]),
+    kaity: frames("stage-kaity", [[163, 340], [133, 307], [167, 303], [202, 319]]),
+  };
+  const STAGE_ORDER = { ben: [0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3], kaity: [0, 0, 1, 1, 2, 2, 3, 3] }; // a second each
   // Ben's 22 cake (Caro's picture): mj/cake.webp unlit, mj/cake-flames.webp just its six flames; each flame's box in %
   // of the picture (x0, y0, x1, y1), left to right.
   const CAKE_FLAMES = [[13.4, 17.83, 21.21, 26.17], [21.5, 12.64, 29.16, 22.63], [35.79, 0, 45.21, 12.39], [55.08, 0, 64.65, 12.39],
@@ -355,8 +377,7 @@
   const ZOMBIE_CHANCE = 0.06; // any other song's
   const ZOMBIE_AFTER = 900;
   const DANCEOFF_CHANCE = 0.07; // a roll just under OUTFIT_FROM: a dance-off
-  const OUTFIT_FROM = 0.9; // a roll from here: the dress-code check instead of a pop-up
-  const PARTY_FROM = 0.95; // and from here: Ben's birthday or Kaity's goodbye again
+  const OUTFIT_FROM = 0.95; // a roll from here: the dress-code check instead of a pop-up
   const SHOUT_AFTER = 9 * 1000; // Caro's shout-out comes this long after Ben's cake
   const MOONWALK_MS = 2600;
   // The extras, between the pop-ups: a lean, a disco break or one glove mode (or nothing, this time).
@@ -413,12 +434,16 @@
   const OFF_KEY = "dmeSwampOff"; // "off" when switched off in Caro's panel (swamp week's switch)
   const FINALE_KEY = "dmeMjFinale"; // "done" once this computer has had the concert
   const GAGS_KEY = "dmeMjGags"; // the songs whose gag this computer has had
-  // On each computer the first pop-ups are, in turn, the team picture, Ben's birthday and Kaity's goodbye; each is
-  // "seen" once shown. And Caro mentions Ben and Kaity once.
+  // On each computer the first pop-up is the team picture, "seen" once shown. After the concert come Ben's birthday,
+  // then Kaity's goodbye, each once, and Caro mentions them both once. (New keys: the ones before the concert was
+  // their time are already "seen" on many computers.)
   const TEAM_KEY = "dmeMjTeam";
-  const BEN_KEY = "dmeMjBen";
-  const KAITY_KEY = "dmeMjKaity";
-  const SHOUT_KEY = "dmeMjShout";
+  const BEN_KEY = "dmeMjBenAfter";
+  const KAITY_KEY = "dmeMjKaityAfter";
+  const SHOUT_KEY = "dmeMjShoutAfter";
+  const AFTER_TICKET = 4 * 1000; // Ben's pop-up this long after the ticket is closed
+  const AFTER_LOAD = 30 * 1000; // or after the page opens, once the concert is over on this computer
+  const AFTER_GAP = 1500; // and Kaity's this long after Ben's is closed
   const FEDORA_KEY = "dmeMjFedora"; // FINALE_DAY once quarantined
 
   const root = document.documentElement;
@@ -436,6 +461,7 @@
   let gagTimer = 0;
   let tickTimer = 0;
   let extraTimer = 0;
+  let afterTimer = 0;
   let current = null; // the song playing now
   let announced = null; // the song Caro last announced
   let concert = null; // the finale, while it is on
@@ -812,15 +838,32 @@ html.mj-gold{animation:mjGold var(--mj-ms,60s) ease both}
 .mj-pic.is-cake.is-blowing .mj-dancer{translate:calc(-1 * var(--across,260px)) 0}
 .mj-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .mj-confetti i{position:absolute;top:-12px;width:7px;height:11px;background:var(--c);animation:mjConfetti var(--d) linear var(--dl) both}
-.mj-card{position:relative;margin:0;padding:18px 16px 14px;text-align:center;border-radius:8px;color:#3b2f0b;
-  background:linear-gradient(135deg,#fffaf0,#fbe9c6);box-shadow:inset 0 0 0 3px #d4af37,inset 0 0 0 6px #fffaf0,inset 0 0 0 7px #d4af37}
-.mj-card b{display:block;font:700 26px/1.15 Georgia,serif;color:#8a1538}
-.mj-card p{margin:6px 0 10px;font:italic 14px/1.35 Georgia,serif}
-.mj-card ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;
-  font:20px/1.25 "Segoe Script","Brush Script MT","Comic Sans MS",cursive;color:#1d3f8a}
-.mj-card li.is-new{color:#8a1538;animation:mjIn .4s ease-out}
+.mj-win.is-kaity{width:min(370px,calc(100vw - 16px))}
+.mj-status{margin:0;padding:0 0 0 18px;font-size:12px;line-height:1.5}
+.mj-card{position:relative;margin:0;padding:14px 14px 12px;text-align:center;border-radius:10px;color:#3b2f0b;overflow:hidden;
+  background:radial-gradient(circle at 0 0,rgba(255,170,205,.55) 0 46px,transparent 47px),radial-gradient(circle at 100% 100%,rgba(255,170,205,.55) 0 46px,transparent 47px),
+  linear-gradient(160deg,#fffaf3,#fde8ef 55%,#fbe9c6);box-shadow:inset 0 0 0 3px #d4af37,inset 0 0 0 6px #fffaf3,inset 0 0 0 7px #d4af37}
+.mj-card::before,.mj-card::after{content:"\\273F";position:absolute;font-size:22px;color:#e0527f;line-height:1}
+.mj-card::before{top:8px;left:10px}
+.mj-card::after{bottom:8px;right:10px;color:#d4af37}
+.mj-card-top{position:relative;display:flex;align-items:flex-end;gap:6px;min-height:150px}
+.mj-card-kaity{flex:none;height:150px;transition:translate 1.6s ease-in,opacity 1.6s ease-in}
+.mj-card-kaity.is-leaving{translate:280px 0;opacity:0}
+.mj-card-head{flex:1;text-align:left;padding-bottom:8px}
+.mj-card b{display:block;font:700 30px/1.05 "Segoe Script","Brush Script MT","Comic Sans MS",cursive;color:#b0174f;text-shadow:0 1px 0 #fff}
+.mj-card small{display:block;margin-top:4px;font:600 11px/1.2 "Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#a07a12}
+.mj-card p{margin:8px 0 10px;font:italic 14px/1.4 Georgia,serif}
+.mj-card ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;
+  font:19px/1.25 "Segoe Script","Brush Script MT","Comic Sans MS",cursive;color:#1d3f8a}
+.mj-card li:nth-child(3n+1){rotate:-3deg}
+.mj-card li:nth-child(3n+2){rotate:2deg;color:#8a1538}
+.mj-card li:nth-child(3n){rotate:-1deg;color:#2f6b3a}
+.mj-card li.is-new{color:#b0174f;animation:mjWrite 1.1s steps(16) both}
+.mj-card li.is-new::after{content:" \\2665";color:#e0527f}
 .mj-card-items{display:flex;justify-content:center;align-items:flex-end;gap:12px;margin-top:10px}
-.mj-card-items img{height:34px;width:auto;-webkit-user-drag:none}
+.mj-card-items img{height:30px;width:auto;-webkit-user-drag:none}
+.mj-card-hearts{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.mj-card-hearts i{position:absolute;bottom:-20px;font-style:normal;font-size:var(--s);color:var(--c);opacity:0;animation:mjHeartUp var(--d) ease-in var(--dl) infinite}
 .mj-win.is-waving{transform-origin:50% 100%;animation:mjWave .25s ease-in-out 4 alternate}
 .mj-outfit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;background:#141018;border-radius:6px}
 .mj-win .mj-outfit button{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;height:auto;padding:8px 4px;
@@ -950,6 +993,11 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
 @keyframes mjWave{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
 @keyframes mjRoll{from{transform:translateY(0)}to{transform:translateY(calc(-100% - 100vh))}}
 @keyframes mjCandle{from{opacity:.8}to{opacity:1}}
+@keyframes mjWrite{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes mjHeartUp{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:.9}100%{transform:translateY(-330px) scale(1.15);opacity:0}}
+.mj-troupe .mj-teamdance{filter:drop-shadow(0 0 12px rgba(255,240,200,.4))}
+.mj-troupe.is-solo .mj-star{filter:drop-shadow(0 0 22px rgba(255,236,170,.7))}
+.mj-stage .mj-troupe.is-solo{height:min(52vh,480px)}
 @keyframes mjSmoke{from{transform:none;opacity:.9}to{transform:translateY(-34px) scale(2.2);opacity:0}}
 @keyframes mjCameo{0%{transform:scale(0)}8%{transform:scale(1.08)}12%,88%{transform:scale(1)}100%{transform:scale(0) rotate(200deg)}}
 @keyframes mjSequin{from{transform:translate(0,0) rotateY(0)}to{transform:translate(var(--dx),calc(100vh + 30px)) rotateY(1080deg)}}
@@ -963,7 +1011,8 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
 @keyframes mjShades{0%{transform:translateY(-140px);opacity:1}30%,85%{transform:translateY(34vh);opacity:1}100%{transform:translateY(34vh);opacity:0}}
 @media (prefers-reduced-motion:reduce){.mj-win,.mj-win.mj-win,.mj-bar,.mj-win.is-dancer .mj-pic>*,.mj-lights i,.mj-crowd .mj-fan,.mj-crowd .mj-arm,.mj-team,.mj-dancer,
   .mj-caro,.mj-bubble,.mj-ball,.mj-ball::after,.mj-ticket-vip::before,.mj-ticket-main>b,.mj-wall,.mj-eq i,.mj-truss i,.mj-hopper,.mj-petals i{animation:none}
-  .mj-flame,.mj-vinyl img,.mj-shoes img,.mj-balloons i,.mj-confetti i,.mj-win.is-waving,.mj-win.is-zombie{animation:none}
+  .mj-flame,.mj-vinyl img,.mj-shoes img,.mj-balloons i,.mj-confetti i,.mj-win.is-waving,.mj-win.is-zombie,.mj-card li.is-new{animation:none}
+  .mj-card-hearts{display:none}
   .mj-lean,.mj-peek,.mj-hat,.mj-spot,.mj-shoes,.mj-shades,.mj-micdrop,.mj-cameo,.mj-sequins{display:none}.mj-roll{animation:none;top:6vh}
   html.mj-night :is(button,.btn){animation:none}.mj-frame,.mj-win.is-dancer.is-done{transition:opacity .4s}}`;
     document.head.append(style);
@@ -1893,8 +1942,19 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     if (!win) return null;
     setTitle(win, "farewell_kaity.exe");
     const card = el("div", "mj-card");
-    card.innerHTML = "<b>Thank you, Kaity!</b><p></p><ul></ul><div class=\"mj-card-items\"></div>";
+    card.innerHTML = '<div class="mj-card-hearts"></div><div class="mj-card-top"><div class="mj-card-head"><b>Thank you, Kaity!</b>' +
+      "<small>Last day, best day</small></div></div><p></p><ul></ul><div class=\"mj-card-items\"></div>";
     card.querySelector("p").textContent = "Today is Kaity's last day at GGO. Thank you for everything, and good luck with what comes next. We'll miss you!";
+    // Kaity herself (Caro's picture): waving, hugging her card and blowing a kiss, over and over.
+    let her = flipbook(STAGE.kaity.slice(0, 3), { beat: 900, order: [0, 0, 1, 1, 2, 2], cls: "mj-card-kaity" });
+    card.querySelector(".mj-card-top").prepend(her.el);
+    whenClosed(win, () => her.stop());
+    let hearts = "";
+    for (let i = 0; i < 12; i++) {
+      hearts += `<i style="left:${rand(4, 94).toFixed(1)}%;--s:${Math.round(rand(11, 20))}px;--d:${rand(4, 7).toFixed(2)}s;--dl:${rand(0, 6).toFixed(2)}s;` +
+        `--c:${pick(["#e0527f", "#ff8ab4", "#d4af37", "#b0174f"])}">\u2665</i>`;
+    }
+    card.querySelector(".mj-card-hearts").innerHTML = hearts;
     const list = card.querySelector("ul");
     const sign = (name, isNew) => {
       const li = el("li", isNew ? "is-new" : "");
@@ -1922,13 +1982,18 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
         sfx(BLIPS[3]);
         return;
       }
-      if (label === "Wave goodbye") {
+      if (label === "Wave goodbye") { // she walks off with her suitcase, waving, and the card waves goodbye
         setButtons(win, []);
         sfx(CHIME);
         heeNow(0.7);
         if (reducedMotion()) { closeWin(win); return; }
-        win.classList.add("is-waving");
-        setTimeout(() => { if (win.isConnected) closeWin(win); }, 1300);
+        her.stop();
+        const walk = flipbook([STAGE.kaity[3]], { cls: "mj-card-kaity" });
+        her.el.replaceWith(walk.el);
+        her = walk;
+        setTimeout(() => walk.el.classList.add("is-leaving"), 40);
+        setTimeout(() => { if (win.isConnected) win.classList.add("is-waving"); }, 1400);
+        setTimeout(() => { if (win.isConnected) closeWin(win); }, 2500);
         return;
       }
       closeWin(win);
@@ -2150,6 +2215,55 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     return win;
   }
 
+  // ?mj=status: on an agent's computer, why the pop-ups are or aren't coming (and a button to switch them back on).
+  function popStatus() {
+    injectStyles();
+    const win = el("div", "mj-win is-status");
+    win.setAttribute("role", "dialog");
+    win.innerHTML = '<div class="mj-bar"><span>mj_status.exe</span><button type="button" class="mj-x" aria-label="Close">&times;</button></div>' +
+      '<div class="mj-body"><ul class="mj-status"></ul></div><div class="mj-actions"></div>';
+    const now = cairoNow();
+    const yes = (v) => (v ? "yes" : "no");
+    const rows = [
+      ["App version", typeof APP_BUILD !== "undefined" ? String(APP_BUILD) : "unknown"],
+      ["This computer's time", new Date(Date.now()).toString()],
+      ["Cairo time", `${now.day} ${String(Math.floor(now.minutes / 60)).padStart(2, "0")}:${String(now.minutes % 60).padStart(2, "0")}`],
+      ["Michael Jackson day here", yes(live())],
+      ["Past 3:30 PM Cairo", yes(started())],
+      ["Switched off in Caro's menu", yes(switchedOff())],
+      ["Signed in", yes(signedIn())],
+      ["Call mode open", yes(root.classList.contains("call-open"))],
+      ["Concert already seen here", yes(finished)],
+    ];
+    const list = win.querySelector(".mj-status");
+    rows.forEach(([k, v]) => {
+      const li = el("li");
+      li.textContent = `${k}: ${v}`;
+      list.append(li);
+    });
+    const blocked = !live() ? "It isn't the 23rd in Cairo, so nothing runs." : switchedOff() ? "They're switched off on this computer." :
+      !signedIn() ? "Sign in first." : finished ? "The concert has been; only Ben's and Kaity's pop-ups are left." : !started() ? "They start at 3:30 PM Cairo time." :
+        "They're on: one comes every 2 to 3 minutes, but not during a call, while typing or within 5 minutes of dialing.";
+    const p = el("p", "mj-text");
+    p.textContent = blocked;
+    win.querySelector(".mj-body").append(p);
+    const labels = switchedOff() ? ["Switch them on", "OK"] : ["OK"];
+    setButtons(win, labels);
+    win.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.mjButton === "Switch them on") {
+        try { localStorage.removeItem(OFF_KEY); } catch { /* nothing to do */ }
+        if (typeof showToast === "function") showToast("MJ memes are back on");
+        startAll();
+      }
+      win.remove();
+    });
+    document.body.append(win);
+    place(win, 12, 12);
+    return win;
+  }
+
   // Until midnight, the team picture on Home and Today is the MJ team picture (as swamp week did with the ogres).
   function teamCard() {
     if (document.getElementById("mjTeamCard")) return;
@@ -2157,7 +2271,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     style.id = "mjTeamCard";
     style.textContent = `img.home-head-team,img.today-hero-team{content:url("${TEAM_PIC}");border-radius:14px}`;
     document.head.append(style);
-    setTimeout(() => style.remove(), Math.max(0, DAY_ENDS - Date.now())); // back to the usual picture at midnight
+    setTimeout(() => style.remove(), (24 * 60 - cairoNow().minutes) * 60 * 1000); // back to the usual picture at midnight (Cairo)
   }
 
   // The encore: soft snow under a winter sky.
@@ -3393,6 +3507,12 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     const ids = act.id === "heal" ? SONGS.map((s) => s.id) : [act.id];
     c.dancers = ids.map((id, i) => dancer(id, { bpm: act.bpm, start: i })).filter(Boolean);
     c.dancers.forEach((d) => c.troupe.append(d.el));
+    if (ACT_TEAM[act.id]) { // two of the team dancing beside him, one each side
+      const [a, b] = ACT_TEAM[act.id].map((id) => flipbook(TEAM_DANCE[id], { beat: Math.round(60000 / act.bpm), cls: "mj-teamdance is-" + id }));
+      c.troupe.prepend(a.el);
+      c.troupe.append(b.el);
+      c.dancers.push(a, b);
+    }
     if (act.id === "rtt" || act.id === "heal") {
       const her = caroDancer(act.bpm);
       c.troupe.append(her.el);
@@ -3427,25 +3547,19 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     c.troupe.after(layer);
   }
 
-  // The dedications after the encore. Ben's birthday: a cake centre stage between him and Caro, dancing, balloons
-  // going up, and the Happy Birthday tune. Kaity's last day: the two of them dancing slowly, and hearts falling.
+  // The dedications after the encore, each with only them on stage (Caro's pictures of them, a second a pose). Ben's
+  // birthday: him with his crown and the 22 cake, balloons going up, and the Happy Birthday tune. Kaity's last day:
+  // her waving goodbye, and hearts falling.
   function tribute(c, who) {
     c.banner.textContent = who === "ben" ? "Happy birthday, Ben!" : "Thank you, Kaity!";
     dressStage(c, who, "Special dedication");
     c.dancers.forEach((d) => d.stop());
     c.troupe.textContent = "";
-    c.troupe.className = "mj-troupe is-" + who;
-    const bpm = who === "ben" ? 140 : 84;
-    const him = dancer(who === "ben" ? "dontstop" : "mirror", { bpm });
-    const her = caroDancer(bpm);
-    // and the birthday boy or Kaity, in Caro's picture of them, taking a bow over and over
-    const guest = flipbook(TEAM_BOW[who], { beat: who === "ben" ? 480 : 640, order: BOW_ORDER, cls: "mj-bower mj-guest" });
-    c.dancers = [him, her, guest].filter(Boolean);
+    c.troupe.className = "mj-troupe is-solo is-" + who;
+    const star = flipbook(STAGE[who], { beat: 1000, order: STAGE_ORDER[who], loop: false, cls: "mj-star" });
+    c.dancers = [star];
+    c.troupe.append(star.el);
     if (who === "ben") {
-      const cake = el("span", "mj-cake");
-      cake.innerHTML = cakeHtml();
-      if (him) c.troupe.append(him.el);
-      c.troupe.append(guest.el, cake, her.el);
       c.stage.querySelectorAll(".mj-petals,.mj-balloons").forEach((p) => p.remove());
       if (!reducedMotion()) {
         const balloons = el("div", "mj-balloons");
@@ -3458,8 +3572,6 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
         c.troupe.after(balloons);
       }
     } else {
-      if (him) c.troupe.append(him.el);
-      c.troupe.append(guest.el, her.el);
       petals(c, ["#ff8ad8", "#ff4fa3", "#fff3c4", "#e9c46a"], 40);
     }
   }
@@ -3599,6 +3711,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     whenClosed(win, () => {
       if (ticketRefresh === buttons) ticketRefresh = null;
       if (tune) tune.stop();
+      if (finished && live()) { clearTimeout(afterTimer); afterTimer = setTimeout(afterParty, AFTER_TICKET); } // then Ben's and Kaity's pop-ups
     });
     buttons();
     show(win, 0, 0);
@@ -3679,20 +3792,29 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     }
     const song = current || slotNow();
     const roll = Math.random();
-    // On each computer, first the team picture, then Ben's birthday (and Caro's shout-out), then Kaity's card; each
-    // "seen" once it has shown (not when there was no room for it).
-    const first = [[TEAM_KEY, () => popMeme(MEMES.find((m) => m.id === "team"))], [BEN_KEY, popBirthday], [KAITY_KEY, popKaity]]
-      .find(([key]) => fresh(key));
-    if (first) {
-      if (first[1]()) mark(first[0]);
-      if (first[0] === BEN_KEY && fresh(SHOUT_KEY)) setTimeout(() => { if (!busy() && shoutOut()) mark(SHOUT_KEY); }, SHOUT_AFTER);
-    } else if (roll >= PARTY_FROM) pick([popBirthday, popKaity])();
-    else if (roll >= OUTFIT_FROM) popOutfit();
+    // On each computer, first the team picture, "seen" once it has shown (not when there was no room for it).
+    if (fresh(TEAM_KEY)) {
+      if (popMeme(MEMES.find((m) => m.id === "team"))) mark(TEAM_KEY);
+    } else if (roll >= OUTFIT_FROM) popOutfit();
     else if (roll >= OUTFIT_FROM - DANCEOFF_CHANCE) popDanceOff();
     else if (roll < MEME_CHANCE) popMeme();
     else if (roll < MEME_CHANCE + TRIO_CHANCE) trio(song);
     else pop({ song });
     schedulePop(GAP);
+  }
+
+  // After the concert: Ben's birthday cake (and Caro's shout-out), then Kaity's card once that's closed; each once on
+  // this computer, when it isn't busy.
+  function afterParty() {
+    clearTimeout(afterTimer);
+    if (!live() || !finished || concert) return;
+    const next = [[BEN_KEY, popBirthday], [KAITY_KEY, popKaity]].find(([key]) => fresh(key));
+    if (!next) return;
+    const win = busy() ? null : next[1]();
+    if (!win) { afterTimer = setTimeout(afterParty, RETRY); return; }
+    mark(next[0]);
+    if (next[0] === BEN_KEY && fresh(SHOUT_KEY)) setTimeout(() => { if (!busy() && shoutOut()) mark(SHOUT_KEY); }, SHOUT_AFTER);
+    whenClosed(win, () => { clearTimeout(afterTimer); afterTimer = setTimeout(afterParty, AFTER_GAP); });
   }
 
   // "seen" pop-ups, kept on this computer. Without storage nothing is fresh: those pop-ups just come now and then.
@@ -3734,7 +3856,12 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
   };
 
   function startAll() {
-    if (finished || !live()) return;
+    if (!live()) return;
+    if (finished) { // the concert is over here: only Ben's and Kaity's pop-ups are still to come
+      clearTimeout(afterTimer);
+      afterTimer = setTimeout(afterParty, AFTER_LOAD);
+      return;
+    }
     current = slotNow();
     announced = null;
     clearTimeout(tickTimer);
@@ -3744,7 +3871,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
   }
 
   function clearAll() {
-    [popTimer, gagTimer, tickTimer, extraTimer].forEach(clearTimeout);
+    [popTimer, gagTimer, tickTimer, extraTimer, afterTimer].forEach(clearTimeout);
     [...open].forEach(closeWin);
     endShow(true);
     stopFx();
@@ -3810,6 +3937,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       birthday: () => popBirthday(),
       kaity: () => popKaity(),
       shout: () => shoutOut(),
+      status: () => popStatus(),
       cameo: () => cameo(),
       sequins: () => sequins(),
       zombie: () => popZombie(),
