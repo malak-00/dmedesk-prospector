@@ -11,7 +11,10 @@
    glove, fedora, aviators, armband, belt, loafers and mic). On each computer the first pop-ups are the team picture,
    Ben's birthday cake (he moonwalks past and blows the candles out) and Kaity's leaving card (it's her last day), and
    Caro says happy birthday and thank you in her bubble once; the cake and the card come back now and then. Some
-   pop-ups moonwalk away when they're closed, or drop the mic. Every minute or two there may be an extra: peekaboo (the backrooms guy peeks in from an edge
+   pop-ups moonwalk away when they're closed, or drop the mic; a closed one sometimes comes back as a zombie (often in
+   Thriller); and now and then it's a dance-off between two of him. Until midnight the team picture on Home and Today
+   is the MJ team picture. Every minute or two there may be an extra: him dropping in to dance for a few seconds,
+   sequin rain, peekaboo (the backrooms guy peeks in from an edge
    of the screen), his Smooth Criminal cut-out rising from the bottom of the screen to lean 45 degrees (every minute
    or so during Smooth Criminal), a disco break (a disco ball drops, lights spin round the app and a disco tune
    plays), his white fedora flying across the screen, the Billie Jean floor, one glove mode (the mouse wears his
@@ -37,8 +40,8 @@
    stage in that song's outfit, and an encore (Heal the World: the whole cast dances, snow and a holiday thank-you),
    each to an original tune played by the browser (no song file, and none of his recordings or melodies). Then two
    dedications: Happy birthday, Ben (a cake on stage, balloons, the Happy Birthday tune) and Thank you, Kaity (her
-   last day). Then he and
-   Caro take a bow to applause, the credits roll, the curtains close and a ticket with the agent's name (gate F5, a
+   last day; each of them on stage, in Caro's pictures). Then he and Caro take a bow with six of the team, to
+   applause, the credits roll, the curtains close and a ticket with the agent's name (gate F5, a
    seat of their own, a barcode, a stub to tear off) comes to download, and the team picture. After the finale it
    stops on that computer.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in; pop-ups and gags also wait
@@ -51,7 +54,8 @@
    To try something, add ?mj= to the address (works from 22 December): a song's id for its gag (dontstop,
    billiejean, startin, thriller, bad, mirror, smooth, bw, rtt), or pop, pop-<id>, trio, meme, hehe, nohehe, camera,
    backrooms, team, peek, lean, disco, hat, floor, glove, spot, shoes, shades, micdrop, vinyl, outfit, birthday,
-   kaity, shout, heehee, heal, ben (the finale from the dedications), bow, credits, ticket, music, finale. (swamp.js
+   kaity, shout, cameo, sequins, zombie, danceoff, heehee, heal, ben (the finale from the dedications), bow,
+   credits, ticket, music, finale. (swamp.js
    stays out of the way of these previews.)
    From 24 December it does nothing. When convenient, delete this file, its <script> line in index.html and docs/mj/.
    Loaded after app.js, buddy.js and swamp.js; uses getSession(), showToast() and window.dmeBuddy.say(). */
@@ -186,6 +190,21 @@
   const CARO_DANCE = frames("caro-dance", [[237, 359], [216, 355], [226, 360], [236, 353], [236, 314], [231, 355]]);
   const MJ_BOW = frames("mj-bow", [[217, 420], [207, 381], [201, 356], [147, 403]]);
   const CARO_BOW = frames("caro-bow", [[194, 420], [172, 378], [164, 346], [139, 401]]);
+  // Six of the team bowing (Caro's pictures, the same four poses): they bow with him and Caro at the end, and Ben and
+  // Kaity are on stage for their dedications.
+  const TEAM_BOW = Object.fromEntries([
+    ["hijab", [[175, 340], [168, 308], [163, 287], [120, 326]]],
+    ["curly", [[174, 340], [166, 310], [160, 289], [117, 327]]],
+    ["kaity", [[174, 340], [167, 307], [165, 286], [120, 327]]],
+    ["cap", [[175, 340], [167, 307], [161, 287], [118, 326]]],
+    ["ben", [[170, 340], [162, 303], [157, 283], [120, 324]]],
+    ["blue", [[174, 340], [168, 309], [159, 290], [129, 326]]],
+  ].map(([id, sizes]) => [id, frames("bow-" + id, sizes)]));
+  const BOW_ROW = ["hijab", "curly", "kaity", "mj", "caro", "ben", "cap", "blue"]; // left to right
+  // Ben's 22 cake (Caro's picture): mj/cake.webp unlit, mj/cake-flames.webp just its six flames; each flame's box in %
+  // of the picture (x0, y0, x1, y1), left to right.
+  const CAKE_FLAMES = [[13.4, 17.83, 21.21, 26.17], [21.5, 12.64, 29.16, 22.63], [35.79, 0, 45.21, 12.39], [55.08, 0, 64.65, 12.39],
+    [71.13, 12.39, 78.65, 22.5], [79.09, 17.7, 86.89, 26.17]];
   const BOW_ORDER = [0, 0, 1, 2, 2, 2, 1, 3, 3, 0, 0];
   const PEEK_GUY = { src: "mj/backrooms-guy.webp", w: 189, h: 329 }; // cut out of the backrooms meme
   const FEDORA_PIC = "mj/fedora.webp"; // his white fedora
@@ -332,6 +351,10 @@
   const MOONWALK_CHANCE = 0.35; // a song pop-up closed with one of its buttons sometimes moonwalks away
   const MICDROP_CHANCE = 0.2; // or drops the mic
   const VINYL_CHANCE = 0.15; // a song pop-up sometimes spins his record instead of a meme
+  const ZOMBIE_THRILLER = 0.4; // a Thriller pop-up closed with a button comes back as a zombie this often
+  const ZOMBIE_CHANCE = 0.06; // any other song's
+  const ZOMBIE_AFTER = 900;
+  const DANCEOFF_CHANCE = 0.07; // a roll just under OUTFIT_FROM: a dance-off
   const OUTFIT_FROM = 0.9; // a roll from here: the dress-code check instead of a pop-up
   const PARTY_FROM = 0.95; // and from here: Ben's birthday or Kaity's goodbye again
   const SHOUT_AFTER = 9 * 1000; // Caro's shout-out comes this long after Ben's cake
@@ -341,8 +364,10 @@
   const EXTRA_GAP = [70 * SEC, 140 * SEC];
   const LEAN_GAP = [40 * SEC, 80 * SEC]; // during Smooth Criminal he leans in about every minute
   // The odds of each, in this order; what's left over is nothing this time.
-  const EXTRAS = [["peek", 0.24], ["lean", 0.16], ["disco", 0.12], ["hat", 0.09], ["glove", 0.08], ["floor", 0.06], ["spot", 0.07], ["shoes", 0.09],
-    ["shades", 0.07]];
+  const EXTRAS = [["peek", 0.19], ["lean", 0.13], ["disco", 0.1], ["hat", 0.07], ["glove", 0.07], ["floor", 0.05], ["spot", 0.06], ["shoes", 0.07],
+    ["shades", 0.06], ["cameo", 0.12], ["sequins", 0.06]];
+  const CAMEO_MS = 7 * SEC; // he drops in, dances, and goes
+  const SEQUINS_MS = 8 * SEC;
   const SPOT_MS = 10 * SEC; // the spotlight follows the mouse
   const SHOES_MS = 5 * SEC; // his loafers moonwalk across the bottom of the screen
   const SHADES_MS = 5 * SEC; // deal with it
@@ -403,7 +428,7 @@
   const switchedOff = () => { try { return localStorage.getItem(OFF_KEY) === "off"; } catch { return false; } };
   const el = (tag, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
   const OWN = ".mj-win, .mj-stage, .mj-crowd, .mj-leave, .mj-floor, .mj-sky, .mj-moon, .mj-bat, .mj-sand, .mj-snow, " +
-    ".mj-disco, .mj-spots, .mj-lean, .mj-sparkles, .mj-peek, .mj-hat, .mj-spot, .mj-shoes, .mj-shades, .mj-micdrop, .buddy";
+    ".mj-disco, .mj-spots, .mj-lean, .mj-sparkles, .mj-peek, .mj-hat, .mj-spot, .mj-shoes, .mj-shades, .mj-micdrop, .mj-cameo, .mj-sequins, .buddy";
 
   const open = new Set();
   let lastKey = 0;
@@ -720,11 +745,38 @@ html.mj-gold{animation:mjGold var(--mj-ms,60s) ease both}
 .mj-roll p:last-child b{font:italic 600 clamp(16px,2vw,22px)/1.4 Georgia,serif;color:#f5d76e}
 .mj-banner{display:none}
 .mj-wall.is-long>b{font-size:clamp(22px,4.2vw,62px)}
-.mj-cake{display:block}
-.mj-troupe .mj-cake{flex:none;height:62%;align-self:flex-end;filter:drop-shadow(0 0 18px rgba(255,200,230,.55))}
-.mj-cake svg{display:block;height:100%;width:auto}
-.mj-flame{transform-box:fill-box;transform-origin:50% 100%;animation:mjFlicker .18s ease-in-out infinite alternate;transition:opacity .25s}
-.mj-flame.is-out{opacity:0;animation:none}
+.mj-cake{position:relative;display:block;aspect-ratio:360 / 419}
+.mj-cake img{position:absolute;inset:0;width:100%;height:100%;-webkit-user-drag:none}
+.mj-troupe .mj-cake{flex:none;height:58%;align-self:flex-end;filter:drop-shadow(0 0 18px rgba(255,200,150,.5))}
+.mj-cake .mj-flame{animation:mjCandle .22s ease-in-out infinite alternate;transition:opacity .25s}
+.mj-cake .mj-flame.is-out{opacity:0;animation:none}
+.mj-smoke{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:rgba(225,225,235,.8);filter:blur(2px);
+  animation:mjSmoke 1.4s ease-out forwards}
+.mj-troupe .mj-guest{filter:drop-shadow(0 0 14px rgba(255,240,200,.5))}
+.mj-troupe.is-bow.is-team{height:min(40vh,380px,21vw);gap:.5vw}
+.mj-troupe.is-bow.is-team::before{width:min(96vw,1500px)}
+.mj-cameo{position:fixed;bottom:0;z-index:9004;pointer-events:none;transform-origin:50% 100%;animation:mjCameo var(--ms) ease both;
+  filter:drop-shadow(0 0 16px rgba(255,240,200,.65))}
+.mj-cameo .mj-dancer{height:100%}
+.mj-sequins{position:fixed;inset:0;z-index:9002;pointer-events:none;overflow:hidden;animation:mjFade var(--ms) ease both}
+.mj-sequins i{position:absolute;top:-16px;width:var(--s);height:var(--s);border-radius:50%;box-shadow:0 0 6px rgba(255,255,255,.8);
+  background:radial-gradient(circle at 35% 30%,#fff,var(--c) 45%,#80808f 100%);animation:mjSequin var(--d) linear var(--dl) infinite}
+.mj-win.is-zombie{transform-origin:50% 100%;animation:mjShamble 1.4s ease-in-out infinite;box-shadow:0 0 0 2px #5a8f3a,0 14px 34px rgba(40,90,20,.55)}
+.mj-win.is-zombie .mj-pic,.mj-win.is-zombie .mj-bar{filter:hue-rotate(75deg) saturate(.75) brightness(.95)}
+.mj-win.is-zombie.is-buried{animation:mjBury .7s ease-in forwards}
+.mj-win.is-danceoff{width:min(420px,calc(100vw - 16px))}
+.mj-pic.is-danceoff{display:flex;align-items:flex-end;justify-content:space-around;height:230px;
+  background:radial-gradient(ellipse 22% 7% at 25% 95%,rgba(212,175,55,.55),transparent 80%),radial-gradient(ellipse 22% 7% at 75% 95%,rgba(212,175,55,.55),transparent 80%),
+  radial-gradient(circle at 50% 30%,#3a2a55,#0b0b0d 75%)}
+.mj-lane{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;transition:translate 1.2s ease-in,opacity 1.2s ease-in}
+.mj-lane .mj-dancer{height:86%;margin:0}
+.mj-lane b{margin:2px 0 4px;font:700 11px/1.2 "Segoe UI",sans-serif;color:#f5d76e;letter-spacing:.05em;text-transform:uppercase}
+.mj-vs{align-self:center;font:900 italic 30px/1 Impact,"Arial Black",sans-serif;color:#e0262c;-webkit-text-stroke:1px #fff}
+.mj-lane.is-out{opacity:0}
+.mj-lane.is-out.is-left{translate:-130% 0}
+.mj-lane.is-out.is-right{translate:130% 0}
+.mj-lane.is-winner::before{content:"WINNER";position:absolute;top:6px;left:50%;z-index:2;transform:translateX(-50%) rotate(-6deg);padding:3px 8px;border-radius:4px;
+  background:#d4af37;color:#111;font:900 12px/1 "Segoe UI",sans-serif;letter-spacing:.1em}
 .mj-balloons{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .mj-balloons i{position:absolute;bottom:-90px;width:46px;height:58px;border-radius:50% 50% 46% 46%;
   background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.75),var(--c) 42%);animation:mjBalloon var(--d) ease-in var(--dl) both}
@@ -850,7 +902,7 @@ html.mj-concert .mj-moon{right:auto;left:32px;top:64px}
 .mj-team{margin:0;display:flex;flex-direction:column;gap:6px;animation:mjIn .4s ease-out}
 .mj-team img{display:block;width:100%;height:auto;border-radius:6px;-webkit-user-drag:none}
 .mj-dl{align-self:center;color:#f5d76e;font-weight:700}
-html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stage,.mj-crowd,.mj-leave,.mj-disco,.mj-spots,.mj-lean,.mj-sparkles,.mj-peek,.mj-hat,.mj-spot,.mj-shoes,.mj-shades,.mj-micdrop){display:none}
+html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stage,.mj-crowd,.mj-leave,.mj-disco,.mj-spots,.mj-lean,.mj-sparkles,.mj-peek,.mj-hat,.mj-spot,.mj-shoes,.mj-shades,.mj-micdrop,.mj-cameo,.mj-sequins){display:none}
 @keyframes mjIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 @keyframes mjSequin{from{background-position:0 0}to{background-position:300% 0}}
 @keyframes mjDance{from{transform:rotate(calc(-5deg * var(--amp,1))) translateY(0)}to{transform:rotate(calc(5deg * var(--amp,1))) translateY(calc(-8px * var(--amp,1)))}}
@@ -897,7 +949,12 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
 @keyframes mjBlink{from{opacity:.35}to{opacity:1}}
 @keyframes mjWave{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
 @keyframes mjRoll{from{transform:translateY(0)}to{transform:translateY(calc(-100% - 100vh))}}
-@keyframes mjFlicker{from{transform:scale(1,1)}to{transform:scale(.85,1.12) rotate(4deg)}}
+@keyframes mjCandle{from{opacity:.8}to{opacity:1}}
+@keyframes mjSmoke{from{transform:none;opacity:.9}to{transform:translateY(-34px) scale(2.2);opacity:0}}
+@keyframes mjCameo{0%{transform:scale(0)}8%{transform:scale(1.08)}12%,88%{transform:scale(1)}100%{transform:scale(0) rotate(200deg)}}
+@keyframes mjSequin{from{transform:translate(0,0) rotateY(0)}to{transform:translate(var(--dx),calc(100vh + 30px)) rotateY(1080deg)}}
+@keyframes mjShamble{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(2.5deg) translateX(8px)}}
+@keyframes mjBury{to{transform:translateY(140px) rotate(-10deg);opacity:0}}
 @keyframes mjBalloon{to{transform:translate(var(--dx),calc(-100vh - 160px))}}
 @keyframes mjConfetti{to{transform:translate(var(--dx),260px) rotate(540deg)}}
 @keyframes mjMicFall{from{transform:translateY(0) rotate(0)}to{transform:translateY(var(--fall)) rotate(16deg)}}
@@ -906,8 +963,8 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
 @keyframes mjShades{0%{transform:translateY(-140px);opacity:1}30%,85%{transform:translateY(34vh);opacity:1}100%{transform:translateY(34vh);opacity:0}}
 @media (prefers-reduced-motion:reduce){.mj-win,.mj-win.mj-win,.mj-bar,.mj-win.is-dancer .mj-pic>*,.mj-lights i,.mj-crowd .mj-fan,.mj-crowd .mj-arm,.mj-team,.mj-dancer,
   .mj-caro,.mj-bubble,.mj-ball,.mj-ball::after,.mj-ticket-vip::before,.mj-ticket-main>b,.mj-wall,.mj-eq i,.mj-truss i,.mj-hopper,.mj-petals i{animation:none}
-  .mj-flame,.mj-vinyl img,.mj-shoes img,.mj-balloons i,.mj-confetti i,.mj-win.is-waving{animation:none}
-  .mj-lean,.mj-peek,.mj-hat,.mj-spot,.mj-shoes,.mj-shades,.mj-micdrop{display:none}.mj-roll{animation:none;top:6vh}
+  .mj-flame,.mj-vinyl img,.mj-shoes img,.mj-balloons i,.mj-confetti i,.mj-win.is-waving,.mj-win.is-zombie{animation:none}
+  .mj-lean,.mj-peek,.mj-hat,.mj-spot,.mj-shoes,.mj-shades,.mj-micdrop,.mj-cameo,.mj-sequins{display:none}.mj-roll{animation:none;top:6vh}
   html.mj-night :is(button,.btn){animation:none}.mj-frame,.mj-win.is-dancer.is-done{transition:opacity .4s}}`;
     document.head.append(style);
   }
@@ -1238,6 +1295,10 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       const b = e.target.closest("button");
       if (!b) return;
       const label = b.dataset.mjButton;
+      // Closed with a button, it sometimes comes back from the dead (often in Thriller).
+      if (label && !plain && Math.random() < (song.id === "thriller" ? ZOMBIE_THRILLER : ZOMBIE_CHANCE)) {
+        setTimeout(() => { if (!concert && !finished && !switchedOff()) popZombie(song); }, ZOMBIE_AFTER);
+      }
       if (label === "Light it up") { // Billie Jean: the floor lights up for half a minute
         closeWin(win);
         lightFloor(FLOOR_SHORT);
@@ -1741,27 +1802,22 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
 
   /* ---------- Ben's birthday and Kaity's last day ---------- */
 
-  // A two-tier pink birthday cake with five candles (on the stage and in Ben's pop-up).
-  function cakeSvg() {
-    const COLOURS = ["#4cc9f0", "#f72585", "#ffd23f", "#7bd389", "#b388ff"];
-    let candles = "";
-    for (let i = 0; i < 5; i++) {
-      const x = 48 + i * 16;
-      candles += `<rect x="${x - 3}" y="36" width="6" height="22" rx="2" fill="${COLOURS[i]}"/>` +
-        `<path class="mj-flame" d="M${x} 21c5 6 6 10 0 14c-6-4-5-8 0-14z" fill="#ffb703" stroke="#ff7b00" stroke-width="1"/>`;
-    }
-    let sprinkles = "";
-    for (let i = 0; i < 14; i++) {
-      sprinkles += `<rect x="${22 + ((i * 37) % 112)}" y="${112 + ((i * 13) % 20)}" width="7" height="3" rx="1.5" ` +
-        `fill="${COLOURS[i % 5]}" transform="rotate(${(i * 47) % 180} ${25 + ((i * 37) % 112)} ${113 + ((i * 13) % 20)})"/>`;
-    }
-    return '<svg viewBox="0 0 160 150" aria-hidden="true">' +
-      '<ellipse cx="80" cy="143" rx="76" ry="6" fill="rgba(0,0,0,.28)"/>' +
-      '<rect x="12" y="98" width="136" height="44" rx="8" fill="#ff8fc8"/>' +
-      '<path d="M12 98h136v8q-11 10-22 0t-23 0t-23 0t-23 0t-23 0t-22 0z" fill="#fff"/>' +
-      '<rect x="34" y="58" width="92" height="44" rx="8" fill="#ffd1e8"/>' +
-      '<path d="M34 58h92v8q-9 9-18 0t-19 0t-18 0t-19 0t-18 0z" fill="#fff"/>' +
-      sprinkles + candles + "</svg>";
+  // Ben's 22 cake, its six candles lit (on the stage and in his pop-up): the unlit cake, and over it the flames
+  // picture once per flame, each copy clipped to its own flame so it can go out on its own.
+  function cakeHtml() {
+    return '<img class="mj-cake-base" alt="" draggable="false" src="mj/cake.webp">' + CAKE_FLAMES.map(([x0, y0, x1, y1]) =>
+      `<img class="mj-flame" alt="" draggable="false" src="mj/cake-flames.webp" data-x="${((x0 + x1) / 2).toFixed(1)}" data-y="${y0}" ` +
+      `style="clip-path:inset(${y0}% ${(100 - x1).toFixed(2)}% ${(100 - y1).toFixed(2)}% ${x0}%)">`).join("");
+  }
+  // A candle goes out, with a puff of smoke.
+  function snuff(flame) {
+    flame.classList.add("is-out");
+    if (reducedMotion()) return;
+    const puff = el("i", "mj-smoke");
+    puff.style.left = flame.dataset.x + "%";
+    puff.style.top = flame.dataset.y + "%";
+    flame.parentNode.append(puff);
+    setTimeout(() => puff.remove(), 1500);
   }
   // Confetti falling inside a box for a few seconds.
   function confettiIn(host, n = 44) {
@@ -1784,11 +1840,11 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     if (!win) return null;
     setTitle(win, "happy_birthday_ben.exe");
     const box = el("span", "mj-pic is-cake");
-    box.innerHTML = '<span class="mj-cake">' + cakeSvg() + "</span>";
+    box.innerHTML = '<span class="mj-cake">' + cakeHtml() + "</span>";
     const d = dancer("dontstop", { bpm: 119 });
     if (d) { box.append(d.el); whenClosed(win, d.stop); }
     win.querySelector(".mj-body").append(box);
-    const text = addText(win, "It's Ben's birthday today! Blow out the candles before he moonwalks past them.");
+    const text = addText(win, "It's Ben's birthday today, and he's 22! Blow out the candles before Michael moonwalks past them.");
     setButtons(win, ["Blow out the candles", "Happy birthday, Ben!"]);
     const sing = () => {
       confettiIn(box);
@@ -1804,10 +1860,10 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
         box.classList.add("is-blowing");
         sfx(SLIDE);
         sfx(BLOW, 0.3);
-        [...box.querySelectorAll(".mj-flame")].reverse().forEach((f, i) => setTimeout(() => f.classList.add("is-out"), 350 + i * 300));
+        [...box.querySelectorAll(".mj-flame")].reverse().forEach((f, i) => setTimeout(() => snuff(f), 350 + i * 260));
         setTimeout(() => {
           if (!win.isConnected) return;
-          text.textContent = "All five, in one moonwalk. Happy birthday, Ben! Make a wish.";
+          text.textContent = "All six, in one moonwalk. Happy 22nd birthday, Ben! Make a wish.";
           setButtons(win, ["Happy birthday, Ben!"]);
           confettiIn(box);
           sfx(PARTY);
@@ -1966,6 +2022,142 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     show(win);
     sfx(BLIPS[1]);
     return win;
+  }
+
+  // He drops in somewhere along the bottom of the screen, dances a few seconds in one of his outfits, and goes.
+  function cameo(song = pick(SONGS.filter((s) => POSES[s.id]))) {
+    if (fx.has("cameo")) return false;
+    const d = dancer(song.id, { bpm: song.bpm });
+    if (!d) return false;
+    injectStyles();
+    const box = el("div", "mj-cameo is-" + song.id);
+    box.setAttribute("aria-hidden", "true");
+    box.style.setProperty("--ms", CAMEO_MS + "ms");
+    const pb = poseBox(song.id);
+    const h = Math.round(Math.min(window.innerHeight * 0.42, 320)) || 320;
+    const w = Math.round((h * pb.w) / pb.h);
+    box.style.height = h + "px";
+    box.style.width = w + "px";
+    box.style.left = Math.round(rand(16, Math.max(16, window.innerWidth - w - 16))) + "px";
+    box.append(d.el);
+    document.body.append(box);
+    timedFx("cameo", CAMEO_MS, () => { d.stop(); box.remove(); });
+    sfx(STINGS[song.id] || pick(BLIPS));
+    heeNow(CAMEO_MS / 1000 - 1.4);
+    return true;
+  }
+
+  // Sequins rain down the screen, silver and a few gold, glinting as they turn.
+  function sequins(ms = SEQUINS_MS) {
+    if (fx.has("sequins")) return false;
+    injectStyles();
+    const layer = el("div", "mj-sequins");
+    layer.setAttribute("aria-hidden", "true");
+    layer.style.setProperty("--ms", ms + "ms");
+    let html = "";
+    for (let i = 0; i < 90; i++) {
+      html += `<i style="left:${rand(0, 100).toFixed(1)}%;--s:${rand(7, 14).toFixed(1)}px;--d:${rand(2.6, 5).toFixed(2)}s;--dl:-${rand(0, 5).toFixed(2)}s;` +
+        `--dx:${Math.round(rand(-50, 50))}px;--c:${pick(["#e8e8f0", "#c0c0cc", "#ffffff", "#d9d9e6", "#f5d76e"])}"></i>`;
+    }
+    layer.innerHTML = html;
+    document.body.append(layer);
+    timedFx("sequins", ms, () => layer.remove());
+    [0, 1.3, 2.8, 4.5].forEach((d) => sfx(BLIPS[3], d));
+    return true;
+  }
+
+  // A pop-up that came back from the dead: green, swaying, and in no hurry to go. "Rest in peace" buries it;
+  // "Dance with it" makes it dance faster first.
+  const ZOMBIE_LINES = ["You closed me. I came back.", "Nothing stays closed tonight.", "I was gone for a second there. Hee hee.",
+    "Undead, and still dancing.", "You can't close what's already dead."];
+  function popZombie(song = SONG.thriller) {
+    const win = songWin(song, "is-zombie", pick(song.titles).replace(/\.\w+$/, "") + "_undead.exe");
+    if (!win) return null;
+    const d = addPic(win, song, { start: 2 });
+    addText(win, pick(ZOMBIE_LINES));
+    setButtons(win, ["Rest in peace", "Dance with it"]);
+    win.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.mjButton === "Dance with it" && d) {
+        d.setSpeed(2.5);
+        setButtons(win, []);
+        sfx(STINGS.thriller);
+        setTimeout(() => { if (win.isConnected) leave(win, "is-buried"); }, 2200);
+        return;
+      }
+      leave(win, b.dataset.mjButton === "Rest in peace" ? "is-buried" : null);
+    });
+    show(win);
+    sfx(GROAN);
+    return win;
+  }
+
+  // A dance-off between two of him in different outfits: pick the winner, and the other moonwalks off the floor.
+  const SHORT = { dontstop: "Disco", billiejean: "Billie Jean", startin: "Startin'", thriller: "Thriller", bad: "Bad", mirror: "Mirror",
+    smooth: "Smooth Criminal", bw: "Black or White", rtt: "Remember the Time" };
+  function popDanceOff(x, y) {
+    const list = SONGS.filter((s) => POSES[s.id]);
+    const a = pick(list);
+    const b = pick(list.filter((s) => s !== a));
+    const win = makeWindow("is-danceoff");
+    if (!win) return null;
+    setTitle(win, "dance_off.exe");
+    const box = el("span", "mj-pic is-danceoff");
+    const lanes = [a, b].map((s, i) => {
+      const lane = el("span", "mj-lane " + (i ? "is-right" : "is-left"));
+      const d = dancer(s.id, { bpm: 124, start: i * 2 });
+      lane.append(d.el);
+      const tag = el("b");
+      tag.textContent = SHORT[s.id];
+      lane.append(tag);
+      whenClosed(win, d.stop);
+      return { s, d, lane };
+    });
+    const vs = el("i", "mj-vs");
+    vs.textContent = "VS";
+    box.append(lanes[0].lane, vs, lanes[1].lane);
+    win.querySelector(".mj-body").append(box);
+    const text = addText(win, "Dance-off! Two of him, one floor. Who wins?");
+    setButtons(win, [SHORT[a.id], SHORT[b.id]]);
+    win.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const label = btn.dataset.mjButton;
+      const won = lanes.find((l) => SHORT[l.s.id] === label);
+      if (won) {
+        const lost = lanes.find((l) => l !== won);
+        won.lane.classList.add("is-winner");
+        won.d.setSpeed(1.6);
+        lost.lane.classList.add("is-out");
+        text.textContent = `${SHORT[won.s.id]} wins! ${SHORT[lost.s.id]} moonwalks off the floor.`;
+        setButtons(win, ["Rematch", "OK"]);
+        sfx(applause);
+        heeNow(1.2);
+        return;
+      }
+      if (label === "Rematch") {
+        const at = [win.offsetLeft, win.offsetTop];
+        closeWin(win);
+        popDanceOff(...at);
+        return;
+      }
+      closeWin(win);
+    });
+    enter(win);
+    show(win, x, y);
+    sfx(STINGS.dontstop);
+    return win;
+  }
+
+  // Until midnight, the team picture on Home and Today is the MJ team picture (as swamp week did with the ogres).
+  function teamCard() {
+    if (document.getElementById("mjTeamCard")) return;
+    const style = document.createElement("style");
+    style.id = "mjTeamCard";
+    style.textContent = `img.home-head-team,img.today-hero-team{content:url("${TEAM_PIC}");border-radius:14px}`;
+    document.head.append(style);
+    setTimeout(() => style.remove(), Math.max(0, DAY_ENDS - Date.now())); // back to the usual picture at midnight
   }
 
   // The encore: soft snow under a winter sky.
@@ -2645,6 +2837,10 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
   const DROP = (s, t) => { s.kick(t, 0.9); s.tone("sine", 150, t, 0.5, 0.35, { glide: 45 }); }; // the aviators land
   const BLOW = (s, t) => s.noise(t, 0.9, 0.3, "bandpass", 900, 0.6); // blowing the candles out
   const CHIME = (s, t) => ["G5", "B5", "D6", "G6"].forEach((n, i) => s.tone("sine", n, t + i * 0.12, 0.9, 0.1, { pluck: true }));
+  const GROAN = (s, t) => { // a zombie's groan
+    s.tone("sawtooth", 130, t, 1.1, 0.25, { glide: 82, cutoff: 700, vibrato: [5, 6], attack: 0.15, release: 0.4 });
+    s.noise(t, 1, 0.12, "lowpass", 500);
+  };
   const PARTY = (s, t) => { // two party horns, and a crash
     [0, 0.3].forEach((d) => s.tone("sawtooth", 520, t + d, 0.35, 0.12, { glide: 760, cutoff: 2200, attack: 0.02, release: 0.1 }));
     s.crash(t + 0.6, 0.2);
@@ -3242,12 +3438,14 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     const bpm = who === "ben" ? 140 : 84;
     const him = dancer(who === "ben" ? "dontstop" : "mirror", { bpm });
     const her = caroDancer(bpm);
-    c.dancers = [him, her].filter(Boolean);
+    // and the birthday boy or Kaity, in Caro's picture of them, taking a bow over and over
+    const guest = flipbook(TEAM_BOW[who], { beat: who === "ben" ? 480 : 640, order: BOW_ORDER, cls: "mj-bower mj-guest" });
+    c.dancers = [him, her, guest].filter(Boolean);
     if (who === "ben") {
       const cake = el("span", "mj-cake");
-      cake.innerHTML = cakeSvg();
+      cake.innerHTML = cakeHtml();
       if (him) c.troupe.append(him.el);
-      c.troupe.append(cake, her.el);
+      c.troupe.append(guest.el, cake, her.el);
       c.stage.querySelectorAll(".mj-petals,.mj-balloons").forEach((p) => p.remove());
       if (!reducedMotion()) {
         const balloons = el("div", "mj-balloons");
@@ -3261,7 +3459,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       }
     } else {
       if (him) c.troupe.append(him.el);
-      c.troupe.append(her.el);
+      c.troupe.append(guest.el, her.el);
       petals(c, ["#ff8ad8", "#ff4fa3", "#fff3c4", "#e9c46a"], 40);
     }
   }
@@ -3273,9 +3471,10 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     dressStage(c, "bow", "Thank you, Cairo");
     c.dancers.forEach((d) => d.stop());
     c.troupe.textContent = "";
-    c.troupe.className = "mj-troupe is-bow";
+    c.troupe.className = "mj-troupe is-bow is-team";
     const beat = Math.round(BOW_MS / BOW_ORDER.length);
-    c.dancers = [MJ_BOW, CARO_BOW].map((pics) => flipbook(pics, { beat, order: BOW_ORDER, loop: false, cls: "mj-bower" }));
+    const PICS = { mj: MJ_BOW, caro: CARO_BOW, ...TEAM_BOW };
+    c.dancers = BOW_ROW.map((id) => flipbook(PICS[id], { beat, order: BOW_ORDER, loop: false, cls: "mj-bower is-" + id }));
     c.dancers.forEach((d) => c.troupe.append(d.el));
     petals(c, ["#e0262c", "#ff8ad8", "#fff3c4", "#f5d76e"]);
   }
@@ -3489,6 +3688,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       if (first[0] === BEN_KEY && fresh(SHOUT_KEY)) setTimeout(() => { if (!busy() && shoutOut()) mark(SHOUT_KEY); }, SHOUT_AFTER);
     } else if (roll >= PARTY_FROM) pick([popBirthday, popKaity])();
     else if (roll >= OUTFIT_FROM) popOutfit();
+    else if (roll >= OUTFIT_FROM - DANCEOFF_CHANCE) popDanceOff();
     else if (roll < MEME_CHANCE) popMeme();
     else if (roll < MEME_CHANCE + TRIO_CHANCE) trio(song);
     else pop({ song });
@@ -3530,6 +3730,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
   const EXTRA_FX = {
     peek: () => peek(), lean: () => lean(), disco: () => discoBall(), hat: () => hatToss(), glove: () => glove(),
     floor: () => lightFloor(FLOOR_SHORT), spot: () => spotlight(), shoes: () => shoes(), shades: () => shades(),
+    cameo: () => cameo(), sequins: () => sequins(),
   };
 
   function startAll() {
@@ -3609,6 +3810,10 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       birthday: () => popBirthday(),
       kaity: () => popKaity(),
       shout: () => shoutOut(),
+      cameo: () => cameo(),
+      sequins: () => sequins(),
+      zombie: () => popZombie(),
+      danceoff: () => popDanceOff(),
       heehee: () => { // the browser plays no sound until the page is clicked: click, and he says it again
         popMeme(MEMES[0]);
         document.addEventListener("pointerdown", () => setTimeout(() => heeNow(), 150), { once: true, capture: true });
@@ -3629,6 +3834,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
   }
 
   if (live()) {
+    teamCard();
     try { if (!switchedOff() && localStorage.getItem(FEDORA_KEY) === FINALE_DAY) fedora(true); } catch { /* no hat */ }
     startAll();
   }

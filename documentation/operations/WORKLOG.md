@@ -1,5 +1,60 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Michael Jackson day round 4: the MJ team picture on Home, the team in the bow, Ben's 22 cake, Ben and Kaity on stage, and four new surprises
+
+### Objective
+
+Caro's fourth round, before the 8:50 PM concert:
+- Show the MJ team picture in place of the usual team picture on the Home card until midnight.
+- Use her pictures of six of the team bowing in the finale's bow.
+- Use her picture of Ben's 22 cake instead of the drawn one.
+- Michael now and then dropping in to dance for a few seconds, with no meme.
+- A zombie window, a dance-off and sequin rain.
+
+### Actions Completed
+
+- **Pictures** (`docs/mj/`, cut with sharp and checked by eye):
+  - `bow-<id>-1..4.webp` for six of the team (`hijab`, `curly`, `kaity`, `cap`, `ben`, `blue`): the same four poses as his and Caro's bow pictures, 340 px tall, about 15 KB each.
+  - `cake.webp` (Ben's 22 cake, its flames and their glow taken out, the wicks kept) and `cake-flames.webp` (only the six flames). The page shows the cake with the flames picture on top six times, each copy clipped to one flame, so each candle can go out on its own.
+- **The team picture on Home and Today** (`docs/mj.js`): all day on the 23rd, a style swaps the picture in the Home card and the Today card for `mj/team.jpg` (as swamp week did with the ogres). A timer takes the style away at midnight on a page left open. It shows even if the memes are switched off, because it's only the picture.
+- **The finale:**
+  - The bow: him and Caro in the middle, with three of the team on each side (in order: hijab, curly, Kaity, him, Caro, Ben, flat cap, blue bow). All eight bow together, sized to fit the screen's width.
+  - The dedications: Ben is on stage, bowing, beside him, the cake and Caro. Kaity is on stage for hers.
+  - The cake on stage is the 22 cake, lit.
+- **Ben's cake pop-up:** the 22 cake. "Blow out the candles" puts the six candles out one by one as he moonwalks past, each with a puff of smoke. The text says he's 22.
+- **New surprises:**
+  - **Drop-in** (an extra, 12%): he appears at the bottom of the screen in one of his outfits, dances for 7 seconds and spins away. No window, no meme.
+  - **Sequin rain** (an extra, 6%): silver and gold sequins fall and turn for 8 seconds, with chimes.
+  - **Zombie window:** a song pop-up closed with one of its buttons sometimes comes back 0.9 s later as a zombie. It's green, sways, groans and says "You closed me. I came back." The chance is 40% for Thriller and 6% for the other songs; closing with the X never triggers it. "Rest in peace" sinks it; "Dance with it" makes it dance faster first.
+  - **Dance-off** (7% of pop-ups): two of him in different outfits, side by side. The agent picks the winner: the winner gets "WINNER" and applause, the other moonwalks off. "Rematch" starts another.
+  - The extras are now: peek 19%, lean 13%, disco 10%, fedora 7%, glove 7%, floor 5%, spotlight 6%, loafers 7%, aviators 6%, drop-in 12%, sequins 6%, nothing 2%.
+- **Previews:** `?mj=cameo`, `sequins`, `zombie`, `danceoff`.
+- **Release:** `APP_BUILD` 13 in `docs/app.js`, `app.js?v=114` (Hot leads had taken 113) and `mj.js?v=7` in `docs/index.html`, and `MIN_APP_BUILD` 13 in `worker/src/lib/appBuild.js` (deployed after the frontend), so open pages reload into this version at their next search or sign-in.
+- **Checks:**
+  - `mj.js` in jsdom: 352 checks, all passing, run twice. Covered:
+    - the team-picture style and its midnight timer;
+    - the bow's eight in order;
+    - Ben and Kaity on stage;
+    - the cake's six flames going out with smoke;
+    - each new surprise and its timing;
+    - the zombie odds, including the X;
+    - the new extras odds and the dance-off's place in the pop-up odds.
+  - The swamp check: 155, all passing.
+  - Worker tests (`node --test` in `worker/`, with Hot leads from main): 598 passing.
+- **Deploy:** Frontend first, then the Worker (filled in after the deploy).
+
+### Database / System Result
+
+- No database, schema or Supabase change. No Worker logic change beyond `MIN_APP_BUILD`.
+- No new `localStorage` keys.
+
+### Safety Status
+
+- Nothing is sent anywhere. The new pop-ups and extras follow the same rules as the others: none while call mode is open, in a hidden tab, while typing or within 5 minutes of a phone number being clicked, and none after the finale. Escape and Caro's switch stop everything. The zombie never comes back during the concert, after it, or when switched off.
+- The team picture swap is CSS only and ends at midnight; the files in `docs/superhome.js` and `docs/today.js` are unchanged.
+- Not checked in a browser: Caro to try the preview links.
+- All of it stops working at the end of 23 December, with the rest of `docs/mj.js`.
+
 ## 2026-12-23: Hot leads: reps can take over good leads of people who left
 
 **Objective.** Put Rick Nelson's good leads back to work, and those of anyone who leaves later.

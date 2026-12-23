@@ -53,7 +53,7 @@ function clearSession() {
 // a page older than its MIN_APP_BUILD with "press F5" on those two (worker/src/lib/appBuild.js), where a reload
 // loses nothing (the searched leads and filters come back, see LAST_RESULTS_KEY). Raise this together with
 // MIN_APP_BUILD, this first, to bring everyone onto a new release at their next search.
-const APP_BUILD = 12;
+const APP_BUILD = 13;
 
 function authHeaders() {
   const token = getSession()?.token;
