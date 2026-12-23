@@ -18,6 +18,7 @@ export const FEATURES = [
   { name: "export_csv", label: "Exported to CSV", match: ["POST /export/csv"] },
   { name: "export_sheet", label: "Exported to Google Sheets", match: ["POST /export/sheets", "POST /export/google-sheet", "POST /export/google-sheet/claimed", "POST /export/disconnected"] },
   { name: "disconnect", label: "Moved a lead to disconnected", match: ["POST /leads/disconnect"] },
+  { name: "hot_take", label: "Took a hot lead", match: ["POST /leads/hot/take"] },
   { name: "return_to_prospect", label: "Returned a lead to Prospect", match: ["POST /leads/return-to-prospect"] },
   { name: "related_check", label: "Checked for related claims", match: ["POST /leads/related-check"] },
   { name: "suggestion", label: "Sent a suggestion", match: ["POST /suggestions/submit"] },

@@ -1,5 +1,21 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Hot leads: reps can take over good leads of people who left (not live yet)
+
+**Objective.** Put Rick Nelson's good leads back to work, and those of anyone who leaves later.
+
+**Actions Completed.**
+- A Hot leads page lists the businesses, best first, with the reason. "Take it" moves one whole business to the rep, with notes and history. At most 10 not contacted yet per rep. Rules: [`HOT_LEADS_PLAN.md`](../plans/HOT_LEADS_PLAN.md).
+- `worker/src/lib/hotLeads.js`, `worker/src/repos/hotLeadsRepo.js`, `docs/hotleads.js`; two routes; a few helpers in `adminRepo.js` are now exported.
+
+**Checks.** Worker tests 598 of 598 (11 new, including two people taking the same business). The page was run in jsdom. The real list was built read-only: 64 businesses, 848 leads, 28 database requests, 3.8 s.
+
+**Database / System Result.** No SQL. Production only read; no lead moved.
+
+**Safety Status.** Safe. Ownership changes only when a rep presses Take it, only for turned-off accounts, and every move is recorded.
+
+**Still to do.** Deploy the Worker, push the frontend, check in a browser.
+
 ## 2026-12-23: Michael Jackson day round 3: Ben's birthday and Kaity's last day, Caro's hee hee recording, a disco tune, his things as pop-ups and extras, and the finale's dimming fixed
 
 ### Objective

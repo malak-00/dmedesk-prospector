@@ -1644,7 +1644,7 @@ function savedViewForRefresh() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(LAST_VIEW_KEY) || "null");
     if (!session || !saved || saved.u !== session.username) return null;
-    if (!["today", "search", "claimed", "insights", "admin"].includes(saved.view)) return null;
+    if (!["today", "hot", "search", "claimed", "insights", "admin"].includes(saved.view)) return null;
     if ((saved.view === "admin" || saved.view === "insights") && !session.isAdmin) return null;
     return saved.view;
   } catch { return null; }
@@ -1705,6 +1705,8 @@ function switchView(view) {
   els.viewAdmin.hidden = view !== "admin";
   const viewToday = document.getElementById("viewToday");
   if (viewToday) viewToday.hidden = view !== "today";
+  const viewHot = document.getElementById("viewHot");
+  if (viewHot) viewHot.hidden = view !== "hot";
   const viewInsights = document.getElementById("viewInsights");
   if (viewInsights) viewInsights.hidden = view !== "insights";
   updateSelectionBar();
@@ -6402,6 +6404,7 @@ function paletteCommands() {
   const cmds = [
     { label: "Go to Today", hint: "View", run: () => switchView("today") },
     { label: "Go to Prospect", hint: "View", run: () => switchView("search") },
+    { label: "Go to Hot leads", hint: "View", run: () => switchView("hot") },
     { label: "Go to Claimed leads", hint: "View", run: () => switchView("claimed") },
   ];
   const insightsTab = document.getElementById("insightsTab");

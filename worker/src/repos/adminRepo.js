@@ -32,7 +32,7 @@ const FETCH_ALL_MAX_PAGES = 200; // safety net (200k+ rows even at a pessimistic
 // byId: also order by the table's id, so paging never skips or repeats a row (not for views, which have no id).
 // endBelow: a page with fewer rows than this is the last one. Keep it well under any row cap the server may have
 // (the project's is 1,000), or a capped page would pass for the end of the list.
-async function fetchAllRows(queryFactory, errorContext, byId = false, endBelow = 1) {
+export async function fetchAllRows(queryFactory, errorContext, byId = false, endBelow = 1) {
   const rows = [];
   let offset = 0;
   for (let page = 0; page < FETCH_ALL_MAX_PAGES; page++) {
@@ -1185,7 +1185,7 @@ export async function sendNudge(supabase, session, { userId, body }, now = new D
 
 /* ---------- stale leads: list, and hand back to Prospect ---------- */
 
-const STALE_COLUMNS = "id, npi, company_name, state, specialty, claimed_by, claimed_at, status, status_updated_at, notes, reminder_at, meeting_at, meeting_duration_min, is_disconnected, group_id";
+export const STALE_COLUMNS = "id, npi, company_name, state, specialty, claimed_by, claimed_at, status, status_updated_at, notes, reminder_at, meeting_at, meeting_duration_min, is_disconnected, group_id";
 
 async function staleRows(supabase, extra) {
   return fetchAllRows(() => {
@@ -1200,7 +1200,7 @@ async function userNames(supabase) {
 }
 
 // Everyone's name, and whose account is turned off (sql/026; nobody's without it).
-async function ownersNow(supabase) {
+export async function ownersNow(supabase) {
   let res = await supabase.from("app_users").select("id, display_name, username, disabled_at");
   if (res.error) res = await supabase.from("app_users").select("id, display_name, username");
   const people = res.data || [];
@@ -1209,7 +1209,7 @@ async function ownersNow(supabase) {
 
 // When each of these leads' numbers was last tapped. Taps need sql/029; without them only the call log counts.
 // Every claimed lead's last tap, in one request (sql/069), or null when that isn't installed.
-async function claimedLastTaps(supabase) {
+export async function claimedLastTaps(supabase) {
   try {
     const { data, error } = await supabase.rpc("claimed_lead_last_taps");
     return error || !data ? null : new Map(Object.entries(data));
@@ -1219,7 +1219,7 @@ async function claimedLastTaps(supabase) {
 }
 
 const TAP_CHUNK = 400;
-async function tapsOn(supabase, npis) {
+export async function tapsOn(supabase, npis) {
   const chunks = [];
   for (let i = 0; i < npis.length; i += TAP_CHUNK) chunks.push(npis.slice(i, i + TAP_CHUNK));
   const read = (chunk) => fetchAllRows(() => supabase.from("call_taps").select("npi, tapped_at", { count: "exact" }).in("npi", chunk), "phone taps", true);
@@ -1250,7 +1250,7 @@ const ID_CHUNK = 100;
 
 // The writes that put `entry(row)` on top of each lead's call log: one for each lead that has a log, and one for up to
 // 100 leads with an empty log and the same entry. extra: other columns to set at the same time.
-function noteWrites(supabase, rows, entry, extra = {}, guard = (q) => q) {
+export function noteWrites(supabase, rows, entry, extra = {}, guard = (q) => q) {
   const writes = [];
   const bare = new Map();
   for (const row of rows) {

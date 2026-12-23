@@ -46,6 +46,7 @@ import * as statePatternRepo from "./repos/statePatternRepo.js";
 import * as followUpRepo from "./repos/followUpRepo.js";
 import * as goalsRepo from "./repos/goalsRepo.js";
 import { changePowerHour, getPowerHour } from "./repos/powerHourRepo.js";
+import * as hotLeadsRepo from "./repos/hotLeadsRepo.js";
 import * as callLogRepo from "./repos/callLogRepo.js";
 import { runWeeklyDigest, sendDigestNow } from "./services/digest.js";
 import { prettyNumber } from "./lib/badNumbers.js";
@@ -455,6 +456,13 @@ app.get("/leads/list", async (c) => {
 app.get("/leads/page", async (c) => {
   const params = parseListParams(c.req.query());
   return c.json(ok(await leadsRepo.listClaimedPage(supabaseFor(c), c.get("session"), params)));
+});
+
+// Hot leads: good leads of people who left, for any rep to take over, one whole business at a time.
+app.get("/leads/hot", async (c) => c.json(ok(await hotLeadsRepo.getHotLeads(supabaseFor(c), c.get("session")))));
+app.post("/leads/hot/take", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(ok(await hotLeadsRepo.takeHotLead(supabaseFor(c), c.get("session"), body)));
 });
 
 // The Today screen's lists and numbers. Query: start, end, week (ISO instants of the rep's own
