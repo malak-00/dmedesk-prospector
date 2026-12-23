@@ -58,6 +58,8 @@ Caro's additions on the afternoon of the day, with the pop-ups already running:
 - No secrets, production data or schema touched. Nothing new is sent anywhere.
 - The memes are Caro's files, published at her request. The jokes quote no lyrics beyond "You know I am bad.", which Caro asked for earlier. The music is unchanged and original.
 
+**Deployed 2026-12-23, about 5 PM.** Site commit 96fccb7 is live (rebased over the door 31 commits pushed meanwhile): index serves `app.js?v=110` and `mj.js?v=4`, `app.js` has `APP_BUILD = 10`, `mj.js` has the song memes, the lean, the disco ball and the 2 to 3 minute gap, and all six memes answer 200 `image/jpeg`. Worker version a12b719a-c180-4dbd-a465-0470379023f5 (`MIN_APP_BUILD` 10): health 200; a build-9 sign-in from the live site 409; a build-10 sign-in 400 (made-up account); a search without sign-in 401.
+
 ## 2026-12-23: Michael Jackson day: the MJ team picture at the end of the concert
 
 ### Objective
