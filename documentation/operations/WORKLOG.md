@@ -1,5 +1,63 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Michael Jackson day: song memes with him dancing beside them, the lean, the disco ball, a better ticket
+
+### Objective
+
+Caro's additions on the afternoon of the day, with the pop-ups already running:
+- Song pop-ups show a meme from the song's album with him dancing beside it.
+- Her memes are for Bad, Billie Jean, Thriller (two) and Remember the Time, plus one extra meme pop-up.
+- His Smooth Criminal cut-out appears at random, leaning.
+- The disco ball for Don't Stop actually shows.
+- The ticket is better, pop-ups come more often and there are more funny bits.
+
+### Actions Completed
+
+- **Pictures:** six memes added to `docs/mj/` as JPEG (15 to 34 KB each), converted from Caro's files: `meme-bad.jpg`, `meme-billiejean.jpg`, `meme-thriller.jpg`, `meme-thriller-eyes.jpg`, `meme-heeheegypt.jpg` and `meme-camera.jpg`.
+- **Song pop-ups** (`docs/mj.js`):
+  - The song's meme on the left, him dancing in that song's outfit beside it, in a wider window.
+  - A song without its own meme borrows one from its album: Wanna Be Startin' Somethin' from Thriller, Man in the Mirror and Smooth Criminal from Bad, Black or White from Remember the Time.
+  - Don't Stop (Off the Wall) has no meme; its pop-ups show him under a little spinning disco ball.
+  - The trio's backing dancers and the concert's pop-ups stay just him.
+  - If a meme fails to load, the pop-up falls back to him alone.
+- **Disco ball:** the "now playing" note for Don't Stop promised disco, but there was only a fallback drawing.
+  - Now a disco break drops a spinning disco ball from the top of the screen, dims the app and spins coloured spots around it for 12 seconds.
+  - It comes with Don't Stop's gag, at random through the day, and during Act 2 of the concert.
+- **Smooth Criminal lean:**
+  - His cut-out (the leaning pose from the Smooth Criminal picture) rises from the bottom of the screen at a random spot, facing left or right.
+  - He leans to about 45 degrees with a "45°" tag, straightens up and sinks away (about 5 seconds; it can't be clicked).
+  - About every minute during Smooth Criminal (7:00 to 7:35 PM), and at random the rest of the day.
+- **More funny bits:**
+  - The front camera meme (`front_camera.exe`): "Retake" makes it worse, "Delete photo" spins it away.
+  - Some song pop-ups (about a third) moonwalk off the left of the screen when closed with one of their buttons. The X always just closes.
+  - One glove mode: for 45 seconds the mouse pointer is his white sequined glove with a trail of sparkles, and Caro says so.
+- **Timing:**
+  - Pop-ups every 2 to 3 minutes (was 3 to 4).
+  - Memes of their own about 1 in 4.
+  - An extra (lean, disco break, glove or nothing) every 70 to 140 seconds, the first 2 to 4 minutes after the page opens.
+  - Extras wait like the pop-ups: not before 3:30 PM, not in call mode, not within 5 minutes of a phone number being clicked, not while typing, and not during the concert.
+  - Escape, call mode and the switch stop them at once.
+- **Ticket:**
+  - Gate F5, section Moonwalk, row Front, and a seat number, ticket number and barcode worked out from the agent's name (the same every time).
+  - A spinning holographic VIP seal, him leaning on the ticket, a shimmering title and a dress code line.
+  - Perforation notches and a stub that tears off when clicked.
+  - The downloaded PNG matches: him leaning is drawn in when his picture has loaded.
+- **Release:** `APP_BUILD` 10 (`app.js?v=110`, `mj.js?v=4`), and `MIN_APP_BUILD` 10 in `worker/src/lib/appBuild.js`.
+- **Checks:**
+  - The jsdom MJ check now has 185 checks, all passed twice. They cover each song's meme and the borrowing, the disco ball, the lean, the glove, the moonwalk, the camera meme, the extras' timing and hold-offs, the ticket's seat, number, barcode, VIP, stub and download, and the concert's disco ball.
+  - Swamp check 155/155; Worker tests 587/587.
+  - Nothing was checked in a browser.
+
+### Database / System Result
+
+- No database change.
+- The Worker is redeployed only for `MIN_APP_BUILD` 10: pages from build 9 or older get "press F5" at their next search or sign-in.
+
+### Safety Status
+
+- No secrets, production data or schema touched. Nothing new is sent anywhere.
+- The memes are Caro's files, published at her request. The jokes quote no lyrics beyond "You know I am bad.", which Caro asked for earlier. The music is unchanged and original.
+
 ## 2026-12-23: Michael Jackson day: the MJ team picture at the end of the concert
 
 ### Objective

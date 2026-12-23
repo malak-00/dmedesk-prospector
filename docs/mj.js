@@ -1,9 +1,14 @@
 /* Michael Jackson day: a harmless prank for 23 December only, by each person's own clock (after swamp week).
    Nothing happens before 3:30 PM Cairo time. From then the shift runs as a setlist: a new song takes over every 35
-   minutes, oldest first, and Caro says which one is "now playing". A pop-up comes every 3 to 4 minutes with him
-   dancing to the song (the four poses from that song's picture, one per beat), or now and then a "hee hee" meme, and
-   each song has one gag of its own, once:
-   - Don't Stop 'Til You Get Enough: a pop-up that dances harder with every click and leaves after ten.
+   minutes, oldest first, and Caro says which one is "now playing". A pop-up comes every 2 to 3 minutes: the song's
+   meme (Caro's pictures; a song without one borrows one from its album) with him dancing beside it in that song's
+   outfit (the four poses from the song's picture, one per beat). Now and then it's three backing dancers instead, or
+   a meme of its own ("hee hee", the front camera), and some pop-ups moonwalk away when they're closed. Every minute
+   or two there may be an extra: his Smooth Criminal cut-out rises from the bottom of the screen and leans 45 degrees
+   (every minute or so during Smooth Criminal), a disco break (a disco ball drops and lights spin round the app), or
+   one glove mode (the mouse wears his sequined glove for 45 seconds). And each song has one gag of its own, once:
+   - Don't Stop 'Til You Get Enough: the disco ball comes down, and a pop-up that dances harder with every click
+     leaves after ten. (Its pop-ups have a little disco ball too.)
    - Billie Jean: for a minute, the floor lights up wherever the mouse goes.
    - Wanna Be Startin' Somethin': a progress bar starts something and never says what.
    - Thriller: night falls on the app for a few seconds (purple sky, full moon, bats) and the buttons shuffle in step.
@@ -19,7 +24,8 @@
    sweep, then four acts (Thriller, Billie Jean, Black or White, Remember the Time), each with him dancing centre
    stage in that song's outfit, and an encore (Heal the World: the whole cast dances, snow and a holiday thank-you),
    each to an original tune played by the browser (no song file, and none of his recordings or melodies). Then a
-   ticket with the agent's name to download, and the team picture. After the finale it stops on that computer.
+   ticket with the agent's name (gate F5, a seat of their own, a barcode, a stub to tear off) to download, and the
+   team picture. After the finale it stops on that computer.
    Nothing appears while call mode is open, while the tab is hidden or before sign-in; pop-ups and gags also wait
    while someone is typing and for 5 minutes after a phone number is clicked (dialing), and an effect still running
    when call mode opens stops at once. Escape closes and stops it all. Nothing is sent anywhere: this device keeps the
@@ -27,8 +33,8 @@
    The switch in Caro's panel ("MJ memes", rendered by buddy.js from window.dmeSwamp) is swamp week's switch, so
    whoever turned the swamp off stays off.
    To try something, add ?mj= to the address (works from 22 December): a song's id for its gag (dontstop,
-   billiejean, startin, thriller, bad, mirror, smooth, bw, rtt), or pop, pop-<id>, trio, meme, hehe, nohehe, heal,
-   ticket, music, finale. (swamp.js stays out of the way of these previews.)
+   billiejean, startin, thriller, bad, mirror, smooth, bw, rtt), or pop, pop-<id>, trio, meme, hehe, nohehe, camera,
+   lean, disco, glove, heal, ticket, music, finale. (swamp.js stays out of the way of these previews.)
    From 24 December it does nothing. When convenient, delete this file, its <script> line in index.html and docs/mj/.
    Loaded after app.js, buddy.js and swamp.js; uses getSession(), showToast() and window.dmeBuddy.say(). */
 (function () {
@@ -135,11 +141,21 @@
        354,996,350,988,350,988,118],
     ],
   };
-  // Two memes that pop up now and then, whatever is playing. The first gets a speech bubble.
+  // Memes that pop up now and then on their own, whatever is playing. The first gets a speech bubble; "No hee hee" is
+  // not an accepted answer; "Retake" on the front camera only makes it worse.
   const MEMES = [
     { id: "hehe", src: "mj/hee-hee.jpg", title: "hee_hee.exe", text: "Unexpected hee hee detected on this computer.", bubble: "Hee hee!", buttons: ["Hee hee", "OK"] },
     { id: "nohehe", src: "mj/no-hee-hee.jpg", title: "no_hee_hee.exe", text: "He's waiting for an answer.", buttons: ["Hee hee!", "No hee hee"] },
+    { id: "camera", src: "mj/meme-camera.jpg", title: "front_camera.exe", text: "Front camera opened by accident.", buttons: ["Retake", "Delete photo"] },
   ];
+  // The songs' memes (Caro's pictures), shown in their pop-ups with him dancing beside them. A song without its own
+  // borrows from the songs on the same album (Off the Wall has none: Don't Stop's pop-ups have a disco ball instead).
+  const SONG_MEMES = {
+    billiejean: ["mj/meme-billiejean.jpg"],
+    thriller: ["mj/meme-thriller.jpg", "mj/meme-thriller-eyes.jpg"],
+    bad: ["mj/meme-bad.jpg"],
+    rtt: ["mj/meme-heeheegypt.jpg"],
+  };
   const CARO_PHARAOH = "mj/caro-pharaoh.webp"; // Caro as the pharaoh, for Remember the Time
   const TEAM_PIC = "mj/team.jpg"; // the team in their Michael Jackson outfits, at the end of the finale, with a link to download it
 
@@ -246,6 +262,13 @@
   const FEDORA_SMALL = '<svg viewBox="0 0 40 24" width="100%" height="100%" aria-hidden="true"><path d="M2 18c6 4 30 4 36 0 2-1 0-3-2-2-8 3-24 3-32 0-2-1-4 1-2 2z" fill="#111"/>' +
     '<path d="M9 17c-1-6 1-12 5-14 2-1 4 1 6 0 2 1 4-1 6 0 4 2 6 8 5 14-7 2-15 2-22 0z" fill="#1d1d1d"/><path d="M9 13c7 2 15 2 22 0v4c-7 2-15 2-22 0z" fill="#f4f1ea"/></svg>';
   const BAT = '<svg viewBox="0 0 44 20" width="100%" height="100%" aria-hidden="true"><path d="M0 6q8-6 14 2q4-6 8-2q4-4 8 2q6-8 14-2q-8 0-10 8q-4-4-6 0q-3-5-6-2q-3-3-6 2q-2-4-6 0q-2-8-10-8z" fill="#1a1022"/></svg>';
+  // One glove mode: the mouse pointer as his white sequined glove, pointing (the tip of the finger is the hot spot).
+  const GLOVE_SVG = "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>" +
+    "<path d='M8 17V4.6a2.4 2.4 0 0 1 4.8 0V13a2.2 2.2 0 0 1 4.4 0v1a2.2 2.2 0 0 1 4.4 0v1.2a2.1 2.1 0 0 1 4.2 0V22c0 3.6-2.6 6-6.2 6h-3.4c-2.2 0-3.8-.9-5-2.6L5.2 20.6a2 2 0 0 1 3-2.6z' fill='#fff' stroke='#4a4a55' stroke-width='1.3' stroke-linejoin='round'/>" +
+    "<path d='M11 27.2h10.6V31H11z' fill='#e9e9f2' stroke='#4a4a55' stroke-width='1.1'/>" +
+    "<g fill='#b9bfcc'><circle cx='10.4' cy='8' r='.8'/><circle cx='15' cy='19' r='.8'/><circle cx='19' cy='22.5' r='.8'/><circle cx='22.5' cy='18.5' r='.8'/><circle cx='12' cy='22' r='.8'/></g></svg>";
+  const GLOVE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(GLOVE_SVG)}") 10 2, auto`;
+  const SPARKLE_COLOURS = ["#fff4c2", "#ffc2ec", "#bfeaff", "#d9ffc7", "#ffffff", "#f5d76e"];
   // Remember the Time: each letter becomes a hieroglyph (the uniliteral signs, roughly by sound).
   const GLYPHS = {
     a: 0x1313F, b: 0x130C0, c: 0x133A1, d: 0x130A7, e: 0x131CB, f: 0x13191, g: 0x133BC, h: 0x13254, i: 0x131CB,
@@ -259,12 +282,24 @@
   const FIRST_TICK = 3 * SEC;
   const SHOW_FROM = 15 * 60 + 30; // nothing before 3:30 PM Cairo time, when the shift starts
   const FIRST = [MIN, 3 * MIN]; // the first pop-up comes a minute or few after the page opens (or after 3:30 PM)
-  const GAP = [3 * MIN, 4 * MIN]; // then one every 3 to 4 minutes
+  const GAP = [2 * MIN, 3 * MIN]; // then one every 2 to 3 minutes
   const RETRY = MIN; // busy (a call, dialing, typing, the tab hidden, switched off) or too early: try again a minute later
   const TYPING_MS = 15 * SEC; // a key pressed this recently counts as typing
   const DIAL_QUIET = 5 * MIN; // a phone number clicked this recently counts as dialing (or on the call)
-  const MEME_CHANCE = 0.15; // sometimes a "hee hee" meme instead
-  const TRIO_CHANCE = 0.25; // sometimes three at once
+  const MEME_CHANCE = 0.25; // sometimes a meme of its own instead
+  const TRIO_CHANCE = 0.2; // sometimes three backing dancers at once
+  const MOONWALK_CHANCE = 0.35; // a song pop-up closed with one of its buttons sometimes moonwalks away
+  const MOONWALK_MS = 2600;
+  // The extras, between the pop-ups: a lean, a disco break or one glove mode (or nothing, this time).
+  const EXTRA_FIRST = [2 * MIN, 4 * MIN];
+  const EXTRA_GAP = [70 * SEC, 140 * SEC];
+  const LEAN_GAP = [40 * SEC, 80 * SEC]; // during Smooth Criminal he leans in about every minute
+  const LEAN_CHANCE = 0.45;
+  const DISCO_CHANCE = 0.25;
+  const GLOVE_CHANCE = 0.15;
+  const LEAN_MS = 5200;
+  const DISCO_MS = 12 * SEC;
+  const GLOVE_MS = 45 * SEC;
   const GAG_AFTER = [90 * SEC, 5 * MIN]; // a song's gag comes this long after it takes over (or the page opens)
   const MAX_OPEN = 8;
   const WIDTH = 300;
@@ -294,13 +329,15 @@
   const reducedMotion = () => !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const switchedOff = () => { try { return localStorage.getItem(OFF_KEY) === "off"; } catch { return false; } };
   const el = (tag, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; return n; };
-  const OWN = ".mj-win, .mj-stage, .mj-crowd, .mj-leave, .mj-floor, .mj-sky, .mj-moon, .mj-bat, .mj-sand, .mj-snow, .buddy";
+  const OWN = ".mj-win, .mj-stage, .mj-crowd, .mj-leave, .mj-floor, .mj-sky, .mj-moon, .mj-bat, .mj-sand, .mj-snow, " +
+    ".mj-disco, .mj-spots, .mj-lean, .mj-sparkles, .buddy";
 
   const open = new Set();
   let lastKey = 0;
   let popTimer = 0;
   let gagTimer = 0;
   let tickTimer = 0;
+  let extraTimer = 0;
   let current = null; // the song playing now
   let announced = null; // the song Caro last announced
   let concert = null; // the finale, while it is on
@@ -375,7 +412,22 @@
 .mj-dancer img{position:absolute;max-width:none;height:auto;visibility:hidden;pointer-events:none;-webkit-user-drag:none}
 .mj-dancer img.is-on{visibility:visible}
 .mj-pic.is-meme{background:#fff}
-.mj-pic.is-meme>img{max-height:250px;object-fit:contain;object-position:50% 50%}
+.mj-pic.is-meme>img{max-height:250px;object-fit:contain;object-position:50% 50%;transition:transform .5s cubic-bezier(.2,1.6,.4,1)}
+.mj-pic.is-meme.is-worse>img{transform:scale(1.55) rotate(-9deg)}
+.mj-win.is-combo{width:min(420px,calc(100vw - 16px))}
+.mj-pic.is-combo{display:flex;align-items:stretch;height:230px;
+  background:radial-gradient(ellipse 18% 8% at 84% 95%,rgba(212,175,55,.55),transparent 80%),radial-gradient(circle at 84% 34%,#34343f,#0b0b0d 70%)}
+.mj-pic.is-combo>img.mj-meme{flex:1 1 0;min-width:0;width:auto;height:100%;max-height:none;object-fit:contain;object-position:50% 50%;
+  background:#000;border-radius:6px 0 0 6px}
+.mj-pic.is-combo .mj-dancer{flex:none;height:100%;margin:0 4px 0 2px}
+.mj-ball{border-radius:50%;background:repeating-linear-gradient(90deg,rgba(40,40,55,.45) 0 1px,transparent 1px 9px),
+  repeating-linear-gradient(0deg,rgba(40,40,55,.45) 0 1px,transparent 1px 9px),
+  radial-gradient(circle at 34% 30%,#fff,#dfe2ea 22%,#9aa0b0 58%,#4b5060);
+  box-shadow:0 0 24px 5px rgba(255,255,255,.4),inset -8px -10px 18px rgba(0,0,0,.35);animation:mjDiscoSpin 1.4s linear infinite}
+.mj-ball::after{content:"";position:absolute;top:16%;left:60%;width:22%;height:22%;
+  background:radial-gradient(circle,#fff 0 18%,rgba(255,255,255,.5) 30%,transparent 62%);animation:mjTwinkle .8s ease-in-out infinite alternate}
+.mj-pic .mj-ball{position:absolute;top:16px;left:16px;width:48px;height:48px;z-index:1}
+.mj-pic .mj-ball::before{content:"";position:absolute;left:50%;bottom:100%;width:1px;height:16px;background:#999}
 .mj-bubble{position:absolute;top:10px;right:10px;padding:8px 13px;border-radius:18px;background:#fff;color:#111;border:3px solid #111;
   box-shadow:3px 3px 0 #111;font:900 20px/1 "Comic Sans MS","Segoe UI",sans-serif;transform-origin:15% 100%;
   animation:mjPopIn .45s .6s cubic-bezier(.2,1.6,.4,1) both,mjWiggle 1.4s 1.1s ease-in-out infinite}
@@ -431,6 +483,29 @@ html.mj-pharaoh .buddy-launch img{filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
 .mj-troupe .mj-caro{flex:none;height:82%;width:auto;margin:0 0 -60px -1%;transform-origin:50% 100%;pointer-events:none;
   animation:mjHop var(--beat,520ms) ease-in-out infinite alternate;filter:drop-shadow(0 0 16px rgba(255,215,120,.5))}
 .mj-win.is-bowing{transform-origin:50% 100%;transition:transform .6s ease-in,opacity .6s ease-in;transform:perspective(500px) rotateX(70deg);opacity:0}
+.mj-win.is-moonwalk{pointer-events:none;animation:mjMoonwalk ${MOONWALK_MS}ms cubic-bezier(.35,0,.65,1) forwards,mjStep .32s ease-in-out infinite alternate}
+.mj-disco{position:fixed;top:0;left:calc(50% - 60px);width:120px;z-index:9002;display:flex;flex-direction:column;align-items:center;
+  pointer-events:none;animation:mjDiscoDrop var(--ms) ease both}
+.mj-disco>i{display:block;width:2px;height:90px;background:linear-gradient(#777,#c9c9d1)}
+.mj-disco .mj-ball{position:relative;display:block;width:120px;height:120px}
+.mj-sky.is-disco{background:linear-gradient(180deg,rgba(40,10,70,.55),rgba(20,10,50,.42))}
+.mj-spots{position:fixed;left:50%;top:150px;width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;z-index:9001;pointer-events:none;
+  mix-blend-mode:screen;background-image:radial-gradient(circle,rgba(255,120,220,.95) 0 6px,transparent 8px),
+  radial-gradient(circle,rgba(120,200,255,.95) 0 5px,transparent 7px),radial-gradient(circle,rgba(255,240,150,.95) 0 7px,transparent 9px),
+  radial-gradient(circle,rgba(160,255,170,.9) 0 4px,transparent 6px);
+  background-size:170px 130px,230px 190px,290px 210px,140px 250px;background-position:0 0,60px 40px,120px 90px,30px 160px;
+  animation:mjSpin 9s linear infinite,mjFade var(--ms) ease both}
+.mj-lean{position:fixed;bottom:0;z-index:9003;height:min(48vh,400px);pointer-events:none;transform-origin:var(--o,76%) 100%;
+  animation:mjLean ${LEAN_MS}ms ease-in-out both}
+.mj-lean.is-flip{--o:24%;--tilt:28deg}
+.mj-lean .mj-dancer{height:100%;margin:0;filter:drop-shadow(0 8px 16px rgba(0,0,0,.45))}
+.mj-lean.is-flip .mj-dancer{scale:-1 1}
+.mj-lean-tag{position:absolute;top:4%;left:40%;padding:4px 9px;border-radius:999px;background:#0b0b0d;color:#f5d76e;border:1px solid #d4af37;
+  font:700 13px/1 "Segoe UI",sans-serif;opacity:0;animation:mjTag ${LEAN_MS}ms ease both}
+html.mj-glove,html.mj-glove *{cursor:${GLOVE_CURSOR} !important}
+.mj-sparkles{position:fixed;inset:0;z-index:10005;pointer-events:none;overflow:hidden}
+.mj-sparkles i{position:absolute;margin:-9px 0 0 -6px;font:normal 15px/1 "Segoe UI Symbol","Segoe UI",sans-serif;color:var(--c);
+  text-shadow:0 0 6px var(--c),0 0 2px #000;animation:mjSparkle .9s ease-out forwards}
 .mj-floor,.mj-sand,.mj-snow{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
 .mj-floor i{position:absolute;width:${TILE - 4}px;height:${TILE - 4}px;margin:2px;border-radius:6px;background:var(--c);
   box-shadow:0 0 18px 4px var(--c);opacity:0;animation:mjTile 1.1s ease-out forwards}
@@ -479,24 +554,51 @@ html.mj-gold{animation:mjGold var(--mj-ms,60s) ease both}
 .mj-crowd g{animation:mjBob .42s ease-in-out infinite alternate}
 .mj-leave{position:fixed;top:84px;right:16px;z-index:10004;font:600 12px/1 "Segoe UI",sans-serif;color:#0b0b0d;background:#f5d76e;
   border:0;border-radius:999px;padding:9px 14px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-.mj-win.is-ticket,.mj-win.is-encore{width:min(400px,calc(100vw - 16px))}
-.mj-win.is-ticket{max-height:calc(100vh - 16px);overflow:auto}
-.mj-ticket{display:flex;border-radius:8px;overflow:hidden;color:#f4f1ea;border:1px solid #d4af37;
-  background:linear-gradient(135deg,#1b1406,#3a2a06 45%,#1b1406)}
-.mj-ticket-main{flex:1;display:flex;flex-direction:column;gap:2px;padding:12px 14px}
+.mj-win.is-encore{width:min(400px,calc(100vw - 16px))}
+.mj-win.is-ticket{width:min(450px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
+.mj-ticket{position:relative;display:flex;border-radius:10px;overflow:hidden;color:#f4f1ea;border:1px solid #d4af37;
+  background:radial-gradient(circle at 82% 30%,rgba(245,215,110,.22),transparent 55%),
+  repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 6px,transparent 6px 12px),linear-gradient(135deg,#1b1406,#3a2a06 45%,#120d03);
+  box-shadow:inset 0 0 0 4px #0b0b0d,inset 0 0 0 5px rgba(212,175,55,.5)}
+.mj-ticket::before,.mj-ticket::after{content:"";position:absolute;right:48px;width:18px;height:18px;border-radius:50%;background:#0b0b0d;
+  border:1px solid #d4af37;z-index:2}
+.mj-ticket::before{top:-10px}
+.mj-ticket::after{bottom:-10px}
+.mj-ticket-main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:13px 92px 12px 15px}
+.mj-ticket-top{display:flex;gap:10px}
 .mj-ticket small{font-size:10px;letter-spacing:.12em;color:#d4af37;text-transform:uppercase}
-.mj-ticket-main>b{font:800 20px/1.1 Georgia,serif;color:#f5d76e;letter-spacing:.04em}
-.mj-ticket strong{margin-top:4px;font:700 17px/1.2 Georgia,serif}
-.mj-ticket em{font-size:11px;color:#ccc}
-.mj-ticket-row{display:flex;gap:14px;margin-top:6px;font-size:10px;color:#d4af37;text-transform:uppercase;letter-spacing:.08em}
-.mj-ticket-row b{display:block;font:600 12px/1.3 "Segoe UI",sans-serif;color:#fff;letter-spacing:0;text-transform:none}
-.mj-ticket-stub{width:44px;display:flex;align-items:center;justify-content:center;border-left:2px dashed #d4af37;writing-mode:vertical-rl;
-  font:800 12px/1 Georgia,serif;letter-spacing:.2em;color:#f5d76e}
+.mj-ticket-main>b{margin-top:2px;font:800 23px/1.05 Georgia,serif;letter-spacing:.04em;color:#f5d76e;
+  background:linear-gradient(90deg,#d4af37,#fff6cf 25%,#f5d76e 50%,#fff6cf 75%,#d4af37);background-size:300% 100%;
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:mjSequin 5s linear infinite}
+.mj-ticket-admit{margin-top:6px;font:italic 12px/1 Georgia,serif;color:#ccc}
+.mj-ticket strong{font:700 18px/1.2 Georgia,serif;color:#fff;overflow-wrap:anywhere}
+.mj-ticket em{font-size:11px;color:#ccc;font-style:normal}
+.mj-ticket-row{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:7px;font-size:9px;color:#d4af37;text-transform:uppercase;letter-spacing:.08em}
+.mj-ticket-row b{display:block;font:700 13px/1.25 "Segoe UI",sans-serif;color:#fff;letter-spacing:0;text-transform:none}
+.mj-ticket-foot{display:flex;align-items:flex-end;gap:10px;margin-top:9px}
+.mj-barcode{display:block;flex:none;width:140px;height:26px;background-color:#fff;border:3px solid #fff;border-radius:2px}
+.mj-ticket-no{font:600 10px/1.2 Consolas,"Courier New",monospace;color:#d4af37;letter-spacing:.06em}
+.mj-ticket-guy{position:absolute;right:0;bottom:0;height:132px;pointer-events:none}
+.mj-ticket-guy .mj-dancer{height:100%;margin:0;filter:drop-shadow(0 0 10px rgba(245,215,110,.45))}
+.mj-ticket-vip{position:absolute;top:10px;right:12px;width:42px;height:42px;border-radius:50%;overflow:hidden;display:flex;align-items:center;
+  justify-content:center;font:900 12px/1 Georgia,serif;color:#1b1406;letter-spacing:.06em;z-index:1;transform:rotate(-12deg);
+  box-shadow:0 0 0 2px #f5d76e,0 2px 8px rgba(0,0,0,.5)}
+.mj-ticket-vip::before{content:"";position:absolute;inset:-30%;z-index:-1;
+  background:conic-gradient(#ff9de2,#9dd8ff,#b8ffc4,#fff59d,#ffb38a,#ff9de2);animation:mjSpin 3s linear infinite}
+.mj-ticket-stub{position:relative;flex:none;width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  border-left:2px dashed #d4af37;cursor:pointer;background:linear-gradient(180deg,#2a1f05,#3a2a06);
+  transition:transform .9s cubic-bezier(.5,-.3,.7,1),opacity .9s}
+.mj-ticket-stub:hover{filter:brightness(1.2)}
+.mj-ticket-stub span{writing-mode:vertical-rl;font:800 12px/1 Georgia,serif;letter-spacing:.2em;color:#f5d76e}
+.mj-ticket-stub b{font:700 11px/1 "Segoe UI",sans-serif;color:#fff}
+.mj-ticket-stub i{position:absolute;top:12px;left:-9px;font-style:normal;font-size:13px;line-height:1;color:#f5d76e;background:#2a1f05}
+.mj-ticket.is-torn .mj-ticket-stub{transform:translate(40px,170px) rotate(28deg);opacity:0;pointer-events:none}
+.mj-ticket-note{margin:0;font-size:11px;color:#d4af37;text-align:center}
 .mj-setlist{margin:0;font-size:11px;color:#bbb;text-align:center}
 .mj-team{margin:0;display:flex;flex-direction:column;gap:6px;animation:mjIn .4s ease-out}
 .mj-team img{display:block;width:100%;height:auto;border-radius:6px;-webkit-user-drag:none}
 .mj-dl{align-self:center;color:#f5d76e;font-weight:700}
-html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stage,.mj-crowd,.mj-leave){display:none}
+html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stage,.mj-crowd,.mj-leave,.mj-disco,.mj-spots,.mj-lean,.mj-sparkles){display:none}
 @keyframes mjIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 @keyframes mjSequin{from{background-position:0 0}to{background-position:300% 0}}
 @keyframes mjDance{from{transform:rotate(calc(-5deg * var(--amp,1))) translateY(0)}to{transform:rotate(calc(5deg * var(--amp,1))) translateY(calc(-8px * var(--amp,1)))}}
@@ -516,7 +618,17 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
 @keyframes mjPopIn{from{transform:scale(0);opacity:0}to{transform:none;opacity:1}}
 @keyframes mjWiggle{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) scale(1.06)}}
 @keyframes mjShake{0%,100%{translate:0}20%,60%{translate:-9px 0}40%,80%{translate:9px 0}}
-@media (prefers-reduced-motion:reduce){.mj-win,.mj-bar,.mj-win.is-dancer .mj-pic>*,.mj-lights i,.mj-crowd g,.mj-team,.mj-dancer,.mj-caro,.mj-bubble{animation:none}
+@keyframes mjMoonwalk{0%{translate:0 0}12%{translate:8px 0}100%{translate:var(--mw,-110vw) 0}}
+@keyframes mjStep{from{transform:none}to{transform:translateY(-5px) rotate(-1.5deg)}}
+@keyframes mjDiscoSpin{to{background-position:9px 0,0 0,0 0}}
+@keyframes mjTwinkle{from{opacity:.2;transform:scale(.6)}to{opacity:1;transform:scale(1.3)}}
+@keyframes mjDiscoDrop{0%,100%{translate:0 -260px}12%,88%{translate:0 0}}
+@keyframes mjSpin{to{rotate:360deg}}
+@keyframes mjLean{0%{transform:translateY(105%)}15%{transform:none}35%,62%{transform:rotate(var(--tilt,-28deg))}78%{transform:none}100%{transform:translateY(105%)}}
+@keyframes mjTag{0%,30%{opacity:0}38%,60%{opacity:1}68%,100%{opacity:0}}
+@keyframes mjSparkle{from{opacity:1;transform:scale(1)}to{opacity:0;transform:translateY(-18px) scale(.4) rotate(90deg)}}
+@media (prefers-reduced-motion:reduce){.mj-win,.mj-bar,.mj-win.is-dancer .mj-pic>*,.mj-lights i,.mj-crowd g,.mj-team,.mj-dancer,.mj-caro,.mj-bubble,
+  .mj-ball,.mj-ball::after,.mj-ticket-vip::before,.mj-ticket-main>b{animation:none}.mj-lean{display:none}
   html.mj-night :is(button,.btn){animation:none}.mj-frame,.mj-win.is-dancer.is-done{transition:opacity .4s}}`;
     document.head.append(style);
   }
@@ -663,13 +775,25 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     return { el: wrap, stop, setSpeed(x) { speed = x; run(); }, pose: () => at };
   }
 
-  // The song's dancer, or its drawing when it has no poses (or the picture fails to load).
-  function addPic(win, song, { start = 0 } = {}) {
+  // The song's dancer, or its drawing when it has no poses (or the picture fails to load). meme: a picture for him to
+  // dance beside. Don't Stop's dancer gets a little disco ball over him.
+  function addPic(win, song, { start = 0, meme = null } = {}) {
     const box = el("span", "mj-pic");
     const art = () => { box.className = "mj-pic is-art"; box.innerHTML = ART[song.art]; };
     const d = dancer(song.id, { bpm: song.bpm, start, onError: art });
     if (d) {
       box.classList.add("is-dance");
+      if (meme) {
+        const img = el("img", "mj-meme");
+        img.alt = "";
+        img.draggable = false;
+        img.addEventListener("error", () => { img.remove(); box.classList.remove("is-combo"); win.classList.remove("is-combo"); }, { once: true });
+        img.src = meme;
+        box.classList.add("is-combo");
+        win.classList.add("is-combo");
+        box.append(img);
+      }
+      if (song.id === "dontstop") box.append(el("i", "mj-ball"));
       box.append(d.el);
       whenClosed(win, d.stop);
     } else {
@@ -677,6 +801,11 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     }
     win.querySelector(".mj-body").append(box);
     return d;
+  }
+  // The memes a song's pop-ups can show: its own, or else those of the songs on the same album.
+  function memesFor(song) {
+    if (SONG_MEMES[song.id]) return SONG_MEMES[song.id];
+    return SONGS.filter((s) => s.album === song.album && SONG_MEMES[s.id]).flatMap((s) => SONG_MEMES[s.id]);
   }
   function addText(win, text) {
     const p = el("p", "mj-text");
@@ -695,17 +824,33 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     win.classList.add(cls);
     setTimeout(() => { if (win.isConnected) closeWin(win); }, 700);
   }
+  // Moonwalks off the left of the screen, then closes.
+  function moonwalk(win) {
+    if (reducedMotion()) { closeWin(win); return; }
+    setButtons(win, []);
+    const text = win.querySelector(".mj-text");
+    if (text) text.textContent = "Leaving the only way he knows.";
+    win.style.setProperty("--mw", -Math.round(win.offsetLeft + win.offsetWidth + 60) + "px");
+    win.classList.add("is-moonwalk");
+    setTimeout(() => { if (win.isConnected) closeWin(win); }, MOONWALK_MS);
+  }
 
-  // A pop-up with him dancing to the song. start: the pose he starts on.
-  function pop({ song = current || slotNow(), x, y, text, start = 0 } = {}) {
+  // A pop-up with him dancing to the song, beside one of its memes. start: the pose he starts on. plain: just him
+  // (the backing dancers, the concert).
+  function pop({ song = current || slotNow(), x, y, text, start = 0, plain = false } = {}) {
     const win = songWin(song);
     if (!win) return null;
-    addPic(win, song, { start });
+    const memes = plain ? [] : memesFor(song);
+    addPic(win, song, { start, meme: memes.length ? pick(memes) : null });
     addText(win, text || pick(song.lines));
     setButtons(win, pick(song.buttons));
     win.addEventListener("click", (e) => {
       const b = e.target.closest("button");
-      if (b) leave(win, REACT[b.dataset.mjButton]);
+      if (!b) return;
+      const label = b.dataset.mjButton;
+      if (REACT[label]) leave(win, REACT[label]);
+      else if (label && Math.random() < MOONWALK_CHANCE) moonwalk(win); // the X always just closes
+      else closeWin(win);
     });
     show(win, x, y);
     return win;
@@ -716,10 +861,10 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     const step = 34;
     const x = rand(0, window.innerWidth - WIDTH - 3 * step);
     const y = rand(0, window.innerHeight - 380 - 3 * step);
-    for (let i = 0; i < 3; i++) setTimeout(() => pop({ song, x: x + i * step, y: y + i * step, start: i }), i * 240);
+    for (let i = 0; i < 3; i++) setTimeout(() => pop({ song, x: x + i * step, y: y + i * step, start: i, plain: true }), i * 240);
   }
 
-  // A "hee hee" meme. "No hee hee" is not an accepted answer.
+  // A meme of its own. "No hee hee" is not an accepted answer, and "Retake" on the front camera only makes it worse.
   function popMeme(meme = pick(MEMES), x, y) {
     const win = makeWindow("is-meme");
     if (!win) return null;
@@ -742,12 +887,22 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     win.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
-      if (b.dataset.mjButton === "No hee hee") {
-        text.textContent = "Wrong answer. Try again.";
-        setButtons(win, ["Hee hee!"]);
+      const shake = () => {
         win.classList.remove("is-shake");
         void win.offsetWidth; // so the shake plays again
         win.classList.add("is-shake");
+      };
+      if (b.dataset.mjButton === "No hee hee") {
+        text.textContent = "Wrong answer. Try again.";
+        setButtons(win, ["Hee hee!"]);
+        shake();
+        return;
+      }
+      if (b.dataset.mjButton === "Retake") {
+        box.classList.add("is-worse");
+        text.textContent = "Retaken. Somehow worse.";
+        setButtons(win, ["Delete photo"]);
+        shake();
         return;
       }
       leave(win, b.dataset.mjButton && b.dataset.mjButton !== "OK" ? "is-spinning" : null);
@@ -1182,9 +1337,79 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     return true;
   }
 
+  // A disco break: a disco ball drops from the top of the screen, the lights dim and coloured spots spin round the
+  // app, then it all goes back up.
+  function discoBall(ms = DISCO_MS) {
+    if (fx.has("disco")) return false;
+    injectStyles();
+    const sky = el("div", "mj-sky is-disco");
+    const ball = el("div", "mj-disco");
+    ball.innerHTML = '<i></i><span class="mj-ball"></span>';
+    const spots = el("div", "mj-spots");
+    const parts = reducedMotion() ? [sky, ball] : [sky, ball, spots];
+    parts.forEach((n) => { n.setAttribute("aria-hidden", "true"); n.style.setProperty("--ms", ms + "ms"); document.body.append(n); });
+    timedFx("disco", ms, () => parts.forEach((n) => n.remove()));
+    return true;
+  }
+
+  // Smooth Criminal: his cut-out rises from the bottom of the screen somewhere, leans 45 degrees, straightens up
+  // and sinks away again. Facing left or right, at random.
+  function lean() {
+    if (fx.has("lean") || !POSES.smooth) return false;
+    injectStyles();
+    const box = poseBox("smooth");
+    const guy = el("div", "mj-lean" + (Math.random() < 0.5 ? " is-flip" : ""));
+    guy.setAttribute("aria-hidden", "true");
+    guy.style.setProperty("aspect-ratio", `${box.w} / ${box.h}`);
+    const d = dancer("smooth", { start: 1, still: true }); // the pose that's already leaning
+    guy.append(d.el);
+    const tag = el("span", "mj-lean-tag");
+    tag.textContent = "45\u00B0";
+    guy.append(tag);
+    document.body.append(guy);
+    const w = guy.offsetWidth || 220;
+    guy.style.left = Math.round(rand(16, Math.max(16, window.innerWidth - w - 16))) + "px";
+    timedFx("lean", LEAN_MS, () => guy.remove());
+    return true;
+  }
+
+  // One glove mode: the mouse pointer is his sequined glove for a while, leaving a trail of sparkles.
+  function glove(ms = GLOVE_MS) {
+    if (fx.has("glove")) return false;
+    injectStyles();
+    root.classList.add("mj-glove");
+    const layer = el("div", "mj-sparkles");
+    layer.setAttribute("aria-hidden", "true");
+    document.body.append(layer);
+    let lastX = -100;
+    let lastY = -100;
+    const move = (e) => {
+      if (Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY) < 26) return;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      const s = el("i");
+      s.textContent = "\u2726";
+      s.style.left = e.clientX + "px";
+      s.style.top = e.clientY + "px";
+      s.style.setProperty("--c", pick(SPARKLE_COLOURS));
+      layer.append(s);
+      setTimeout(() => s.remove(), 900);
+      while (layer.childElementCount > 40) layer.firstChild.remove();
+    };
+    document.addEventListener("pointermove", move, { passive: true });
+    const buddy = window.dmeBuddy;
+    if (buddy && typeof buddy.say === "function") {
+      try {
+        buddy.say({ key: "mj-glove", kind: "event", pose: "wink", title: "One glove mode", text: "Your mouse is wearing his sequined glove for a bit. Sparkle responsibly." });
+      } catch { /* the glove says it all */ }
+    }
+    timedFx("glove", ms, () => { document.removeEventListener("pointermove", move); layer.remove(); root.classList.remove("mj-glove"); });
+    return true;
+  }
+
   // Each song's own gag, once per computer.
   const GAGS = {
-    dontstop: () => popDancer(),
+    dontstop: () => { discoBall(); popDancer(); },
     billiejean: () => { lightFloor(); pop({ song: SONG.billiejean, text: "The floor lights up wherever your mouse goes, for a minute. Try it." }); },
     startin: () => popStartin(),
     thriller: () => { thrillerNight(); pop({ song: SONG.thriller }); },
@@ -1277,7 +1502,47 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       g.fillRect(w / 2 + 120, 645, 260, 2);
     }, "certified-bad.png");
   }
-  function saveTicket(name) {
+  // A ticket's seat, number and barcode: the same every time for the same name.
+  function ticketFor(name) {
+    let h = 2166136261;
+    for (const ch of String(name)) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
+    const seat = 1 + (h % 99);
+    const number = "No. 2312-" + String(h % 10000).padStart(4, "0");
+    const bars = []; // black, white, black, ... widths in px
+    let s = h || 1;
+    for (let i = 0; i < 64; i++) {
+      s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+      bars.push(1 + ((s >>> 16) % (i % 2 ? 2 : 3)));
+    }
+    return { seat, number, bars };
+  }
+  function barcodeCss(bars) {
+    const stops = [];
+    let x = 0;
+    bars.forEach((b, i) => { stops.push(`${i % 2 ? "#fff" : "#000"} ${x}px ${x + b}px`); x += b; });
+    return `linear-gradient(90deg,${stops.join(",")},#fff ${x}px)`;
+  }
+  // One pose from a song's picture (an <img> of it that has loaded), clipped to its outline, height px tall at x, y.
+  function drawPose(g, sheet, id, i, x, y, height) {
+    const poly = POSES[id][i];
+    const f = poseBox(id).frames[i];
+    const s = height / (f.y1 - f.y0);
+    const dx = x - f.x0 * s;
+    const dy = y - f.y0 * s;
+    g.save();
+    g.beginPath();
+    for (let k = 0; k < poly.length; k += 2) {
+      if (k) g.lineTo(poly[k] * s + dx, poly[k + 1] * s + dy);
+      else g.moveTo(poly[k] * s + dx, poly[k + 1] * s + dy);
+    }
+    g.closePath();
+    g.clip();
+    g.drawImage(sheet, dx, dy, SHEET.w * s, SHEET.h * s);
+    g.restore();
+  }
+  // sheet: the Smooth Criminal picture from the ticket on screen, to draw him leaning on it (left out if it hasn't loaded).
+  function saveTicket(name, sheet) {
+    const t = ticketFor(name);
     return savePicture(1200, 480, (g, w, h) => {
       sequinBack(g, w, h);
       g.setLineDash([10, 8]);
@@ -1286,29 +1551,52 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       g.lineTo(w - 200, h - 44);
       g.stroke();
       g.setLineDash([]);
-      const mid = (w - 200) / 2;
+      const left = 84;
+      g.textAlign = "left";
+      g.fillStyle = "#d4af37";
+      g.font = "600 20px Georgia, serif";
+      g.fillText("DME DESK PRESENTS  \u00B7  LIVE IN CAIRO", left, 100);
+      g.fillStyle = "#f5d76e";
+      g.font = "bold 58px Georgia, serif";
+      g.fillText("THE LAST SHIFT TOUR", left, 165);
+      g.fillStyle = "#cccccc";
+      g.font = "italic 24px Georgia, serif";
+      g.fillText("Admit one", left, 208);
+      g.fillStyle = "#ffffff";
+      fitText(g, name, 680, 50, "bold");
+      g.fillText(name, left, 262);
+      g.fillStyle = "#cccccc";
+      g.font = "22px Georgia, serif";
+      g.fillText("Wed 23 December 2026  \u00B7  Doors 8:50 PM  \u00B7  One night only", left, 302);
       g.fillStyle = "#d4af37";
       g.font = "600 22px Georgia, serif";
-      g.fillText("DME DESK PRESENTS", mid, 110);
-      g.fillStyle = "#f5d76e";
-      g.font = "bold 70px Georgia, serif";
-      g.fillText("THE LAST SHIFT TOUR", mid, 190);
-      g.fillStyle = "#f4f1ea";
-      g.font = "italic 26px Georgia, serif";
-      g.fillText("Admit one", mid, 240);
-      fitText(g, name, w - 360, 52, "bold");
-      g.fillText(name, mid, 300);
-      g.font = "22px Georgia, serif";
-      g.fillStyle = "#cccccc";
-      g.fillText("23 December 2026  \u00B7  8:50 PM  \u00B7  One night only", mid, 345);
+      g.fillText(`Gate: F5     Section: Moonwalk     Row: Front     Seat: ${t.seat}`, left, 344);
+      g.fillStyle = "#ffffff";
+      g.fillRect(left - 6, 366, t.bars.reduce((a, b) => a + b * 2, 0) + 12, 56);
+      let x = left;
+      g.fillStyle = "#000000";
+      t.bars.forEach((b, i) => { if (!(i % 2)) g.fillRect(x, 372, b * 2, 44); x += b * 2; });
       g.fillStyle = "#d4af37";
-      g.fillText("Section: Sales floor     Row: Desk     Seat: Yours", mid, 395);
+      g.font = "18px Consolas, monospace";
+      g.fillText(t.number, x + 24, 414);
+      if (sheet && sheet.naturalWidth > 0) drawPose(g, sheet, "smooth", 1, 800, 92, 330);
+      g.textAlign = "center";
+      g.fillStyle = "#f5d76e";
+      g.beginPath();
+      g.arc(740, 392, 34, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#1b1406";
+      g.font = "900 22px Georgia, serif";
+      g.fillText("VIP", 740, 400);
       g.save();
       g.translate(w - 100, h / 2);
       g.rotate(-Math.PI / 2);
       g.fillStyle = "#f5d76e";
       g.font = "bold 34px Georgia, serif";
-      g.fillText("ADMIT ONE", 0, 12);
+      g.fillText("ADMIT ONE", 0, -4);
+      g.fillStyle = "#ffffff";
+      g.font = "bold 24px Georgia, serif";
+      g.fillText(`SEAT ${t.seat}`, 0, 34);
       g.restore();
     }, "last-shift-tour-ticket.png");
   }
@@ -1677,7 +1965,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     if (!preview) {
       finished = true;
       try { localStorage.setItem(FINALE_KEY, "done"); } catch { /* shown again after a reload, at worst */ }
-      [popTimer, gagTimer, tickTimer].forEach(clearTimeout);
+      [popTimer, gagTimer, tickTimer, extraTimer].forEach(clearTimeout);
     }
     injectStyles();
     endShow(true);
@@ -1737,13 +2025,13 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       c.troupe.append(caro);
     }
     if (act.id === "thriller") thrillerNight(len);
-    else if (act.id === "billiejean") { floorShow(len, 60000 / act.bpm); lightFloor(len); }
+    else if (act.id === "billiejean") { floorShow(len, 60000 / act.bpm); lightFloor(len); discoBall(len); }
     else if (act.id === "bw") { blackAndWhite(Math.min(len, 6000)); keep(popMorph({ big: true, x: edge, y: 120 })); }
     else if (act.id === "rtt") { goldenAge(len); pharaoh(len); }
     else if (act.id === "heal") { snow(len + ENDING_S * 1000); keep(popEncore()); caroBye(); }
     if (act.id !== "bw" && act.id !== "heal") {
-      keep(pop({ song, ...side(0) }));
-      at(len / 2, () => keep(pop({ song, ...side(1) })));
+      keep(pop({ song, plain: true, ...side(0) }));
+      at(len / 2, () => keep(pop({ song, plain: true, ...side(1) })));
     }
   }
 
@@ -1773,18 +2061,42 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     if (stopMusic && tune) tune.stop();
   }
 
-  // The ticket, made out to whoever is signed in, with a button to download it; then the team picture joins it.
+  // The ticket, made out to whoever is signed in (their own seat, number and barcode, him leaning on it, a VIP seal and
+  // a stub to tear off), with a button to download it; then the team picture joins it.
   function popTicket() {
     const name = agentName();
+    const t = ticketFor(name);
     const win = makeWindow("is-ticket");
     if (!win) return null;
     setTitle(win, "THE LAST SHIFT TOUR");
     const body = win.querySelector(".mj-body");
-    body.innerHTML = '<div class="mj-ticket"><div class="mj-ticket-main"><small>DME Desk presents</small><b>THE LAST SHIFT TOUR</b>' +
-      "<span>Admit one</span><strong></strong><em>23 December 2026 \u00B7 8:50 PM \u00B7 One night only</em>" +
-      '<div class="mj-ticket-row"><span>Section<b>Sales floor</b></span><span>Row<b>Desk</b></span><span>Seat<b>Yours</b></span></div></div>' +
-      '<div class="mj-ticket-stub">ADMIT ONE</div></div><p class="mj-setlist"></p>';
+    body.innerHTML = '<div class="mj-ticket"><div class="mj-ticket-main">' +
+      '<div class="mj-ticket-top"><small>DME Desk presents</small><small>Live in Cairo</small></div>' +
+      '<b>THE LAST SHIFT TOUR</b><span class="mj-ticket-admit">Admit one</span><strong></strong>' +
+      "<em>Wed 23 December 2026 \u00B7 Doors 8:50 PM \u00B7 One night only</em>" +
+      '<div class="mj-ticket-row"><span>Gate<b>F5</b></span><span>Section<b>Moonwalk</b></span><span>Row<b>Front</b></span>' +
+      '<span>Seat<b class="mj-seat"></b></span></div>' +
+      '<div class="mj-ticket-foot"><i class="mj-barcode"></i><span class="mj-ticket-no"></span></div>' +
+      '<span class="mj-ticket-vip">VIP</span><span class="mj-ticket-guy"></span></div>' +
+      '<div class="mj-ticket-stub" role="button" tabindex="0" title="Tear off the stub"><i aria-hidden="true">\u2702</i>' +
+      '<span>ADMIT ONE</span><b class="mj-seat"></b></div></div>' +
+      '<p class="mj-ticket-note">Dress code: one glove, white socks, black loafers.</p><p class="mj-setlist"></p>';
     body.querySelector(".mj-ticket strong").textContent = name;
+    body.querySelectorAll(".mj-seat").forEach((n) => { n.textContent = String(t.seat); });
+    body.querySelector(".mj-ticket-no").textContent = t.number;
+    body.querySelector(".mj-barcode").style.backgroundImage = barcodeCss(t.bars);
+    const guy = dancer("smooth", { start: 1, still: true }); // him, leaning, on the ticket
+    if (guy) body.querySelector(".mj-ticket-guy").append(guy.el);
+    const ticket = body.querySelector(".mj-ticket");
+    const stub = body.querySelector(".mj-ticket-stub");
+    const tear = () => {
+      if (ticket.classList.contains("is-torn")) return;
+      ticket.classList.add("is-torn");
+      stub.removeAttribute("tabindex");
+      body.querySelector(".mj-ticket-note").textContent = "Stub torn off. The rest is yours to keep.";
+    };
+    stub.addEventListener("click", tear);
+    stub.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tear(); } });
     body.querySelector(".mj-setlist").textContent = "Setlist: " + ACTS.map((a) => SONG[a.id].title).join(" \u00B7 ");
     const buttons = () => {
       const music = canPlay() ? [tune && !tune.blocked() ? "Stop the music" : "Play the music again"] : [];
@@ -1795,7 +2107,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       const b = e.target.closest("button");
       if (!b) return;
       const label = b.dataset.mjButton;
-      if (label === "Download ticket") saveTicket(name);
+      if (label === "Download ticket") saveTicket(name, body.querySelector(".mj-ticket-guy img"));
       else if (label === "Stop the music") { if (tune) tune.stop(); buttons(); }
       else if (label === "Play the music again") { if (tune) tune.play(); else playConcert(true); buttons(); }
       else closeWin(win); // the X or "Goodnight"
@@ -1889,6 +2201,30 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     schedulePop(GAP);
   }
 
+  // The extras between the pop-ups: during Smooth Criminal he leans in about every minute; otherwise every minute or
+  // two a lean, a disco break, one glove mode, or nothing this time.
+  function scheduleExtra(range) {
+    clearTimeout(extraTimer);
+    extraTimer = setTimeout(extraTick, rand(range[0], range[1]));
+  }
+  function extraTick() {
+    if (!live() || finished) return;
+    if (!started() || busy() || finaleDue() || concert) {
+      extraTimer = setTimeout(extraTick, RETRY);
+      return;
+    }
+    if ((current || slotNow()) === SONG.smooth) {
+      lean();
+      scheduleExtra(LEAN_GAP);
+      return;
+    }
+    const roll = Math.random();
+    if (roll < LEAN_CHANCE) lean();
+    else if (roll < LEAN_CHANCE + DISCO_CHANCE) discoBall();
+    else if (roll < LEAN_CHANCE + DISCO_CHANCE + GLOVE_CHANCE) glove();
+    scheduleExtra(EXTRA_GAP);
+  }
+
   function startAll() {
     if (finished || !live()) return;
     current = slotNow();
@@ -1896,10 +2232,11 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     clearTimeout(tickTimer);
     tickTimer = setTimeout(tick, FIRST_TICK);
     schedulePop(FIRST);
+    scheduleExtra(EXTRA_FIRST);
   }
 
   function clearAll() {
-    [popTimer, gagTimer, tickTimer].forEach(clearTimeout);
+    [popTimer, gagTimer, tickTimer, extraTimer].forEach(clearTimeout);
     [...open].forEach(closeWin);
     endShow(true);
     stopFx();
@@ -1947,6 +2284,10 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
       meme: () => popMeme(),
       hehe: () => popMeme(MEMES[0]),
       nohehe: () => popMeme(MEMES[1]),
+      camera: () => popMeme(MEMES[2]),
+      lean: () => lean(),
+      disco: () => discoBall(),
+      glove: () => glove(),
       heal: () => popEncore(),
       ticket: () => popTicket(),
       music: () => playConcert(),
