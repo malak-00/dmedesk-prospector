@@ -32,7 +32,11 @@ Caro's third round, before the 8:50 PM concert:
 - **Checks:**
   - `mj.js` in jsdom: 323 checks, all passing, run twice. Covered: the finale's CSS (no sky, no pill), "Act 1" on the wall, the dedications (wall, cake, dancers, balloons, hearts, the tune's notes), the new timings (bow, credits, curtains, ticket, the music to 146 s), the credits, the first pop-ups and the shout-out, each new pop-up and extra, the record and the mic drop, the recording (fetched once, decoded, played at 0.55, the synth meanwhile), and the disco tune and its stop.
   - The swamp check: all passing.
-  - Worker tests: see the deploy note below.
+  - Worker tests (`node --test` in `worker/`): 587 passing.
+- **Deploy:**
+  - Frontend pushed as 12627af. The live site served `app.js?v=112` and `mj.js?v=6` within about a minute, and every new file in `docs/mj/` answered 200.
+  - Then Worker version 3eea4cee-07bf-4ce1-b842-6b49df500ccf, with `MIN_APP_BUILD` 12.
+  - Checked with curl from the live site's Origin: health 200; a build-11 sign-in gets 409 "Press F5"; a build-12 sign-in with a made-up account gets 401 "Wrong username or password"; a search without sign-in gets 401.
 
 ### Database / System Result
 
