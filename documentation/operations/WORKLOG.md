@@ -39,7 +39,10 @@ Caro's fifth round, before the 8:50 PM concert:
   - `mj.js` in jsdom: 367 checks, all passing, run twice. Covered: the team dancers in each act (and none in Act 4), the solo dedications, Kaity's card (her pictures, the hearts, signing, walking off, closing), no birthday or card before the concert, after the ticket and after a reload (once each, the shout-out, waiting on a call, computers that had them this afternoon), and `?mj=status` (switched off and switched back on, another day, all clear).
   - The swamp check: all passing.
   - Worker tests (`node --test` in `worker/`): 598 passing.
-- **Deploy:** Frontend first, then the Worker (filled in after the deploy).
+- **Deploy:**
+  - Frontend pushed as f0aba8d. The live site served `app.js?v=115` (APP_BUILD 14) and `mj.js?v=8` within about a minute, and the new pictures answered 200.
+  - Then Worker version 10610aeb-e958-49f3-af43-1581eabbf298, with `MIN_APP_BUILD` 14, deployed from main (Hot leads included).
+  - Checked with curl from the live site's Origin: health 200; a build-13 sign-in gets 409 "Press F5"; a build-14 sign-in with a made-up account gets 401 "Wrong username or password"; a search without sign-in gets 401.
 
 ### Database / System Result
 
