@@ -28,6 +28,8 @@ Caro asked to use her picture of the team in Michael Jackson outfits ("mj team.j
 - No secrets, no production data and no schema touched.
 - The picture is Caro's own, published at her request.
 
+**Deployed 2026-12-23, about 4:10 PM.** Site commit 268078e is live: index serves `app.js?v=109` and `mj.js?v=3`, `app.js` has `APP_BUILD = 9`, `mj.js` points at `mj/team.jpg`, and `mj/team.jpg` answers 200 `image/jpeg`. Worker version 4bfe7fb5-ead5-4484-962f-d9ced186f605 (`MIN_APP_BUILD` 9): health 200; a build-8 sign-in from the live site 409; a build-9 sign-in 400 (made-up account); a search without sign-in 401.
+
 ## 2026-12-23: Michael Jackson day: him dancing, hee hee memes, the pharaoh Caro, pop-ups every 3 to 4 minutes
 
 ### Objective
