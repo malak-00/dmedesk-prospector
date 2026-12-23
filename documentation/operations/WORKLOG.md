@@ -1,5 +1,96 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Michael Jackson day: backrooms peekaboo, hee hee sounds, varied pop-ups, Billie Jean floor fix, pharaoh Caro dancing, GGO, and a new concert with a bow and credits
+
+### Objective
+
+Caro's second round of additions on the day, before the 8:50 PM concert:
+- The backrooms MJ picture as a meme, with him cut out for peekaboo.
+- Fix the Billie Jean floor, which didn't show.
+- Use her glove picture as the cursor and her fedora picture.
+- Write GGO instead of DME Desk.
+- A "hee hee" sound whenever his memes appear.
+- The pharaoh Caro dancing beside him.
+- A better concert: a stage and arena instead of the app behind it, a better crowd, everything centred, a bow (him and Caro) and credits at the end.
+- Song pop-ups with sound effects, different each time.
+- Later in the afternoon:
+  - a "You want to start something, don't you?" meme for Wanna Be Startin' Somethin';
+  - him inside a mirror for Man in the Mirror;
+  - the team picture shown from now on, not only at the end.
+
+### Actions Completed
+
+- **Pictures** (`docs/mj/`, cut and converted with sharp from Caro's files; every cut-out checked by eye):
+  - `meme-backrooms.jpg` and `backrooms-guy.webp`, him cut out of the backrooms picture.
+  - `glove-cursor.png`: 40×39 px, hotspot at the fingertip.
+  - `fedora.webp`.
+  - `caro-dance-1..6.webp`: the pharaoh Caro's six poses from her sheet.
+  - `mj-bow-1..4.webp` and `caro-bow-1..4.webp`: their bow sheets.
+  - `meme-startin.jpg`: the pointing picture with the meme caption.
+  - `meme-mirror.jpg`: his face inside an oval gold mirror.
+- **Billie Jean floor:**
+  - Cause: the tiles were pale pastels and white, so they couldn't be seen on the app's white background. The gag also comes once per computer during its 35-minute slot, which had passed.
+  - Now the tiles are bright pink, yellow, blue, green, orange or purple with a strong glow, over a faint grid, and a toast says what's happening.
+  - "Light it up" on a Billie Jean pop-up starts the floor for 30 seconds, and the floor is also one of the extras.
+- **Peekaboo and other extras:**
+  - The backrooms guy peeks in from the left, right or bottom edge, or upside down from the top, says "Hee hee!" or "Peekaboo!", and goes (about 4 seconds).
+  - "Noclip out" on the backrooms meme makes him peek in afterwards.
+  - The fedora flies across the screen, spinning.
+  - The extras every 70 to 140 seconds are now: peek 32%, lean 22%, disco 14%, fedora 12%, glove 10%, floor 6%, nothing 4%. During Smooth Criminal he still leans in about every minute.
+- **Glove and fedora:** one glove mode uses her glove picture as the cursor (the drawing if it can't load). The Quarantine fedora by the agent's name is her picture.
+- **Song pop-ups, different each time:**
+  - Each song has its own colours.
+  - Seven ways to arrive: pop, drop, slide, spin, glitch, stomp or swing.
+  - About half get a sticker (the song's own, such as "LIGHTS UP", or a general one such as "NOT A VIRUS").
+  - About half show him on the other side of the meme.
+  - Remember the Time pop-ups show the meme, him, and the pharaoh Caro dancing beside him. The pharaoh gag's pop-up shows her dancing too.
+  - Startin' Somethin' and Man in the Mirror now have their own memes. Smooth Criminal borrows Bad's or the mirror.
+- **Sounds** (all made by the browser's synthesiser, no sound files or recordings):
+  - Each song has its own short sound, played 65% of the time; otherwise a general one (pop, ta-da, boing, sparkles, whoosh).
+  - A falsetto "hee hee" whenever one of his memes shows, and with peekaboo.
+  - Smaller sounds: camera shutter, VHS hum, buzzer, whoosh for the fedora, a slide for the moonwalk.
+  - Volume 0.16.
+  - No sound while call mode is open, within 10 minutes of a phone number being clicked, in a hidden tab, when switched off, or during the concert (which has its own music).
+  - Until the page has been clicked the browser holds sound back; those sounds are skipped.
+- **Team picture:** on each computer the next pop-up is the team picture (`ggo_team.jpg`, with "Download the picture"), remembered in `localStorage` (`dmeMjTeam`). After that it's in the memes rotation.
+- **GGO:** "DME Desk" is replaced by GGO everywhere in the MJ day:
+  - the marquee ("One night only, live at GGO");
+  - the ticket and the saved ticket ("GGO presents");
+  - the thank-you ("Caro and the GGO team");
+  - the team picture download (`ggo-mj-team.jpg`).
+- **Concert:**
+  - The arena covers the app, with an opaque night-sky background (the app no longer shows behind it), lit seating, and an LED wall centred above the stage.
+  - The LED wall shows the act's name in its colours, plus an equaliser. In Black or White, his faces morph on the wall. In the encore it shows the thank-you.
+  - Two side screens cycle the act's memes; the team picture is among them in the encore.
+  - Also a lighting truss with lamps, a wooden stage with footlights, and the curtains.
+  - The crowd is three rows (92 people) with buns and curls, waving arms, phone torches and glow sticks.
+  - No pop-up windows in front of the stage any more.
+  - Billie Jean's floor lights up on the stage itself, on the beat and under the mouse.
+  - The pharaoh Caro dances beside him in Act 4. In the encore she and the backrooms guy join the cast of nine.
+  - After the encore comes the bow (7 seconds): him and Caro bow side by side in a spotlight to applause, "Thank you, Cairo!", with petals falling.
+  - Then the credits roll (22 seconds) over soft music, the agent's own name in the front row. The curtains close and the ticket and team picture come as before.
+  - The music now runs about 126 seconds: the acts, about 220 synthesised claps and whistles, then the credits groove.
+- **Previews** (`?mj=`): `backrooms`, `team`, `peek`, `hat`, `floor`, `heehee`, `bow`, `credits`.
+- **Build:**
+  - `APP_BUILD` 11 (`docs/app.js`), `app.js?v=111` and `mj.js?v=5` (`docs/index.html`).
+  - `MIN_APP_BUILD` 11 (`worker/src/lib/appBuild.js`), so open pages reload into this before the concert.
+
+### Database / System Result
+
+- No database, schema or data changes.
+- Front end: `docs/mj.js`, `docs/app.js`, `docs/index.html` and 20 new files in `docs/mj/`.
+- Worker: `MIN_APP_BUILD` 11 only, deployed after the front end is live.
+
+### Safety Status
+
+- Local checks only, before deploying:
+  - The MJ jsdom check (263 checks, run twice): every new feature, sounds through a fake audio context, the concert's new timeline, and the quiet rules for calls and phone clicks.
+  - The swamp check: 155 checks.
+  - The Worker tests: 587.
+- Nothing was tested in a browser.
+- The pop-ups, extras and sounds wait while someone is dialing, on a call or typing, and stop at once on Escape, call mode or Caro's switch.
+- From 24 December `docs/mj.js` does nothing. The scheduled clean-up removes it, its script line and `docs/mj/`.
+
 ## 2026-12-23: Michael Jackson day: song memes with him dancing beside them, the lean, the disco ball, a better ticket
 
 ### Objective
