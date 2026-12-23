@@ -30,7 +30,7 @@ A **Hot leads** page: businesses, best first, each with why it is hot. **Take it
 
 ## First count (2026-12-23, read-only)
 
-64 businesses with 848 leads, all Rick's; 51 never called. The first estimate of 77 did not leave out businesses another rep also holds, and counted likely bidding products.
+64 businesses with 848 leads, all Rick's; 51 never called. The first estimate of 77 did not leave out businesses where another location was disconnected or had said no, and counted likely bidding products.
 
 ## Code
 

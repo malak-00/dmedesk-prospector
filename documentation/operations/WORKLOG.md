@@ -1,5 +1,19 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Rick Nelson's leads that aren't hot are back in Prospect
+
+**Objective.** Let any rep find and claim the leads Rick Nelson left that are not on the Hot leads page.
+
+**Actions Completed.**
+- 444 leads of 116 businesses returned with `release_claimed_leads` (sql/013), whole businesses only, chosen by the "someone leaves" rule (`leaverPlan`) minus the businesses on Hot leads. All were still "new", with no meeting or callback. Caro approved the exact list and command.
+- Insurers by county (Medicare Advantage phase C) chosen and designed, not built: [`MEDICARE_ADVANTAGE_DATA_PLAN.md`](../plans/MEDICARE_ADVANTAGE_DATA_PLAN.md).
+
+**Database / System Result.** 444 released, 0 not found, every row kept with no owner. Two `released` events per lead, as with the admin button (the second one, source `admin_leaver`, says why). Still under Rick: 848 hot leads (64 businesses) and 564 that stay by rule. No code or deploy.
+
+**Safety Status.** Recoverable: the 444 rows as they were are in `scripts/out/rick-returned-leads-backup-2026-12-23.json` on Caro's computer (not in git). 9 of them have revoked Medicare billing.
+
+**Correction.** The Hot leads count (64, first estimated at 77) is not lower because of businesses shared with another rep; Rick has none. It is lower because another location of the same business had a result such as disconnected or not interested, and because likely bidding products were not counted.
+
 ## 2026-12-23: Michael Jackson day round 5: the team dancing with him, Ben and Kaity alone for their parts, a nicer card for Kaity, their pop-ups after the concert, and ?mj=status
 
 ### Objective
