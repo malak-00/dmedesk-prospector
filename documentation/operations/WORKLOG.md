@@ -41,7 +41,10 @@ Caro's fourth round, before the 8:50 PM concert:
     - the new extras odds and the dance-off's place in the pop-up odds.
   - The swamp check: 155, all passing.
   - Worker tests (`node --test` in `worker/`, with Hot leads from main): 598 passing.
-- **Deploy:** Frontend first, then the Worker (filled in after the deploy).
+- **Deploy:**
+  - Frontend pushed as 7c104b1, on top of Hot leads (1ec3d9c). The live site served `app.js?v=114` (APP_BUILD 13) and `mj.js?v=7` within about a minute, and the new files in `docs/mj/` answered 200.
+  - Then Worker version f7022f07-ab83-4766-adb1-ab775cdac0e3, with `MIN_APP_BUILD` 13. It was deployed from main, so it keeps Hot leads (the Worker before it was the Hot leads deploy, f62f1035).
+  - Checked with curl from the live site's Origin: health 200; a build-12 sign-in gets 409 "Press F5"; a build-13 sign-in with a made-up account gets 401 "Wrong username or password"; a search without sign-in gets 401.
 
 ### Database / System Result
 
