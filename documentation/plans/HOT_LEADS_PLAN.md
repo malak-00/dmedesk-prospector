@@ -1,6 +1,6 @@
 # Hot leads: good leads of people who left
 
-**Status.** Built 2026-12-23, not live. No SQL file needed.
+**Status.** Live since 2026-12-23. No SQL file needed. Not yet checked in a browser.
 **Author.** Caro (with Claude).
 
 ## Why
@@ -36,4 +36,4 @@ A **Hot leads** page: businesses, best first, each with why it is hot. **Take it
 
 `worker/src/lib/hotLeads.js`, `worker/src/repos/hotLeadsRepo.js`, `docs/hotleads.js`, `worker/test/hotLeads.test.js`. Routes: `GET /leads/hot`, `POST /leads/hot/take`.
 
-**To go live:** Worker first, then the frontend, then a check in a browser.
+

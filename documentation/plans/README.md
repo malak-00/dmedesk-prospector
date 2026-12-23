@@ -55,7 +55,7 @@ While [`architecture/`](../architecture/) documents the system as it currently r
   Flag suppliers whose Medicare billing was revoked and leave them out of searches (phase 1); enrollment badge (phase 2, not started).
 - **[`MEDICARE_ADVANTAGE_DATA_PLAN.md`](MEDICARE_ADVANTAGE_DATA_PLAN.md)** `[Phase A live; B built, not live; C not started]`  
   Leads beyond regular Medicare billers: a "No Medicare billing on record" filter (phase A), a Medicare Advantage label (B), biggest insurers per county (C).
-- **[`HOT_LEADS_PLAN.md`](HOT_LEADS_PLAN.md)** `[Built, not live]`  
+- **[`HOT_LEADS_PLAN.md`](HOT_LEADS_PLAN.md)** `[Live]`  
   Reps take over the good leads of people who left, one whole business at a time.
 
 - **[`PRODUCT_FILTER_AND_BIDDING_PLAN.md`](PRODUCT_FILTER_AND_BIDDING_PLAN.md)** `[Phase 1 live]`  
@@ -88,7 +88,7 @@ While [`architecture/`](../architecture/) documents the system as it currently r
 | [`MASTER_PLAN_NAME_HISTORY_ADDENDUM.md`](MASTER_PLAN_NAME_HISTORY_ADDENDUM.md) | Addendum to Master Plan for aliases and name history | **📝 Draft / RFC** |
 | [`UNIFIED_DISCONNECTED_AND_KEYWORD_EXEMPTION_TRACKING_PLAN.md`](UNIFIED_DISCONNECTED_AND_KEYWORD_EXEMPTION_TRACKING_PLAN.md) | Unified call-mode disconnected flow & keyword exemption tracking | **📋 Ready for Review** |
 | [`MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md`](MEDICARE_REVOCATION_AND_ENROLLMENT_PLAN.md) | Medicare-revoked flag and enrollment badge | **Phase 1 live** |
-| [`HOT_LEADS_PLAN.md`](HOT_LEADS_PLAN.md) | Good leads of people who left, for reps to take over | **Built, not live** |
+| [`HOT_LEADS_PLAN.md`](HOT_LEADS_PLAN.md) | Good leads of people who left, for reps to take over | **Live** |
 | [`PRODUCT_FILTER_AND_BIDDING_PLAN.md`](PRODUCT_FILTER_AND_BIDDING_PLAN.md) | Product filter, Medicare bidding label, extra names and phones | **Phase 1 live** |
 | [`LEAD_OUTCOMES_PLAN.md`](LEAD_OUTCOMES_PLAN.md) | BD MEETINGS outcomes as per-NPI conversion labels | **📝 Draft / RFC** |
 | [`ADVENT_CALENDAR_ART_LIST.md`](ADVENT_CALENDAR_ART_LIST.md) | Pictures still to paint for the December advent calendar | **🟡 In progress** |
