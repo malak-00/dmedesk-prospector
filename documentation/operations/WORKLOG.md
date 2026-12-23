@@ -1,5 +1,51 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Michael Jackson day round 3: Ben's birthday and Kaity's last day, Caro's hee hee recording, a disco tune, his things as pop-ups and extras, and the finale's dimming fixed
+
+### Objective
+
+Caro's third round, before the 8:50 PM concert:
+- Today is Ben's birthday and Kaity's last day: pop-ups for both, a shout-out from Caro, and both in the concert finale.
+- The finale looked dimmed all through, and the act's name and number sat in the middle of the stage.
+- Play a song while the disco ball is down.
+- Use her recording `hehee.mp3` for the "hee hee", a little quieter.
+- Use her new pictures (mic, loafers with white socks, aviators, armband, belt, spotlight, record), and more variety in the pop-ups.
+
+### Actions Completed
+
+- **The finale's dimming** (`docs/mj.js`):
+  - Cause: the effects' tinted skies (`.mj-sky`, a full-screen layer with `mix-blend-mode: multiply`: Thriller's night, the disco break's purple, the encore's winter blue) were raised above the stage for the concert, so each act's tint covered the whole stage, crowd included.
+  - Now `.mj-sky` is hidden during the concert (the moon, bats, disco ball, spots and snow still show), and the arena's background is a little lighter.
+- **The act label:** the pill under the LED wall (`.mj-banner`) is hidden; the act ("Act 1" to "Act 4", "Encore", "Special dedication", "Thank you, Cairo") is a small line on the LED wall above its title. Long titles get a smaller size on the wall.
+- **Ben and Kaity:**
+  - Pop-ups: Ben's birthday cake (five candles, him dancing beside it; "Blow out the candles" makes him moonwalk past it and the flames go out one by one, then confetti; "Happy birthday, Ben!" plays the Happy Birthday tune, which is public domain). Kaity's leaving card, signed by Caro, him and the GGO team; "Sign the card" adds the agent's name, "Wave goodbye" waves the window off.
+  - On each computer the first pop-ups are now the team picture, then Ben's cake, then Kaity's card (each remembered once it has shown: `dmeMjBen`, `dmeMjKaity`). 9 seconds after Ben's cake, Caro's bubble says happy birthday to Ben and thank you to Kaity, once (`dmeMjShout`). After that, 5% of pop-ups are the cake or the card again.
+  - The finale: two dedications between the encore and the bow. "HAPPY BIRTHDAY, BEN!" on the LED wall (12 s: a cake between him and Caro dancing, balloons going up, the Happy Birthday tune, party horns), then "THANK YOU, KAITY!" (8 s: the two of them dancing slowly, hearts falling, a soft original tune). The credits say "Birthday boy: Ben (happy birthday!)" and "Last day, best day: Kaity (we'll miss you)". The show is now 20 seconds longer (about 2 min 27 s with the credits).
+- **Caro's hee hee recording:** `docs/mj/hehee.mp3`, her file as she sent it (154,284 bytes). It's fetched and decoded once, when the first sound plays, and played at 0.55 of its volume. Until it has loaded, or if it can't be, the synthesised hee hee plays instead.
+- **The disco tune:** while the disco ball is down (12 s), an original disco groove plays (four on the floor, an octave bass, claps, string stabs, a riff), on a gain of its own that goes silent when the ball goes up. Not during the concert, which has its own music.
+- **His things** (`docs/mj/`, cut out of their backgrounds with sharp and checked by eye; each under 20 KB): `mic.webp`, `loafers.webp`, `shades.webp`, `armband.webp`, `belt.webp`, `spotlight.webp` (kept on black, shown with `mix-blend-mode: screen`), `vinyl.webp` (cut round), and `glove.webp`.
+  - Song pop-ups: 15% show his record spinning (the song's name on the label) instead of a meme, with a record scratch when closed. A button that doesn't moonwalk the window away sometimes drops the mic instead ("MIC DROP", a thud and feedback).
+  - A dress-code check pop-up (5%): tick the glove, fedora, aviators, armband, belt, loafers and mic, and it says how Michael you are ("You are 4/7 Michael").
+  - New extras: a spotlight that follows the mouse for 10 s with the rest of the screen dimmed ("<name>, you're in the spotlight."), his loafers moonwalking along the bottom of the screen, and his aviators dropping in ("DEAL WITH IT"). The extras are now: peek 24%, lean 16%, disco 12%, fedora 9%, glove 8%, floor 6%, spotlight 7%, loafers 9%, aviators 7%, nothing 2%.
+- **Previews:** `?mj=birthday`, `kaity`, `shout`, `outfit`, `vinyl`, `micdrop`, `spot`, `shoes`, `shades`, and `ben` (the finale from the dedications). `?mj=pop-<song>` always shows the song's meme (never the record).
+- **Release:** `APP_BUILD` 12 in `docs/app.js`, `app.js?v=112` and `mj.js?v=6` in `docs/index.html`, and `MIN_APP_BUILD` 12 in `worker/src/lib/appBuild.js` (deployed after the frontend), so open pages reload into this version at their next search or sign-in.
+- **Checks:**
+  - `mj.js` in jsdom: 323 checks, all passing, run twice. Covered: the finale's CSS (no sky, no pill), "Act 1" on the wall, the dedications (wall, cake, dancers, balloons, hearts, the tune's notes), the new timings (bow, credits, curtains, ticket, the music to 146 s), the credits, the first pop-ups and the shout-out, each new pop-up and extra, the record and the mic drop, the recording (fetched once, decoded, played at 0.55, the synth meanwhile), and the disco tune and its stop.
+  - The swamp check: all passing.
+  - Worker tests: see the deploy note below.
+
+### Database / System Result
+
+- No database, schema or Supabase change. No Worker logic change beyond `MIN_APP_BUILD`.
+- New `localStorage` keys on agents' computers (harmless, unused after today): `dmeMjBen`, `dmeMjKaity`, `dmeMjShout`.
+
+### Safety Status
+
+- Nothing is sent anywhere. The new pop-ups and extras follow the same rules as the others: none while call mode is open, in a hidden tab, while typing or within 5 minutes of a phone number being clicked, and none after the finale. Sounds still wait 10 minutes after a phone number is clicked. Escape and Caro's switch stop everything.
+- The concert's music and the disco tune are original; the Happy Birthday tune is public domain; the only recording is Caro's own hee hee file.
+- Not checked in a browser: Caro to try the preview links.
+- All of it stops working at the end of 23 December, with the rest of `docs/mj.js`.
+
 ## 2026-12-23: Michael Jackson day: backrooms peekaboo, hee hee sounds, varied pop-ups, Billie Jean floor fix, pharaoh Caro dancing, GGO, and a new concert with a bow and credits
 
 ### Objective
