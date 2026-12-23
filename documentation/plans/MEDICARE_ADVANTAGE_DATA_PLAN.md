@@ -64,6 +64,14 @@ As built:
 
 CMS State/County/Contract enrollment, monthly, 2.5 MB zip, about 49,000 rows with a usable count. Adds a line to a card ("Top plans here: ..."); it adds no leads. Contract names need grouping under the parent insurer.
 
+Chosen by Caro on 2026-12-23. Design:
+
+- **Rep sees:** a line on the opened card, for example "Biggest Medicare Advantage insurers in this county", with up to three insurers and each one's share of the county's Medicare Advantage members. It describes the area, not the supplier: it never says the supplier is in or out of a network.
+- **Files needed (public, none downloaded yet):** CMS county enrollment, December 2026 (2.5 MB zip); CMS Medicare Advantage plan directory (which contract belongs to which parent insurer); Census ZIP-area-to-county list (6.8 MB text), because the app has ZIP codes but no counties.
+- **A ZIP in several counties** uses the county holding most of its land area; the line names the county, so a rep can tell.
+- **Small counts:** CMS hides 10 or fewer members, so shares are approximate and hidden rows are not guessed.
+- **Database:** one row per county and insurer (top insurers only) and one per ZIP, loaded by a new script. Needs a new SQL file, run by hand.
+
 ## Order
 
 1. Phase A.
