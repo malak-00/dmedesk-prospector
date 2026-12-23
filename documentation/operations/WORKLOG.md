@@ -80,6 +80,15 @@ Caro's second round of additions on the day, before the 8:50 PM concert:
 - No database, schema or data changes.
 - Front end: `docs/mj.js`, `docs/app.js`, `docs/index.html` and 20 new files in `docs/mj/`.
 - Worker: `MIN_APP_BUILD` 11 only, deployed after the front end is live.
+- Deployed:
+  - The front end in commit 379905c; the live site served `app.js?v=111` and `mj.js?v=5` about 40 seconds later, and every new `docs/mj/` file answered 200.
+  - The Worker as version 9df76555-d450-4143-acb3-ff93a8b0cbee.
+- Checked on the live Worker with curl:
+  - health: 200;
+  - sign-in from a build-10 page: 409 "press F5";
+  - sign-in from a build-11 page passes the check (401 for the made-up account `nobody@example.invalid`);
+  - search without signing in: 401.
+- (PowerShell's `Invoke-WebRequest` doesn't send the `Origin` header, so it can't test the build check; use curl.)
 
 ### Safety Status
 
