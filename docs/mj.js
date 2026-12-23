@@ -141,7 +141,7 @@
     { id: "nohehe", src: "mj/no-hee-hee.jpg", title: "no_hee_hee.exe", text: "He's waiting for an answer.", buttons: ["Hee hee!", "No hee hee"] },
   ];
   const CARO_PHARAOH = "mj/caro-pharaoh.webp"; // Caro as the pharaoh, for Remember the Time
-  const TEAM_PIC = "avatar/team.webp"; // the team picture at the end of the finale, with a link to download it
+  const TEAM_PIC = "mj/team.jpg"; // the team in their Michael Jackson outfits, at the end of the finale, with a link to download it
 
   // The setlist, oldest first. from: when the song takes over, in minutes after midnight, Cairo time.
   const SONGS = [
@@ -1810,7 +1810,7 @@ html.call-open :is(.mj-floor,.mj-sky,.mj-moon,.mj-bat,.mj-sand,.mj-snow,.mj-stag
     setTimeout(() => {
       if (!win.isConnected) return;
       const fig = el("figure", "mj-team");
-      fig.innerHTML = '<img alt="The team" draggable="false"><a class="mj-dl" download="dme-desk-team.webp">Download the team picture</a>';
+      fig.innerHTML = '<img alt="The team in their Michael Jackson outfits" draggable="false"><a class="mj-dl" download="dme-desk-mj-team.jpg">Download the team picture</a>';
       fig.querySelector("img").src = TEAM_PIC;
       fig.querySelector(".mj-dl").href = TEAM_PIC;
       body.append(fig);

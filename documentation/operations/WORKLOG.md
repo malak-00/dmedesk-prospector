@@ -1,5 +1,33 @@
 # DME Desk Prospector Worklog
 
+## 2026-12-23: Michael Jackson day: the MJ team picture at the end of the concert
+
+### Objective
+
+Caro asked to use her picture of the team in Michael Jackson outfits ("mj team.jpg") as the team picture at the end of the 8:50 PM concert, in place of the usual team picture.
+
+### Actions Completed
+
+- Added the picture as `docs/mj/team.jpg` (1152×864 JPEG, 294 KB), copied unchanged from Caro's file.
+- `docs/mj.js`: `TEAM_PIC` is now `mj/team.jpg`. The ticket's team picture and its "Download the team picture" link use it, saved as `dme-desk-mj-team.jpg`. The swamp week finale still uses `avatar/team.webp`.
+- The change went out at about 4 PM on the 23rd, with the pop-ups already running, so the build was raised to get open pages onto it before the concert:
+  - `APP_BUILD` 9 in `docs/app.js`, `MIN_APP_BUILD` 9 in `worker/src/lib/appBuild.js`;
+  - `docs/index.html`: `app.js?v=109`, `mj.js?v=3`.
+- Checks:
+  - the jsdom MJ check, now 140 checks, all passed three times in a row. It now checks the new picture, its link and download name. Two of its timing checks had pinned no random pick and failed now and then when a trio came up; they are pinned now.
+  - the swamp check: 155/155 passed.
+  - the Worker tests: 587/587 passed.
+
+### Database / System Result
+
+- No database change.
+- The Worker is redeployed only for `MIN_APP_BUILD` 9. Pages from build 8 or older get "press F5" at their next search or sign-in; searched leads and filters come back after the reload, and nothing else is refused.
+
+### Safety Status
+
+- No secrets, no production data and no schema touched.
+- The picture is Caro's own, published at her request.
+
 ## 2026-12-23: Michael Jackson day: him dancing, hee hee memes, the pharaoh Caro, pop-ups every 3 to 4 minutes
 
 ### Objective
